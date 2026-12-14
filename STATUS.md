@@ -1,6 +1,6 @@
 # Partner OS · Status
 
-> Updated **2026-12-14** by the S1 build session · Current: **S1 week 2 of 5 mostly done**; classify and validate wait for a model decision
+> Updated **2026-12-14** by the requirements session · Current: **S1 week 2 of 5 mostly done**; classifier, embedding folder, UI stack and CR-007 decided, so week 3 is unblocked
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
@@ -41,12 +41,16 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
-| Classify and validate (PRD §5.2 steps 4–5) need an LLM; no ADR picks the provider or model yet. For the work instance ADR-0011 allows only an employer-approved provider | Choose the classifier provider and model (ADR); approve a key in user-secrets, or name a local model | Lead | Week 3 start: the week 2 classify and validate steps move here |
-| Embedding model weights (ADR-0008, local ONNX) | Approve the weights folder (proposed `%USERPROFILE%\.partner-os\models`) and the Microsoft.ML.OnnxRuntime package; plan in `docs/benchmarks/embedding-benchmark-proposal.md` | Lead | Week 3, so the model choice and its F1 can be recorded |
-| CR-007: the dedupe gate is pairwise accuracy, which passes with dedupe switched off | Accept or reject: gate on pairwise F1 instead | Lead | Before the dedupe gate is enforced |
-| Two throwaway verification databases on the demo server (5433), `partneros_verify_w2` and `partneros_verify_w2b`, used for the live `scan` and `/health` checks | OK to run `DROP DATABASE partneros_verify_w2` and `DROP DATABASE partneros_verify_w2b`? They hold only fixture signals and run logs | Lead | Any time |
-| UI stack (PRD S1 open question 1) | Confirm React + Vite, or choose Blazor | Lead | Week 3 start |
-| Node.js is not installed (needed for a React UI) | Approve the install location, per the global rule | Lead | Week 3 start |
+| Classifier credentials (ADR-0015 Accepted: Claude API through the official `Anthropic` C# SDK behind `IChatClient`; default `claude-haiku-5-5`, compared with `claude-opus-5-5` on the golden set) | Lead signs in with `ant auth login`, or puts `ANTHROPIC_API_KEY` in user-secrets for the demo. The work instance waits for an employer-approved provider | Lead | Before the first real-model eval run in week 3; the fake classifier runs until then |
+| Node.js is not installed (React + Vite accepted, ADR-0002) | Approved: Node LTS per user under `%USERPROFILE%` (no admin). The build session states the exact folder before installing | Build session | Week 3 start |
+
+## Decided 2026-12-14 (requirements session)
+
+- **ADR-0015** classifier: Claude API, official C# SDK, schema-constrained output, no tools, `needs_human` on refusal or validation failure.
+- **ADR-0008** weights folder approved: `%USERPROFILE%\.partner-os\models`, plus the `Microsoft.ML.OnnxRuntime` package.
+- **ADR-0002** UI: React + Vite + TypeScript.
+- **CR-007** accepted: dedupe gate = pairwise F1 ≥ 0.85 (PRD S1 v0.5).
+- Dropped `partneros_verify_w2` and `partneros_verify_w2b` on the demo server (5433).
 
 ## Next
 
@@ -55,9 +59,9 @@ Each line gives what is blocked → the ask → who → by when.
 
 ## Changes
 
-| Open CRs | CR-007 dedupe gate on F1 (Proposed) |
+| Open CRs | none |
 |---|---|
-| Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Accepted, not built | CR-007 F1 gate (enforce once the real embedding model is in) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 

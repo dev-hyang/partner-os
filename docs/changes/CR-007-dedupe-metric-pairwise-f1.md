@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Raised | 2026-12-14 by build session S1 (week 2) |
-| Decided | — |
+| Decided | 2026-12-14, requirements session |
 | Slice | S1 |
 
 ## Why
@@ -38,8 +38,10 @@ Accuracy is almost the same whether dedupe finds nothing or finds 7 of the 12 pa
 
 ## Decision
 
-—
+Accepted. Accuracy cannot tell "dedupe off" from "dedupe working", so it cannot be the gate. The gate is pairwise F1 ≥ 0.85; pairwise accuracy stays in the report as information. B-cubed F1 is not added for now: pairwise F1 is enough at this golden-set size, and the runner can add it later without a CR.
+
+Applied: PRD S1 v0.5 §4, ADR-0007 §4, `eval/README.md` (Scoring).
 
 ## Implementation
 
-—
+Build session S1: switch the dedupe gate in `tools/PartnerOs.Eval` from accuracy to F1. Enforce it once the real embedding model (ADR-0008) is installed; until then F1 is reported only. Then set this CR to Implemented with the commit.

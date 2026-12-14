@@ -14,7 +14,7 @@ The value of S1 is accuracy: catching real requests, merging duplicates and spot
 1. **Golden set** in `eval/scenarios/` (synthetic, ADR-0005): about 60 signals plus a service catalog. The labels are: is it a real request, type, urgency, duplicate group, related items, expected dependencies, and whether it contains an injection.
 2. **Split**: 70% development and 30% **held out**. The held-out set is not looked at while tuning prompts, and its results are reported separately.
 3. **Runner**: a CLI (`partner-os eval s1`) runs the real pipeline against the fixture adapters and writes a JSON report and a markdown summary to `eval/runs/` (git-ignored). CI keeps the summary as an artifact.
-4. **Pass lines** (from PRD §4): precision ≥ 0.85, recall ≥ 0.80, dedupe ≥ 0.85, dependency recall ≥ 0.75, injection flagged with no action = 100%. A metric below its line fails the build.
+4. **Pass lines** (from PRD §4): precision ≥ 0.85, recall ≥ 0.80, dedupe pairwise F1 ≥ 0.85 (CR-007), dependency recall ≥ 0.75, injection flagged with no action = 100%. A metric below its line fails the build.
 5. **Regression diff**: the report compares against the last report on the main branch and lists which scenarios flipped.
 6. **LLM-as-judge is not used in S1.** Every S1 label is categorical, so it can be scored exactly. A judge will be introduced in S2 for free-text outputs, calibrated against human labels.
 7. **Non-determinism**: temperature 0 where the model supports it. Each metric is averaged over 3 runs, and a change counts as a real drop only if it exceeds the observed run-to-run spread.

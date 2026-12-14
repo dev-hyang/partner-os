@@ -1,6 +1,6 @@
 # ADR-0002: Modular monolith on .NET 10 with bounded-context modules
 
-- Status: Accepted for the backend; **UI choice Proposed**
+- Status: Accepted. UI choice accepted 2026-12-14 (requirements session): React + Vite + TypeScript.
 - Date: 2026-12-13
 - Deciders: Tech Lead
 - Related: PRD S1 §5, §8; design doc §4
@@ -18,7 +18,7 @@
 2. **PostgreSQL** is the single database, with one schema per module.
 3. **In-process integration events with a transactional outbox**, written in the same transaction as the state change and dispatched by a background worker. This gives at-least-once delivery, so handlers are idempotent.
 4. **Background workers** (`IHostedService`) for polling and classification, with a bounded channel for back-pressure.
-5. **UI (Proposed): React + Vite + TypeScript** single-page app calling a REST API. Alternative: Blazor. To be accepted after a one-day spike.
+5. **UI: React + Vite + TypeScript** single-page app calling a REST API (accepted 2026-12-14; Blazor rejected, see the table). Node.js LTS is installed per user under `%USERPROFILE%`, not machine-wide.
 
 ## Options considered
 

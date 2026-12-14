@@ -3,7 +3,7 @@
 | # | Title | Status |
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [0002](0002-modular-monolith-dotnet.md) | Modular monolith on .NET 10 with bounded-context modules | Accepted (UI choice Proposed) |
+| [0002](0002-modular-monolith-dotnet.md) | Modular monolith on .NET 10 with bounded-context modules | Accepted |
 | [0003](0003-policy-enforced-at-tool-gateway.md) | Enforce agent permissions at a tool gateway with L0–L3 risk levels | Accepted |
 | [0004](0004-source-adapters-as-ports.md) | Source adapters as ports; MCP as the external adapter protocol | Accepted |
 | [0005](0005-synthetic-data-and-mock-adapters.md) | Synthetic data and mock adapters only in this repository | Accepted |
@@ -16,5 +16,6 @@
 | [0012](0012-reports-facts-and-grounded-narrative.md) | Reports are computed facts plus a grounded narrative | Accepted |
 | [0013](0013-transactional-outbox-per-module.md) | A small in-house transactional outbox on EF Core, one outbox table per module | Accepted |
 | [0014](0014-s1-module-map-and-contracts.md) | S1 module map: five modules, one schema each, contracts in separate assemblies | Accepted |
+| [0015](0015-classifier-llm-claude-api.md) | Classify and validate with the Claude API behind an `IChatClient` port, with schema-constrained output | Accepted |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

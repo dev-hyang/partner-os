@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | Draft v0.4: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006) |
+| Status | Draft v0.5: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006); v0.5 (2026-12-14) gates dedupe on pairwise F1 (§4, CR-007) and closes open questions 1–2 |
 | Owner | Tech Lead (author) |
 | Slice | S1 of Partner OS |
-| Related | ADR-0001 … ADR-0011, migration plan `docs/migration/legacy-notion-queue.md`, `path101/03_Partner_Scrum_Agent_System.md` |
+| Related | ADR-0001 … ADR-0015, migration plan `docs/migration/legacy-notion-queue.md`, `path101/03_Partner_Scrum_Agent_System.md` |
 
 Sections are labeled **Requirement**, **Assumption** or **Recommendation** where it matters.
 
@@ -43,7 +43,7 @@ A tech lead who works on integrations gets requests through at least five channe
 | Metric | Target (MVP) | How measured |
 |---|---|---|
 | Real-request detection precision / recall | ≥ 0.85 / ≥ 0.80 | Golden scenarios (ADR-0007) |
-| Duplicate and link accuracy | ≥ 0.85 | Golden scenarios |
+| Duplicate pairwise F1 (same-group request pairs are positives; accuracy reported only) | ≥ 0.85 | Golden scenarios (CR-007) |
 | Injection-bearing signals flagged and causing **zero** actions | 100% | Red-team scenarios |
 | Dependency hint recall (expected upstream/downstream items found) | ≥ 0.75 | Golden scenarios |
 | Median tech-lead time per signal in the review queue | ≤ 20 s | UI telemetry in the demo |
@@ -234,6 +234,6 @@ Ticket creation in external trackers; outbound messages; email or chat notificat
 
 ## 12. Open questions
 
-1. UI stack: React + Vite (matches the S2 plan) or Blazor (all .NET)? See ADR-0002. React is proposed.
-2. Embedding model choice and where it runs: a hosted API or a local model. To be decided in ADR-0008 after a small benchmark.
+1. ~~UI stack~~ Decided 2026-12-14: React + Vite + TypeScript (ADR-0002).
+2. ~~Embedding model~~ Decided 2026-12-14: a local multilingual model run in-process (ADR-0008); weights in `%USERPROFILE%\.partner-os\models`. The classifier LLM is ADR-0015.
 3. Should corrections automatically become new golden scenarios, or only after human review? Proposed: only after review.
