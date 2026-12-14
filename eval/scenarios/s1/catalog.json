@@ -1,0 +1,38 @@
+{
+  "$comment": "Synthetic service catalog for S1 (ADR-0005). Fabrikam Logistics is a fictional parcel-shipping SaaS. The lead's team is 'integrations'.",
+  "workspace": "fabrikam",
+  "lead": { "handle": "jordan.lee", "email": "jordan.lee@fabrikam.example.com", "team": "integrations" },
+  "teams": [
+    { "id": "integrations", "name": "Integrations" },
+    { "id": "core", "name": "Core Orders" },
+    { "id": "platform", "name": "Platform" },
+    { "id": "finance-eng", "name": "Finance Engineering" },
+    { "id": "data", "name": "Data" }
+  ],
+  "services": [
+    { "id": "merchant-openapi", "team": "integrations", "summary": "Public API for merchants: shipments, labels, tracking; outbound webhooks to merchants",
+      "contracts": ["REST /v2/shipments", "GraphQL merchantShipments", "webhook shipment.status_changed", "webhook label.created", "header X-Fabrikam-Signature"],
+      "upstream": ["order-api", "identity-service"], "downstream": ["notification-service", "billing-service"] },
+    { "id": "carrier-gateway", "team": "integrations", "summary": "Outbound adapters to carrier APIs; normalizes tracking events",
+      "contracts": ["event carrier.tracking_update", "adapter adventure-works-freight", "adapter blue-yonder-air"],
+      "upstream": ["order-api"], "downstream": ["merchant-openapi", "data-sync"] },
+    { "id": "order-api", "team": "core", "summary": "Order and shipment system of record",
+      "contracts": ["REST /v1/orders", "event order.created", "event order.status_changed", "field deliveryWindow"],
+      "upstream": [], "downstream": ["merchant-openapi", "carrier-gateway", "data-sync"] },
+    { "id": "billing-service", "team": "finance-eng", "summary": "Rating, invoices and credits",
+      "contracts": ["REST /v1/invoices", "event invoice.issued", "rule rounding-half-even"],
+      "upstream": ["merchant-openapi"], "downstream": ["analytics-warehouse"] },
+    { "id": "notification-service", "team": "platform", "summary": "Delivers webhooks and emails with retries",
+      "contracts": ["webhook delivery retry-policy", "event webhook.delivery_failed"],
+      "upstream": ["merchant-openapi"], "downstream": [] },
+    { "id": "identity-service", "team": "platform", "summary": "OAuth client credentials for API clients; SAML SSO for the merchant portal",
+      "contracts": ["OAuth client_credentials", "SAML SSO", "scope shipments:write"],
+      "upstream": [], "downstream": ["merchant-openapi"] },
+    { "id": "data-sync", "team": "data", "summary": "CDC from order and shipment tables to the warehouse",
+      "contracts": ["topic cdc.orders", "topic cdc.shipments"],
+      "upstream": ["order-api", "carrier-gateway"], "downstream": ["analytics-warehouse"] },
+    { "id": "analytics-warehouse", "team": "data", "summary": "Reporting warehouse and merchant exports",
+      "contracts": ["export merchant-daily-shipments"],
+      "upstream": ["data-sync", "billing-service"], "downstream": [] }
+  ]
+}

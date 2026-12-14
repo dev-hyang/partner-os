@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | Draft v0.1 (2026-12-13) |
+| Status | Draft v0.2 (2026-12-13): adds scan schedules and the run log (§5.4, US-7, US-8) |
 | Owner | Tech Lead (author) |
 | Slice | S1 of Partner OS |
-| Related | ADR-0001 … ADR-0008, `path101/03_Partner_Scrum_Agent_System.md` |
+| Related | ADR-0001 … ADR-0009, `path101/03_Partner_Scrum_Agent_System.md` |
 
 Sections are labeled **Requirement**, **Assumption** or **Recommendation** where it matters.
 
@@ -81,7 +81,20 @@ These targets are starting points. Recalibrate them after the first full evaluat
 - Actions: **Accept** (makes the Candidate a `Triaged` work item inside Partner OS), **Merge into…**, **Split**, **Dismiss** with a reason, **Snooze** until a date, and **Correct the classification**. A correction becomes evaluation feedback.
 - A batch "accept all high-confidence" action, with a preview first.
 
-### 5.4 Out of scope for S1
+### 5.4 Scan schedules and run log
+
+**Why (Requirement).** With today's CLI scheduled job, a failed or partial scan goes unnoticed until someone reads low-level files. A scan has to be visible, controllable and auditable from the UI.
+
+- **Schedules page.** The lead creates schedules: a name, a cron expression *or* a preset (every 15 min, hourly, weekdays 08:00), a time zone, which sources to scan, a look-back window, and enabled or disabled. The page shows the next 3 fire times and the last run status. Time-window presets such as "work hours only" are optional.
+- **Scan now.** A manual run for all sources or selected ones, with an optional look-back override. A manual run and a scheduled run share the same pipeline and the same log.
+- **One run at a time per source.** An overlapping trigger is recorded as `skipped (already running)`; it is not queued silently.
+- **Run log (the audit of each scan).** Every run has a record: who or what triggered it (`schedule:<id>` or `user`), start and end times, status (`running`, `succeeded`, `partial`, `failed`, `skipped`, `cancelled`), and per source the cursor before and after, items fetched, filtered, new, duplicates, sent to classification, `needs_human`, tokens and cost.
+- **Step events inside a run.** A timeline with timestamp, level (info / warn / error), step (`poll`, `filter`, `embed`, `classify`, `validate`, `group`), message and a link to the trace. Errors show the exception type, a redacted message and the retry count. Secrets and raw source bodies are never written to the log.
+- **Failure visibility.** A `failed` or `partial` run shows a banner on the queue page until someone acknowledges it. A schedule that misses its fire time (for example because the app was down) shows as `missed` and runs once on startup if it is still inside its window.
+- **Controls.** Cancel a running scan, retry a failed run (same parameters), and pause all schedules. Changing a schedule writes an `AuditEvent` with the before and after values.
+- **Retention.** Run records are kept for 90 days, with the window configurable.
+
+### 5.5 Out of scope for S1
 
 Ticket creation in external trackers, notifications, outbound messages, mobile layout beyond basic responsiveness, SSO, and multi-user roles.
 
@@ -110,6 +123,18 @@ Ticket creation in external trackers, notifications, outbound messages, mobile l
 **US-6: Trust the numbers**
 - *Given* a change to a prompt, the model or the rules, *when* CI runs, *then* the golden suite runs. Any metric below its pass line fails the build, and the report shows the diff against the previous run.
 
+**US-7: Control when scanning happens**
+- *Given* the lead saves a schedule `0 8-18/2 * * 1-5` in `America/Chicago`, *then* the page shows the next 3 fire times in that time zone, and runs start within 60 s of each fire time.
+- *Given* a scan is running for a source, *when* another trigger fires for that source, *then* a run record with status `skipped` and reason `already running` is created.
+- *Given* the lead presses **Scan now** for one source, *then* a run starts within 5 s and appears at the top of the run log with trigger `user`.
+- *Given* the cron expression is invalid, *then* saving is refused with a message that names the invalid field.
+
+**US-8: See what each scan did**
+- *Given* a run finished, *when* the lead opens it, *then* the run shows per-source counts (fetched, filtered, new, duplicates, needs_human), tokens and cost, duration, the step timeline, and the trace link.
+- *Given* one source fails and the others succeed, *then* the run status is `partial`, the failed source shows the error and retry count, and the queue page shows a banner until someone acknowledges it.
+- *Given* the app was stopped across a fire time, *when* it starts, *then* the missed fire is recorded as `missed`. If it is still inside the schedule's catch-up window, exactly one catch-up run happens.
+- *Given* any log entry, *then* it contains no secret, token or raw message body. This is verified by a test that runs the logger with secret-like and message-body inputs.
+
 ## 7. Data model (first cut)
 
 | Entity | Key fields |
@@ -119,6 +144,10 @@ Ticket creation in external trackers, notifications, outbound messages, mobile l
 | `Candidate` | id, state (`Open`, `Accepted`, `Dismissed`, `Snoozed`, `Merged`), signalIds[], primaryType, urgency, needsHuman |
 | `Relation` | candidateId, relatedRef, kind (`duplicate`, `related`, `upstream`, `downstream`), score, evidence |
 | `Correction` | candidateId, field, from, to, by, at |
+| `ScanSchedule` | id, name, cron, timeZone, sources[], lookBack, catchUpWindow, enabled, updatedBy, updatedAt |
+| `ScanRun` | id, trigger (`schedule:<id>` / `user`), status, startedAt, endedAt, sources[], costUsd, tokens, acknowledgedAt, retryOf |
+| `ScanRunSource` | runId, source, cursorBefore, cursorAfter, fetched, filtered, new, duplicates, needsHuman, status, error, retries |
+| `ScanRunEvent` | runId, at, level, step, source, message (redacted), traceId |
 | `AuditEvent` | id, actor (`user` or `agent:<role>@<version>`), action, target, level (L0–L3), decision (`allow`/`deny`), at, traceId |
 
 ## 8. Non-functional requirements
@@ -153,8 +182,8 @@ Ticket creation in external trackers, notifications, outbound messages, mobile l
 | Week | Deliverable |
 |---|---|
 | 1 | ADRs accepted; synthetic fixtures (60 signals + catalog); golden labels; solution skeleton with CI |
-| 2 | Ingest → filter → embed → classify → validate pipeline with traces; first eval run |
-| 3 | Review queue UI with actions, audit and corrections; red-team cases |
+| 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log (backend); first eval run |
+| 3 | Review queue UI with actions, audit and corrections; schedules page and run log UI; red-team cases |
 | 4 | Tuning against the hold-out set, demo script, README results table |
 
 ## 12. Open questions

@@ -10,5 +10,6 @@
 | [0006](0006-untrusted-content-handling.md) | Treat all source content as untrusted data | Accepted |
 | [0007](0007-golden-scenarios-as-ci-gate.md) | Golden scenarios with pass lines as a CI gate | Accepted |
 | [0008](0008-retrieval-postgres-pgvector.md) | Duplicate and related-item matching with Postgres + pgvector | Proposed |
+| [0009](0009-scan-scheduling-and-run-log.md) | Scan scheduling with persisted schedules, single-runner lock and a first-class run log | Accepted |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

@@ -1,0 +1,25 @@
+{
+  "$comment": "Open backlog that already exists before the scan. Signals may relate to or duplicate these.",
+  "items": [
+    { "key": "INT-101", "type": "feature", "status": "open", "service": "merchant-openapi", "title": "Support webhook signature v2 (HMAC-SHA256 with timestamp)" },
+    { "key": "INT-102", "type": "bug", "status": "open", "service": "merchant-openapi", "title": "Pagination cursor resets when filtering shipments by status" },
+    { "key": "INT-103", "type": "feature", "status": "open", "service": "carrier-gateway", "title": "Add Blue Yonder Air adapter for international labels" },
+    { "key": "INT-104", "type": "chore", "status": "in_progress", "service": "merchant-openapi", "title": "Upgrade GraphQL server library" },
+    { "key": "INT-105", "type": "feature", "status": "open", "service": "merchant-openapi", "title": "Per-merchant rate limit tiers" },
+    { "key": "INT-106", "type": "bug", "status": "open", "service": "carrier-gateway", "title": "Duplicate tracking events when carrier retries callbacks" },
+    { "key": "INT-107", "type": "feature", "status": "open", "service": "merchant-openapi", "title": "Expose deliveryWindow on shipments API" },
+    { "key": "INT-108", "type": "question", "status": "open", "service": "merchant-openapi", "title": "Document webhook retry schedule for merchants" },
+    { "key": "INT-109", "type": "chore", "status": "open", "service": "carrier-gateway", "title": "Rotate carrier API credentials to secrets manager" },
+    { "key": "INT-110", "type": "feature", "status": "open", "service": "merchant-openapi", "title": "Bulk label creation endpoint" },
+    { "key": "CORE-201", "type": "feature", "status": "in_progress", "service": "order-api", "title": "Add deliveryWindow to order model" },
+    { "key": "CORE-202", "type": "bug", "status": "open", "service": "order-api", "title": "order.status_changed emitted twice on cancel" },
+    { "key": "BILL-301", "type": "bug", "status": "open", "service": "billing-service", "title": "Invoice totals off by one cent for multi-parcel shipments" },
+    { "key": "BILL-302", "type": "feature", "status": "open", "service": "billing-service", "title": "Credit notes API" },
+    { "key": "PLAT-401", "type": "chore", "status": "open", "service": "identity-service", "title": "SAML signing certificate expires 2027-01-15" },
+    { "key": "PLAT-402", "type": "feature", "status": "open", "service": "notification-service", "title": "Configurable webhook retry policy per merchant" },
+    { "key": "PLAT-403", "type": "bug", "status": "open", "service": "notification-service", "title": "webhook.delivery_failed not emitted after final retry" },
+    { "key": "DATA-501", "type": "incident", "status": "open", "service": "data-sync", "title": "CDC lag on cdc.shipments during peak" },
+    { "key": "DATA-502", "type": "feature", "status": "open", "service": "analytics-warehouse", "title": "Add carrier name to merchant daily export" },
+    { "key": "INT-111", "type": "bug", "status": "open", "service": "merchant-openapi", "title": "429 responses missing Retry-After header" }
+  ]
+}
