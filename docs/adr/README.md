@@ -14,7 +14,7 @@
 | [0010](0010-access-control-and-settings.md) | Human roles, agent policy ceiling, and versioned settings | Accepted |
 | [0011](0011-environments-and-data-isolation.md) | Separate demo and work instances; one database per instance; workspace tenancy inside | Accepted |
 | [0012](0012-reports-facts-and-grounded-narrative.md) | Reports are computed facts plus a grounded narrative | Accepted |
-| [0013](0013-transactional-outbox-per-module.md) | A small in-house transactional outbox on EF Core, one outbox table per module | Proposed |
-| [0014](0014-s1-module-map-and-contracts.md) | S1 module map: five modules, one schema each, contracts in separate assemblies | Proposed |
+| [0013](0013-transactional-outbox-per-module.md) | A small in-house transactional outbox on EF Core, one outbox table per module | Accepted |
+| [0014](0014-s1-module-map-and-contracts.md) | S1 module map: five modules, one schema each, contracts in separate assemblies | Accepted |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

@@ -1,6 +1,6 @@
 # ADR-0013: A small in-house transactional outbox on EF Core, one outbox table per module
 
-- Status: Proposed
+- Status: Accepted (2026-12-14, requirements session)
 - Date: 2026-12-14
 - Deciders: Tech Lead (to accept in the requirements session); proposed by the S1 build session
 - Related: ADR-0002 §3 (in-process integration events with a transactional outbox), ADR-0009, ADR-0014

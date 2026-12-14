@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Implemented |
 | Raised | 2026-12-14 by the S1 build session |
-| Decided | — |
+| Decided | 2026-12-14 |
 | Slice | S1 |
 
 ## Why
@@ -24,7 +24,7 @@ Reword §5.7 so it no longer excludes what §5.6 includes. A suggestion:
 | Work already done | Week 1 Access module (members, settings versions) already follows §5.6 |
 
 ## Decision
-—
+Accepted as suggested.
 
 ## Implementation
-—
+PRD S1 v0.4 §5.7 reworded (wording only, no new work).

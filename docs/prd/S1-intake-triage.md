@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft v0.3 (2026-12-13): v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 adds settings, members and roles (§5.6, US-9, US-10) |
+| Status | Draft v0.4: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006) |
 | Owner | Tech Lead (author) |
 | Slice | S1 of Partner OS |
 | Related | ADR-0001 … ADR-0011, migration plan `docs/migration/legacy-notion-queue.md`, `path101/03_Partner_Scrum_Agent_System.md` |
@@ -127,7 +127,7 @@ These targets are starting points. Recalibrate them after the first full evaluat
 
 ### 5.7 Out of scope for S1
 
-Ticket creation in external trackers, notifications, outbound messages, mobile layout beyond basic responsiveness, SSO, and multi-user roles.
+Ticket creation in external trackers; outbound messages; email or chat notifications (in-app run banners stay in S1, §5.4); mobile layout beyond basic responsiveness; SSO; custom roles and resource-scoped grants (the four fixed roles of §5.6 are in scope, ADR-0010).
 
 ## 6. User stories and acceptance criteria
 

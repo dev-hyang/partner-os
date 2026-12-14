@@ -34,7 +34,6 @@ Each line gives what is blocked → the ask → who → by when.
 | GitHub CI cannot run: no remote (`.github/workflows/ci.yml` is ready) | Create a personal GitHub repo and add it as `origin` via the personal SSH alias | Lead | Week 2 start (local `scripts/ci.ps1` passes meanwhile) |
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | Embedding model (ADR-0008 is still Proposed) | Pick a hosted API or a local model after a small benchmark | Lead + S1 session | Week 2 start |
-| ADR-0013 outbox, ADR-0014 module map (both Proposed) | Accept or amend | Requirements session | Week 2 start |
 | UI stack (PRD S1 open question 1) | Confirm React + Vite, or choose Blazor | Lead | Week 3 start |
 | Node.js is not installed (needed for a React UI) | Approve the install location, per the global rule | Lead | Week 3 start |
 
@@ -44,7 +43,7 @@ Each line gives what is blocked → the ask → who → by when.
 
 ## Changes
 
-| Open CRs | CR-006 PRD §5.7 vs §5.6 wording (Proposed) |
+| Open CRs | — (CR-006 implemented: PRD S1 v0.4) |
 |---|---|
 | Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 

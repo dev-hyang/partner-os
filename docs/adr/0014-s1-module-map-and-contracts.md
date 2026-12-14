@@ -1,6 +1,6 @@
 # ADR-0014: S1 module map: five modules, one schema each, contracts in separate assemblies
 
-- Status: Proposed
+- Status: Accepted (2026-12-14, requirements session). Supersedes the module list in ADR-0002 for S1: "Governance" is split into Access and Audit.
 - Date: 2026-12-14
 - Deciders: Tech Lead (to accept in the requirements session); proposed by the S1 build session
 - Related: ADR-0002, ADR-0003, ADR-0009, ADR-0010, ADR-0011, ADR-0013
