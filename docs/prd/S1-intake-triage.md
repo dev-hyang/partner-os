@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | Draft v0.2 (2026-12-13): adds scan schedules and the run log (§5.4, US-7, US-8) |
+| Status | Draft v0.3 (2026-12-13): v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 adds settings, members and roles (§5.6, US-9, US-10) |
 | Owner | Tech Lead (author) |
 | Slice | S1 of Partner OS |
-| Related | ADR-0001 … ADR-0009, `path101/03_Partner_Scrum_Agent_System.md` |
+| Related | ADR-0001 … ADR-0011, migration plan `docs/migration/legacy-notion-queue.md`, `path101/03_Partner_Scrum_Agent_System.md` |
 
 Sections are labeled **Requirement**, **Assumption** or **Recommendation** where it matters.
 
@@ -28,7 +28,7 @@ A tech lead who works on integrations gets requests through at least five channe
 - No writes to external systems. Creating or updating tickets and replying to messages come in S2 and need approval.
 - No requirement analysis, design or code. Those are S2.
 - No real employer data. S1 uses synthetic data only (ADR-0005).
-- No multi-user tenancy. S1 has a single tech-lead user, but the data model carries `workspaceId` so tenancy can be added later.
+- No multi-tenant SaaS. S1 has **one workspace with members and roles** (§5.6). The data model carries `workspaceId` so more workspaces can be added later.
 
 ## 3. Users
 
@@ -94,7 +94,38 @@ These targets are starting points. Recalibrate them after the first full evaluat
 - **Controls.** Cancel a running scan, retry a failed run (same parameters), and pause all schedules. Changing a schedule writes an `AuditEvent` with the before and after values.
 - **Retention.** Run records are kept for 90 days, with the window configurable.
 
-### 5.5 Out of scope for S1
+### 5.6 Settings, members and permissions
+
+**Principle (Requirement).** Everything the design calls "configurable" is set in one **Settings** area, grouped in tabs. Each tab shows who may change it. Every change is versioned and audited, and settings can only **narrow** what the code allows (ADR-0010).
+
+| Tab | What can be configured | Minimum role to edit |
+|---|---|---|
+| **General** | Workspace name, time zone, working hours (used by schedules and digests), retention days | Owner |
+| **Members & roles** | Invite or remove members, assign roles, transfer ownership | Owner |
+| **Sources** | Add, edit, enable or disable a source: kind (email, chat, tracker, MR, catalog), connection (a reference to a stored credential, never the secret itself), scope filters (mailboxes or folders, channels, projects, "mentions me only"), noise rules, look-back window, "test connection" | Maintainer |
+| **Schedules** | Everything in §5.4 | Maintainer |
+| **Agents** | Per agent role: enabled, model, prompt version (read-only link), token and cost budget per run and per day, tools allowed **within the policy ceiling**, maximum autonomy level | Owner |
+| **Policy & approvals** | Approver per risk level, two-person rule on or off for L3 (can only be turned *on* in S1), action-to-level overrides that raise a level (never lower it) | Owner |
+| **Classification** | Type and urgency taxonomy labels, confidence threshold for `needs_human`, priority-people list, track or area mapping, dedupe window | Maintainer |
+| **Catalog** | Services, owners, contracts, upstream and downstream edges (edit or import JSON) | Maintainer |
+| **Notifications** | Which run outcomes raise a banner (S1); email or chat channels come in S2 | Member (own preferences) |
+| **Evaluation** | Pass lines, which suites run in CI, latest report | Maintainer |
+| **Audit** | Read-only: settings history, permission denials, agent actions | Viewer can see their own actions; Maintainer and above see all |
+
+**Roles (human).**
+
+| Capability | Owner | Maintainer | Member | Viewer |
+|---|---|---|---|---|
+| View queue, runs, audit (own) | ✔ | ✔ | ✔ | ✔ |
+| Accept / dismiss / merge / snooze items | ✔ | ✔ | ✔ | — |
+| Scan now, cancel or retry a run | ✔ | ✔ | ✔ | — |
+| Edit sources, schedules, classification, catalog, evaluation | ✔ | ✔ | — | — |
+| Edit agents, policy, members | ✔ | — | — | — |
+| Approve L2 actions (S2) | per Policy tab | per Policy tab | — | — |
+
+**UI behavior (Requirement).** An action the current user may not perform is shown **disabled**, with a tooltip and screen-reader text explaining why, for example "Requires Maintainer". It is not silently hidden, because hiding makes people think the feature is missing. The server enforces the same check, so a disabled button is a convenience and never the control. Calling the API directly without the right role returns 403 and writes an audit event.
+
+### 5.7 Out of scope for S1
 
 Ticket creation in external trackers, notifications, outbound messages, mobile layout beyond basic responsiveness, SSO, and multi-user roles.
 
@@ -135,6 +166,16 @@ Ticket creation in external trackers, notifications, outbound messages, mobile l
 - *Given* the app was stopped across a fire time, *when* it starts, *then* the missed fire is recorded as `missed`. If it is still inside the schedule's catch-up window, exactly one catch-up run happens.
 - *Given* any log entry, *then* it contains no secret, token or raw message body. This is verified by a test that runs the logger with secret-like and message-body inputs.
 
+**US-9: Configure without redeploying**
+- *Given* a Maintainer adds a source with a credential reference and presses **Test connection**, *then* the result (ok, or the error type) appears within 10 s, and the secret value is never displayed or returned by the API.
+- *Given* an Owner gives the Triage agent a tool outside the policy ceiling, *then* saving is refused with the reason "outside policy ceiling (ADR-0010)".
+- *Given* any settings change, *then* a new settings version is stored with who, when and the diff, and the previous version can be restored by an Owner.
+
+**US-10: See only what I may do**
+- *Given* a Viewer opens the queue, *then* the Accept, Dismiss and Scan now buttons are disabled with the tooltip "Requires Member", and keyboard focus can reach them so the reason is announced.
+- *Given* a Viewer calls the accept API directly, *then* it returns 403 and an audit event `permission_denied` is recorded.
+- *Given* an Owner removes a member, *then* that member's open sessions lose access within 1 minute.
+
 ## 7. Data model (first cut)
 
 | Entity | Key fields |
@@ -144,6 +185,10 @@ Ticket creation in external trackers, notifications, outbound messages, mobile l
 | `Candidate` | id, state (`Open`, `Accepted`, `Dismissed`, `Snoozed`, `Merged`), signalIds[], primaryType, urgency, needsHuman |
 | `Relation` | candidateId, relatedRef, kind (`duplicate`, `related`, `upstream`, `downstream`), score, evidence |
 | `Correction` | candidateId, field, from, to, by, at |
+| `Member` | workspaceId, userId, role (`owner`, `maintainer`, `member`, `viewer`), invitedBy, joinedAt |
+| `SourceConfig` | id, kind, name, credentialRef, scopeFilters, noiseRules, lookBack, enabled |
+| `AgentConfig` | role, enabled, model, promptVersion, budgets, allowedTools[], maxLevel |
+| `SettingsVersion` | id, tab, version, changedBy, changedAt, diff, snapshot |
 | `ScanSchedule` | id, name, cron, timeZone, sources[], lookBack, catchUpWindow, enabled, updatedBy, updatedAt |
 | `ScanRun` | id, trigger (`schedule:<id>` / `user`), status, startedAt, endedAt, sources[], costUsd, tokens, acknowledgedAt, retryOf |
 | `ScanRunSource` | runId, source, cursorBefore, cursorAfter, fetched, filtered, new, duplicates, needsHuman, status, error, retries |
@@ -177,14 +222,15 @@ Ticket creation in external trackers, notifications, outbound messages, mobile l
 | Dependency hints hallucinated | A hint must cite a catalog entity or an existing item. Hints without evidence are dropped by validation |
 | Scope creep into S2 | Writes to external systems are blocked by policy in S1, not just postponed |
 
-## 11. Milestones (about 3–4 weeks at 8–12 h/week)
+## 11. Milestones (about 5 weeks at 8–12 h/week)
 
 | Week | Deliverable |
 |---|---|
 | 1 | ADRs accepted; synthetic fixtures (60 signals + catalog); golden labels; solution skeleton with CI |
 | 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log (backend); first eval run |
 | 3 | Review queue UI with actions, audit and corrections; schedules page and run log UI; red-team cases |
-| 4 | Tuning against the hold-out set, demo script, README results table |
+| 4 | Settings tabs (General, Members, Sources, Schedules, Agents, Policy) and role-based UI; tuning against the hold-out set |
+| 5 | Remaining settings tabs; demo instance seed and reset; README results table; then the work-instance pilot (ADR-0011) |
 
 ## 12. Open questions
 

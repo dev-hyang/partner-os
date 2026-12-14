@@ -11,5 +11,7 @@
 | [0007](0007-golden-scenarios-as-ci-gate.md) | Golden scenarios with pass lines as a CI gate | Accepted |
 | [0008](0008-retrieval-postgres-pgvector.md) | Duplicate and related-item matching with Postgres + pgvector | Proposed |
 | [0009](0009-scan-scheduling-and-run-log.md) | Scan scheduling with persisted schedules, single-runner lock and a first-class run log | Accepted |
+| [0010](0010-access-control-and-settings.md) | Human roles, agent policy ceiling, and versioned settings | Accepted |
+| [0011](0011-environments-and-data-isolation.md) | Separate demo and work instances; one database per instance; workspace tenancy inside | Accepted |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

@@ -18,6 +18,15 @@ An engineering delivery system in which a Tech Lead works with role-scoped AI ag
 
 - [PRD – S1 Intake & Triage](docs/prd/S1-intake-triage.md)
 - [ADR index](docs/adr/README.md)
+- [Evaluation: S1 golden set](eval/README.md)
+- [Migration plan: legacy Notion queue → work instance](docs/migration/legacy-notion-queue.md)
+
+## Instances
+
+The same code runs as two separate instances, each with its own database (ADR-0011):
+
+- **demo**: synthetic data, resettable, can be shown publicly.
+- **work**: real use, only on employer-approved infrastructure. Its configuration never lives in this repository.
 
 ## Data boundary
 
