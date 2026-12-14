@@ -2,7 +2,7 @@
 
 An engineering delivery system in which a Tech Lead works with role-scoped AI agents. It grows out of a personal `/partner` Claude Code orchestrator into a service with state, policy, approvals and evaluation.
 
-> Status: **S1 – Intake & Triage**, week 1: design done; .NET 10 solution skeleton, first migrations, fixture adapter and local CI in place. See [STATUS](STATUS.md).
+> Status: **S1 – Intake & Triage**, week 2: ingest, deterministic filter, embed and match (pgvector, fake model for now), scheduler with run log, and the eval runner in CI. Classify and validate come next. See [STATUS](STATUS.md).
 > Overall design: `aipaths/path101/03_Partner_Scrum_Agent_System.md`.
 
 ## Slices
@@ -22,7 +22,7 @@ Planned order: **S1 → S4a → S2 → S3 → S4b**. S4a reuses S1's adapters an
 Needs the .NET 10 SDK, Python 3 and, for the database tests, the local Postgres from `compose.yaml` (see STATUS, Environment).
 
 ```powershell
-powershell -File scripts/ci.ps1                  # validator, build, unit + architecture + integration tests
+powershell -File scripts/ci.ps1                  # validator, build, unit + architecture tests, eval, integration tests
 powershell -File scripts/ci.ps1 -SkipIntegration # without the database
 ```
 
@@ -31,10 +31,14 @@ Run the demo instance (password from user-secrets or `Database__Password`, never
 ```powershell
 $env:PARTNEROS_ENV = 'demo'
 dotnet run --project src/PartnerOs.Host -- migrate   # apply migrations, then exit
-dotnet run --project src/PartnerOs.Host --launch-profile demo   # http://127.0.0.1:5080/health
+dotnet run --project src/PartnerOs.Host -- scan      # one manual scan of every fixture source; prints counts only
+dotnet run --project src/PartnerOs.Host --launch-profile demo   # http://127.0.0.1:5080/health; the scheduler runs saved schedules
+dotnet run --project tools/PartnerOs.Eval -- s1      # golden eval suite (eval/README.md)
 ```
 
-Layout: `src/PartnerOs.Host` (API + workers), `src/Modules/*` (one project and one Postgres schema per bounded context, ADR-0014), `src/PartnerOs.SharedKernel`, `src/PartnerOs.Persistence` (EF Core wiring, outbox, ADR-0013), `tests/*`.
+Spans go to an OTLP endpoint only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; run events always carry the trace id.
+
+Layout: `src/PartnerOs.Host` (API + workers), `src/Modules/*` (one project and one Postgres schema per bounded context, ADR-0014), `src/PartnerOs.SharedKernel`, `src/PartnerOs.Persistence` (EF Core wiring, outbox, ADR-0013), `tools/PartnerOs.Eval` (eval runner, ADR-0007), `tests/*`.
 
 ## Docs
 
