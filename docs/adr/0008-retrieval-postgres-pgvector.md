@@ -1,6 +1,6 @@
 # ADR-0008: Duplicate and related-item matching with Postgres + pgvector
 
-- Status: **Proposed**. Accept after the week-1 benchmark.
+- Status: Accepted (2026-12-14, requirements session). Partner OS is an internal tool at small scale, so pgvector in the existing Postgres is enough; no benchmark gate before accepting.
 - Date: 2026-12-13
 - Deciders: Tech Lead
 - Related: PRD S1 §5.2 step 3, US-1, US-3; ADR-0002
@@ -9,12 +9,16 @@
 
 Deduplication and finding related items need similarity search across signals and existing items. The volume is small (thousands of items). Postgres is already the system database (ADR-0002). This is also the first hands-on retrieval work in the roadmap's RAG skill, which matters again in Demo 2.
 
-## Decision (proposed)
+## Decision
 
 1. Store embeddings in a `vector` column with **pgvector** in the same Postgres database, using an HNSW index.
 2. **Hybrid matching**: vector similarity combined with Postgres full-text search (for ids, contract names and error codes), merged by reciprocal-rank fusion. The top 5 candidates go into the classifier's context; the classifier makes the final duplicate or related decision with a reason.
 3. **Deterministic links first**: explicit references (ticket keys, MR numbers, thread ids) link items without any model involvement.
-4. **Embedding model**: chosen by a small benchmark on the golden set (dedupe F1, cost, latency). The options are a hosted embedding API or a local model served through the same `IEmbeddingGenerator` abstraction (Microsoft.Extensions.AI). The abstraction keeps the choice swappable.
+4. **Embedding model: a small local multilingual model, run in-process** (ONNX Runtime) behind `IEmbeddingGenerator` (Microsoft.Extensions.AI). Candidates: `multilingual-e5-small` or `paraphrase-multilingual-MiniLM-L12-v2` (permissive licenses, 384 dimensions).
+   - Local, because the work instance keeps real data on the laptop (ADR-0011): embeddings must not need a hosted API.
+   - Multilingual, because the golden set has a cross-language duplicate (G8: English email and Chinese chat).
+   - Model weights are downloaded once into a git-ignored folder, with the user's approval of the location. Tests and CI use a deterministic fake generator, so CI downloads nothing.
+   - The dedupe numbers on the golden set are measured in the week 2 eval run and used for tuning (thresholds, RRF weights), not as an acceptance gate.
 
 ## Options considered
 
@@ -29,7 +33,7 @@ Deduplication and finding related items need similarity search across signals an
 
 - Positive: retrieval and data share one store, so tenant (`workspaceId`) filtering lives in SQL, which is the same pattern needed for permission-aware RAG later.
 - Negative: re-embedding is needed when the model changes. Store the model id with each vector and re-embed in the background.
-- Follow-up: the week-1 benchmark; then accept this ADR or revise it.
+- Follow-up: pick one of the two candidate models in week 2 (record the choice and its golden-set dedupe F1 in STATUS.md); HNSW index in the migration; re-embed job keyed on the model id.
 
 ## How we will know it was wrong
 

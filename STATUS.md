@@ -32,7 +32,7 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
-| Embedding model (ADR-0008 is still Proposed) | Pick a hosted API or a local model after a small benchmark. Until then the embed step runs behind an interface with a deterministic fake | Lead + S1 session | Before the week 2 embed/match step |
+| Embedding model weights (ADR-0008 Accepted: local multilingual model, in-process) | Approve where the model weights are downloaded (a git-ignored folder) | Lead | Before the week 2 embed/match step (a fake runs until then) |
 | UI stack (PRD S1 open question 1) | Confirm React + Vite, or choose Blazor | Lead | Week 3 start |
 | Node.js is not installed (needed for a React UI) | Approve the install location, per the global rule | Lead | Week 3 start |
 

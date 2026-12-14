@@ -13,5 +13,7 @@ appsettings.*.local.json
 # data and SQL stay local
 data/
 *.sql
+# local Chinese reading copies of the docs (never committed)
+docs-zh/
 # eval run outputs (golden inputs are committed under eval/scenarios)
 eval/runs/
