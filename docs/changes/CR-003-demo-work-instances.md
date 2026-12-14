@@ -30,4 +30,5 @@ Accepted. The trade-offs are in ADR-0011.
 
 ## Implementation
 - Local infrastructure: `compose.yaml` (demo on 127.0.0.1:5433, work on 127.0.0.1:5434), `scripts/wsl-install-docker.sh` and `.env.example`, in commits 20e3feb, 606a157 and 9f43508. Docker Engine runs in WSL Ubuntu 24.04, and both databases have been verified.
-- Still to do: the `PARTNEROS_ENV` guard and banner, the demo seed and reset command, and a backup script for work.
+- `PARTNEROS_ENV` guard (ADR-0011 §5) in the S1 week 1 skeleton (commit 07d4ed2): the host refuses to start when `demo` has a non-fixture source or when `work` has a fixture source or finds fixture signals in its database. Every API response carries an `X-PartnerOs-Instance` header and `/health` reports the instance; the visible UI banner comes with the UI in week 3.
+- Still to do: the UI banner, the demo seed and reset command, and a backup script for work.

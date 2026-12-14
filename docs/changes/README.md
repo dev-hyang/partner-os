@@ -20,3 +20,4 @@ Status flow: Proposed → Accepted → Implemented, or Proposed → Rejected. A 
 | [CR-003](CR-003-demo-work-instances.md) | Separate demo and work instances; work data stays on the laptop | All | Accepted, partly implemented | 2026-12-14 | ADR-0011 |
 | [CR-004](CR-004-legacy-notion-migration.md) | Migration path from the legacy `/partner` Notion queue | S1 | Accepted (plan) | 2026-12-13 | docs/migration |
 | [CR-005](CR-005-s4-cadence-reports.md) | Team cadence and release review; slice order S1 → S4a → S2 → S3 → S4b | S4 | Accepted | 2026-12-14 | PRD S4 v0.1 · ADR-0012 |
+| [CR-006](CR-006-prd-s1-out-of-scope-roles.md) | PRD S1 §5.7 still lists multi-user roles and notifications as out of scope | S1 | Proposed | — | PRD S1 §5.7 |

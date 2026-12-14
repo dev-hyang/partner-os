@@ -2,7 +2,7 @@
 
 An engineering delivery system in which a Tech Lead works with role-scoped AI agents. It grows out of a personal `/partner` Claude Code orchestrator into a service with state, policy, approvals and evaluation.
 
-> Status: **S1 – Intake & Triage**. Design phase: the PRD and ADRs are written, and there is no code yet.
+> Status: **S1 – Intake & Triage**, week 1: design done; .NET 10 solution skeleton, first migrations, fixture adapter and local CI in place. See [STATUS](STATUS.md).
 > Overall design: `aipaths/path101/03_Partner_Scrum_Agent_System.md`.
 
 ## Slices
@@ -16,6 +16,25 @@ An engineering delivery system in which a Tech Lead works with role-scoped AI ag
 | S4b Release Review | fact-based retrospective after each release, with action follow-up | 📝 PRD |
 
 Planned order: **S1 → S4a → S2 → S3 → S4b**. S4a reuses S1's adapters and gets used every day. S4b needs the deploy and alert data that S2 and S3 bring.
+
+## Build and test
+
+Needs the .NET 10 SDK, Python 3 and, for the database tests, the local Postgres from `compose.yaml` (see STATUS, Environment).
+
+```powershell
+powershell -File scripts/ci.ps1                  # validator, build, unit + architecture + integration tests
+powershell -File scripts/ci.ps1 -SkipIntegration # without the database
+```
+
+Run the demo instance (password from user-secrets or `Database__Password`, never from a committed file):
+
+```powershell
+$env:PARTNEROS_ENV = 'demo'
+dotnet run --project src/PartnerOs.Host -- migrate   # apply migrations, then exit
+dotnet run --project src/PartnerOs.Host --launch-profile demo   # http://127.0.0.1:5080/health
+```
+
+Layout: `src/PartnerOs.Host` (API + workers), `src/Modules/*` (one project and one Postgres schema per bounded context, ADR-0014), `src/PartnerOs.SharedKernel`, `src/PartnerOs.Persistence` (EF Core wiring, outbox, ADR-0013), `tests/*`.
 
 ## Docs
 
