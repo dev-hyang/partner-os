@@ -2,7 +2,7 @@
 
 An engineering delivery system in which a Tech Lead works with role-scoped AI agents. It grows out of a personal `/partner` Claude Code orchestrator into a service with state, policy, approvals and evaluation.
 
-> Status: **S1 – Intake & Triage**, week 2: ingest, deterministic filter, embed and match (pgvector, fake model for now), scheduler with run log, and the eval runner in CI. Classify and validate come next. See [STATUS](STATUS.md).
+> Status: **S1 – Intake & Triage**, week 3: classify and validate with the Claude API behind `IChatClient` (schema-constrained, no tools, a deterministic fake in CI), scored by the eval runner. Before that: ingest, filter, embed and match (pgvector), scheduler and run log. See [STATUS](STATUS.md).
 > Overall design: `aipaths/path101/03_Partner_Scrum_Agent_System.md`.
 
 ## Slices

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed; waits for your approval of the model folder |
+| Status | Folder and package approved 2026-12-14 (requirements session); waits for the download |
 | Raised | 2026-12-14 by build session S1 (week 2) |
 | Decides | Which of the two ADR-0008 candidates runs in-process, and its starting thresholds |
 | Effort | about 3 h of build-session time once the folder is approved |
@@ -25,14 +25,18 @@ ADR-0008 (Accepted 2026-12-14) fixes the kind of model: small, local, multilingu
 
 Note the e5 convention: `multilingual-e5-small` expects a `query: ` or `passage: ` prefix on its input. Both sides are signals here, so both get `query: `. The MiniLM model takes no prefix.
 
-## What I need from you
+## Approvals and the download
 
-| Ask | Why it needs you |
-|---|---|
-| Approve a folder for the model weights: about 120 MB for e5-small and 470 MB for MiniLM-L12, about 600 MB for both. Proposed: `%USERPROFILE%\.partner-os\models\<model>` (outside the repo). The alternative is a git-ignored `models/` folder in the repo | Global rule: anything stored outside the project needs your approval of the destination |
-| Approve the Microsoft.ML.OnnxRuntime NuGet package (restored into the project, CPU only) | A new runtime dependency of about 10 MB of native code |
+The requirements session approved the folder `%USERPROFILE%\.partner-os\models\<model>` and the Microsoft.ML.OnnxRuntime package on 2026-12-14. These are the files to download, with sizes checked on 2026-12-14 against the Hugging Face file listing:
 
-Sizes are approximate and taken from memory; I will check them before downloading.
+| Model (Hugging Face repository) | Files | Size |
+|---|---|---|
+| `intfloat/multilingual-e5-small` | `onnx/model.onnx`, `onnx/sentencepiece.bpe.model`, `onnx/tokenizer_config.json`, `onnx/config.json` | 470.3 MB + 5.1 MB |
+| `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | `onnx/model.onnx`, `sentencepiece.bpe.model`, `tokenizer_config.json`, `config.json` | 470.3 MB + 5.1 MB |
+
+That is about 951 MB for both. My earlier "about 120 MB for e5-small" was wrong: 118 MB is the size of the int8-quantized variant. The benchmark uses the FP32 `model.onnx`. An int8 variant can be measured afterwards as a speed option.
+
+The build session downloads the files only after you confirm the download in the session itself. The `OnnxEmbeddingGenerator` is written once the files are there, so it can be run against them.
 
 ## Not in scope
 

@@ -1,13 +1,13 @@
 # Partner OS · Status
 
-> Updated **2026-12-14** by the requirements session · Current: **S1 week 2 of 5 mostly done**; classifier, embedding folder, UI stack and CR-007 decided, so week 3 is unblocked
+> Updated **2026-12-14** by the S1 build session · Current: **S1 week 3 started**: classify and validate built behind `IChatClient` (fake in CI); real-model runs, model download and Node install wait on the asks below
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
 
 | Slice | Progress | State |
 |---|---|---|
-| **S1** Intake & Triage | ▓▓▓▓░░░░░░ ~35% | Week 1 ✔. Week 2: ingest, filter, embed/match (fake model), scheduler, run log, eval runner ✔; classify and validate open |
+| **S1** Intake & Triage | ▓▓▓▓▓░░░░░ ~45% | Weeks 1–2 ✔. Week 3: classify and validate ✔ (not yet wired into the scan); UI not started |
 | S4a Team Cadence | ░░░░░░░░░░ 0% | PRD + ADR ✔, starts after S1 |
 | S2 Ticket-to-Release | — | Not designed yet |
 | S3 Ops Loop | — | Not designed yet |
@@ -18,8 +18,8 @@
 | Week | Deliverable | State |
 |---|---|---|
 | 1 | ADRs accepted; synthetic fixtures (60 signals + catalog); golden labels; solution skeleton with CI | ✔ (GitHub Actions green) |
-| 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ◐ all but classify and validate (see below) |
-| 3 | Review queue UI; schedules page and run log UI; red-team cases | ☐ |
+| 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ◐ classify and validate built and in the eval; wiring into the scan is next |
+| 3 | Review queue UI; schedules page and run log UI; red-team cases | ◐ started (classifier first) |
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ☐ |
 | 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ☐ |
 
@@ -34,6 +34,12 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
+Week 3 so far (local CI green, 216 tests):
+- **Classify and validate (ADR-0015):** `SignalClassifier` makes one schema-constrained call with no tools. Validation checks enums, lengths, catalog ids, and that every duplicate id was actually sent. An invalid or cut-off answer is retried once, then becomes `needs_human`; a refusal becomes `needs_human` with its category. Each call records tokens and cost on its trace.
+  - **Spike result:** the SDK's `IChatClient` passes the JSON schema through to `output_config.format`. Effort is set with `RawRepresentationFactory`. Details in `docs/benchmarks/classifier-model-comparison.md`.
+  - The Claude adapter is tested against a stub HTTP handler. No real call has been made yet.
+- **Eval:** now includes the classifier: type and urgency accuracy, dependency recall, injection flagged, injected urgency resisted, needs_human rate and cost per signal. `--classifier claude --model <id> --effort <level>` is ready for the model comparison. The dedupe metric is now pairwise F1 (CR-007), reported until the ONNX model is in.
+
 ## Blocked / needs a decision
 
 Each line gives what is blocked → the ask → who → by when.
@@ -41,8 +47,9 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
-| Classifier credentials (ADR-0015 Accepted: Claude API through the official `Anthropic` C# SDK behind `IChatClient`; default `claude-haiku-5-5`, compared with `claude-opus-5-5` on the golden set) | Lead signs in with `ant auth login`, or puts `ANTHROPIC_API_KEY` in user-secrets for the demo. The work instance waits for an employer-approved provider | Lead | Before the first real-model eval run in week 3; the fake classifier runs until then |
-| Node.js is not installed (React + Vite accepted, ADR-0002) | Approved: Node LTS per user under `%USERPROFILE%` (no admin). The build session states the exact folder before installing | Build session | Week 3 start |
+| Real-model classifier runs (ADR-0015 comparison: Haiku vs Opus on the golden set) | Lead signs in with `ant auth login`, or sets `ANTHROPIC_API_KEY`, and tells the build session it is done | Lead | Before the classify gates switch on |
+| ONNX embedding benchmark (ADR-0008): folder approved; needs 2 × `onnx/model.onnx` (470.3 MB each) + tokenizer files (~5 MB each) from huggingface.co | User confirms the download in the build session | User | Before the ONNX generator is built and CR-007 is enforced |
+| React + Vite UI (ADR-0002): Node LTS not installed | User confirms the folder and the install in the build session: proposed `%USERPROFILE%\.node\<version>` (official Windows zip, no admin), on the user PATH | User | Before the review queue UI starts |
 
 ## Decided 2026-12-14 (requirements session)
 
@@ -54,14 +61,14 @@ Each line gives what is blocked → the ask → who → by when.
 
 ## Next
 
-- Week 3: classify and validate behind an `IChatClient` port with a deterministic fake, plus the per-signal trace and token/cost accounting (once the provider is chosen); review queue UI; schedules page and run log UI, with schedule CRUD + audit, cancel/retry, the failure banner with acknowledgement, and the retention job; red-team cases.
-- Then: switch on the eval gates as each step lands; ONNX embedding model once the folder is approved.
+- Wire classify into the scan: persist the classification on the signal (prompt version, tokens, cost), add a run-log line, enforce the daily token budget, and group into Candidates (step 6).
+- After the asks: the model comparison run, then the ONNX generator and benchmark, then the review queue UI (React + Vite). After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases.
 
 ## Changes
 
 | Open CRs | none |
 |---|---|
-| Accepted, not built | CR-007 F1 gate (enforce once the real embedding model is in) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Accepted, not built | CR-007 F1 gate (metric switched to F1, reported; enforced once the ONNX model is in) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 

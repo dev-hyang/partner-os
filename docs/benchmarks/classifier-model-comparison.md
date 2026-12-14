@@ -1,0 +1,59 @@
+# Classifier: SDK spike result and the model comparison (ADR-0015)
+
+| | |
+|---|---|
+| Status | Spike done; comparison waits for credentials |
+| Written | 2026-12-14 by build session S1 (week 3) |
+| Decides | Nothing by itself. The lead picks the model from the comparison numbers (ADR-0015 §3) |
+
+## Spike: does the SDK's `IChatClient` pass the JSON schema through?
+
+Yes. The spike used the official `Anthropic` NuGet package (13.21.0) and a stub HTTP handler, so no request left the machine. It checked four things:
+
+| Question | Result |
+|---|---|
+| `ChatOptions.ResponseFormat = ChatResponseFormat.ForJsonSchema(...)` | Sent as `output_config.format = {type: "json_schema", schema: ...}` |
+| Setting `effort` explicitly | Not mapped from `ChatOptions`. `RawRepresentationFactory` returning a `MessageCreateParams` with `OutputConfig.Effort` merges it into the same `output_config` |
+| `stop_reason: "refusal"` | `ChatFinishReason.ContentFilter`. The raw `Message`, including `StopDetails.Category`, is in `RawRepresentation` |
+| Cache tokens | `Usage.InputTokenCount` adds cache reads to input tokens. The exact split is only in the raw `Message.Usage` |
+
+So the adapter (`PartnerOs.Triage.Infrastructure.ClaudeChatClient`) is the SDK's `IChatClient`, plus a small `DelegatingChatClient` that does three things:
+- Sets effort through `RawRepresentationFactory`.
+- Removes any tools.
+- Copies the cache-read, cache-write and refusal-category fields from the raw `Message` into the response.
+
+ADR-0015 §2's fallback, calling `Messages.Create` directly, is not needed.
+
+## What is built
+
+- **Prompt (`s1-classify-v1`).** The system prompt holds the field definitions and the service catalog, and depends only on the catalog, so it stays byte-stable for caching. The signal goes in the user turn, HTML-escaped inside `<signal>` delimiters and labelled as untrusted. Candidates go in as JSON.
+- **Schema.** Enums, strings and arrays only, every field required, `additionalProperties: false`.
+- **Validation (step 5).** Checks enums, lengths, request/noise consistency, catalog service ids, and that every duplicate or related id was actually sent. An invalid or cut-off answer is retried once and then becomes `needs_human`. A refusal is `needs_human` at once, with its category recorded.
+- **Accounting.** Each call records the model, input, output and cache tokens, and a cost computed from configured list prices. The cost appears on the `pipeline.classify` span and in the eval report.
+- **Fake.** `fake-classifier-v1` is what CI and the default eval use. It is deterministic, keeps every kept signal as a normal-urgency question, and echoes the matcher.
+
+## The comparison run (needs credentials)
+
+Once `ant auth login` is done (or `ANTHROPIC_API_KEY` is in the environment), run:
+
+```powershell
+dotnet run --project tools/PartnerOs.Eval -- s1 --classifier claude --model claude-haiku-5-5 --effort low
+dotnet run --project tools/PartnerOs.Eval -- s1 --classifier claude --model claude-opus-5-5 --effort low
+```
+
+Each run makes one or two calls for each of the 51 kept signals. The figures below are estimates, not measurements, assuming about 3K input and 1K output tokens per call:
+
+| Model | Approximate cost per run |
+|---|---|
+| Haiku | Under $0.05 |
+| Opus | About $1.50 |
+
+The report records request precision and recall, type and urgency accuracy, dependency recall, injection flagged, injected urgency resisted, the needs_human rate and the cost per signal. The lead picks the model, and the build session records the choice in STATUS.md. Then the classify gates switch to enforced.
+
+If Opus is chosen, the request must also send server-side `fallbacks` (ADR-0015 §6). That needs the SDK's beta messages endpoint, so it is a follow-up for that case. Haiku has no server-side fallback, and a refusal goes to `needs_human`.
+
+## Not built yet
+
+- **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).
+- **Grouping into Candidates (step 6).**
+- **Related existing work items** (`existing-items.json`, US-3) as candidates.
