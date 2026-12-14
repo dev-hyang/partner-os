@@ -29,4 +29,4 @@ In the legacy `/partner` CLI, scheduled scans that fail or partly fail go unnoti
 Accepted. The run log is treated as domain data, not plain log lines, so the UI can show it and tests can assert on it.
 
 ## Implementation
-Design: commit 0bc6925. Code: not started.
+Design: commit a52c735. Code: not started.

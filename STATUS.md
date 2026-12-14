@@ -23,7 +23,7 @@
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ☐ |
 | 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ☐ |
 
-Week 1 skeleton: 5 modules with one schema each (ADR-0014), outbox (ADR-0013), `PARTNEROS_ENV` guard + `/health`, fixture adapter tested on all 60 signals, 106 tests, `scripts/ci.ps1`, migrations applied to the demo DB (commit 07d4ed2).
+Week 1 skeleton: 5 modules with one schema each (ADR-0014), outbox (ADR-0013), `PARTNEROS_ENV` guard + `/health`, fixture adapter tested on all 60 signals, 106 tests, `scripts/ci.ps1`, migrations applied to the demo DB (commit 2b59cd5).
 
 ## Blocked / needs a decision
 

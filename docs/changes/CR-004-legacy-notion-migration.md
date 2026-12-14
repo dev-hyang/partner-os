@@ -28,4 +28,4 @@ The legacy orchestrator has already produced queue rows, feedback and tuned rule
 Accepted as a plan. The importer is built when the work-instance pilot starts.
 
 ## Implementation
-Plan: `docs/migration/legacy-notion-queue.md` (commit b4ad553). Code: not started.
+Plan: `docs/migration/legacy-notion-queue.md` (commit 3df1ea6). Code: not started.

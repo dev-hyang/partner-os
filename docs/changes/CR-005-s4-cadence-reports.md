@@ -33,4 +33,4 @@ The daily standup, weekly status and post-release retrospective are built by han
 Accepted.
 
 ## Implementation
-Design: commit 575b835. Code: not started.
+Design: commit d8a38c8. Code: not started.

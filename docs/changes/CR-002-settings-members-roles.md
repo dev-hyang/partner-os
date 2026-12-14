@@ -31,4 +31,4 @@ The design has many configurable parts: sources, schedules, agents, policy, taxo
 Accepted.
 
 ## Implementation
-Design: commit b4ad553. Code: not started.
+Design: commit 3df1ea6. Code: not started.
