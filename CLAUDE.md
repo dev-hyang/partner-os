@@ -6,6 +6,13 @@ Adds to `sideworks/CLAUDE.md`; it does not replace it.
 - Every decision that is costly to reverse gets an ADR in `docs/adr/` (template `0000-template.md`) **before** the code that depends on it. Status flow: Proposed → Accepted → (Superseded by ADR-NNNN).
 - A feature starts from the PRD's acceptance criteria. Tests come from the AC, not from the implementation.
 
+## Sessions, changes and status
+- **Requirements session vs build sessions.** PRDs, ADR decisions, change requests and slice order are decided in the requirements session. A build session (for example "S1 Build") implements what the PRD and accepted CRs say.
+- **No silent requirement changes.** A build session never edits a PRD's requirements. If the PRD is wrong, unclear or incomplete, write `docs/changes/CR-NNN-*.md` with Status `Proposed` (template `0000-template.md`), list it in `STATUS.md`, and continue with work it does not affect. Clarifying wording without changing meaning is fine. Implementation choices that are costly to reverse still need an ADR (Proposed is fine; the requirements session accepts it).
+- **Keep `STATUS.md` current.** Update it when a weekly deliverable is done, when you hit a blocker (what → ask → who → by when), and at the end of each working session. Keep it to one screen; history lives in git.
+- **Close the loop.** When accepted CR work ships, set the CR to `Implemented` with the commit, and update the CR index.
+- **Report in this shape** at the end of each turn: done, in progress, blocked or decisions needed, next.
+
 ## Modularity
 - Keep modules small: a file under 300 lines, a function under 50, nesting at most 3 levels. Split into components, hooks or utilities before a file grows past that.
 - Modules follow the bounded contexts in ADR-0002. A module talks to another only through its public contract or through events, never through another module's tables.

@@ -19,6 +19,9 @@ Planned order: **S1 → S4a → S2 → S3 → S4b**. S4a reuses S1's adapters an
 
 ## Docs
 
+- **[STATUS](STATUS.md)**: where the project is, what is blocked, what is next
+- [Change requests](docs/changes/README.md)
+
 - [PRD – S1 Intake & Triage](docs/prd/S1-intake-triage.md)
 - [PRD – S4 Team Cadence & Reports](docs/prd/S4-cadence-reports.md)
 - [ADR index](docs/adr/README.md)

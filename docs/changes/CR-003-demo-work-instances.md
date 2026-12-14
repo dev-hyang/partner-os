@@ -1,0 +1,33 @@
+# CR-003: Separate demo and work instances; work data stays on the laptop
+
+| | |
+|---|---|
+| Status | Accepted, partly implemented |
+| Raised | 2026-12-13 by the lead |
+| Decided | 2026-12-13; boundary confirmed 2026-12-14 |
+| Slice | All |
+
+## Why
+The lead wants to use the product for real work soon while keeping a public demo. The baseline treated the repository as demo-only, with no path to real use.
+
+## Change
+- Two instances of the same code, each with its own database, credentials and configuration: **demo** (synthetic, resettable, can be public) and **work** (real data).
+- Work boundary, confirmed by the lead: real data lives **only** in local Docker on the company laptop. It never goes to the public repository or any cloud service.
+- Data flows one way only: from the repository into the instances, never back.
+- An environment guard and a banner show which instance is running.
+- Table prefixes and shared databases were rejected.
+
+## Impact
+| Area | Impact |
+|---|---|
+| PRD sections | S1 milestones (week 5 work-instance pilot); README "Instances" |
+| ADRs | New ADR-0011 |
+| Schedule | Demo seed and reset in week 5 |
+| Work already done | — |
+
+## Decision
+Accepted. The trade-offs are in ADR-0011.
+
+## Implementation
+- Local infrastructure: `compose.yaml` (demo on 127.0.0.1:5433, work on 127.0.0.1:5434), `scripts/wsl-install-docker.sh` and `.env.example`, in commits 20e3feb, 606a157 and 9f43508. Docker Engine runs in WSL Ubuntu 24.04, and both databases have been verified.
+- Still to do: the `PARTNEROS_ENV` guard and banner, the demo seed and reset command, and a backup script for work.

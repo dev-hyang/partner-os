@@ -1,0 +1,32 @@
+# CR-001: Scan schedules, manual scan and per-run audit log
+
+| | |
+|---|---|
+| Status | Accepted |
+| Raised | 2026-12-13 by the lead |
+| Decided | 2026-12-13 |
+| Slice | S1 |
+
+## Why
+In the legacy `/partner` CLI, scheduled scans that fail or partly fail go unnoticed. The only way to find out is to read the low-level state files after the fact. A scan has to be visible, controllable and auditable from the UI.
+
+## Change
+- A schedules page: cron or presets, time zone, sources, look-back window, and a preview of the next 3 fire times.
+- **Scan now**, for all sources or selected ones.
+- Only one run per source at a time. An overlapping trigger is recorded as `skipped`, not queued.
+- A run record per scan: trigger, status, and per-source cursors, counts, tokens and cost. Plus a step event timeline with redacted errors.
+- A failure banner until someone acknowledges it; `missed` runs get one catch-up run; cancel, retry and pause all; 90-day retention.
+
+## Impact
+| Area | Impact |
+|---|---|
+| PRD sections | S1 §5.4 (new), US-7, US-8, data model (`ScanSchedule`, `ScanRun`, `ScanRunSource`, `ScanRunEvent`) |
+| ADRs | New ADR-0009 |
+| Schedule | Scheduler backend in week 2, its UI in week 3 |
+| Work already done | None affected (design phase) |
+
+## Decision
+Accepted. The run log is treated as domain data, not plain log lines, so the UI can show it and tests can assert on it.
+
+## Implementation
+Design: commit 0bc6925. Code: not started.
