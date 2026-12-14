@@ -24,9 +24,10 @@ internal static class HostRegistration
         services.AddPartnerOsPersistence(configuration);
         services.AddIntakeModule(configuration);
         services.AddTriageModule();
-        services.AddSchedulingModule();
+        services.AddSchedulingModule(configuration);
         services.AddAccessModule();
         services.AddAuditModule();
+        services.AddPartnerOsTracing(configuration);
         return services;
     }
 }

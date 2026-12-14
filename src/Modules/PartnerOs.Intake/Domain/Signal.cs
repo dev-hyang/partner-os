@@ -39,15 +39,20 @@ internal sealed class Signal
 
     public bool Untrusted { get; private set; } = true;
 
-    /// <summary>Set by the filter step (week 2); null until filtered.</summary>
+    /// <summary>"keep" or "drop", set by the filter step; null until filtered.</summary>
     public string? FilterDecision { get; private set; }
+
+    /// <summary>The rule code that dropped the signal (US-1: the filter log records why); null when kept.</summary>
+    public string? FilterReason { get; private set; }
 
     /// <summary>Source-specific fields mapped without interpretation (thread, channel, bot flag, headers).</summary>
     public Dictionary<string, string> Attributes { get; private set; } = [];
 
-    public static Signal From(NormalizedSignal normalized, Guid workspaceId) => new()
+    public static Signal From(NormalizedSignal normalized, Guid workspaceId) => From(normalized, workspaceId, Guid.CreateVersion7());
+
+    public static Signal From(NormalizedSignal normalized, Guid workspaceId, Guid id) => new()
     {
-        Id = Guid.CreateVersion7(),
+        Id = id,
         WorkspaceId = workspaceId,
         Source = normalized.Provenance.Source,
         SourceId = normalized.Provenance.SourceId,
@@ -62,4 +67,11 @@ internal sealed class Signal
         Untrusted = normalized.Untrusted,
         Attributes = new Dictionary<string, string>(normalized.Attributes),
     };
+
+    public void RecordFilter(string decision, string? reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(decision);
+        FilterDecision = decision;
+        FilterReason = reason;
+    }
 }

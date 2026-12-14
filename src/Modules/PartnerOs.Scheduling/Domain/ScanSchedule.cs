@@ -1,6 +1,6 @@
 namespace PartnerOs.Scheduling.Domain;
 
-/// <summary>A persisted scan schedule (ADR-0009 §1, PRD S1 §5.4). Cron parsing (Cronos) arrives in week 2.</summary>
+/// <summary>A persisted scan schedule (ADR-0009 §1, PRD S1 §5.4). Cron expressions are parsed by <c>CronSchedule</c>.</summary>
 internal sealed class ScanSchedule
 {
     private ScanSchedule()
@@ -29,6 +29,20 @@ internal sealed class ScanSchedule
     public string UpdatedBy { get; private set; } = string.Empty;
 
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>The last fire time the scheduler handled (ran, skipped or recorded as missed); null until the first.</summary>
+    public DateTimeOffset? LastFiredAt { get; private set; }
+
+    /// <summary>Fires after this instant are due; before the first fire, the schedule's last update.</summary>
+    public DateTimeOffset FiresAfter => LastFiredAt ?? UpdatedAt;
+
+    public void RecordFired(DateTimeOffset fireTime)
+    {
+        if (LastFiredAt is null || fireTime > LastFiredAt)
+        {
+            LastFiredAt = fireTime;
+        }
+    }
 
     public static ScanSchedule Create(
         Guid workspaceId, string name, string cron, string timeZone, IEnumerable<string> sources,

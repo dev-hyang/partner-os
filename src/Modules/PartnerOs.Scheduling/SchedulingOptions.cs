@@ -1,0 +1,25 @@
+namespace PartnerOs.Scheduling;
+
+/// <summary>Scheduler and run settings (section "Scheduling"). The Schedules settings tab narrows these in week 4.</summary>
+internal sealed class SchedulingOptions
+{
+    public const string SectionName = "Scheduling";
+
+    /// <summary>Runs the scheduler loop. Off in tests that host the app without a database.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>How often due fires are computed (ADR-0009 §2: every 15 s).</summary>
+    public TimeSpan TickInterval { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>Retries per source inside a run (ADR-0009 §7: at most 3).</summary>
+    public int MaxRetries { get; set; } = 3;
+
+    /// <summary>First retry delay; later ones grow exponentially with jitter.</summary>
+    public TimeSpan RetryBaseDelay { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Runs executed at the same time; overlapping runs on one source are still skipped by the lock.</summary>
+    public int MaxConcurrentRuns { get; set; } = 4;
+
+    /// <summary>Queued manual and scheduled runs waiting for a slot.</summary>
+    public int QueueCapacity { get; set; } = 100;
+}

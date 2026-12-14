@@ -9,8 +9,13 @@
     <ProjectReference Include="..\Modules\PartnerOs.Intake\PartnerOs.Intake.csproj" />
     <ProjectReference Include="..\Modules\PartnerOs.Triage\PartnerOs.Triage.csproj" />
     <ProjectReference Include="..\Modules\PartnerOs.Scheduling\PartnerOs.Scheduling.csproj" />
+    <ProjectReference Include="..\Modules\PartnerOs.Scheduling.Contracts\PartnerOs.Scheduling.Contracts.csproj" />
     <ProjectReference Include="..\Modules\PartnerOs.Access\PartnerOs.Access.csproj" />
     <ProjectReference Include="..\Modules\PartnerOs.Audit\PartnerOs.Audit.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Host.Tests" />

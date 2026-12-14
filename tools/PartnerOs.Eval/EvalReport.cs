@@ -1,0 +1,105 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace PartnerOs.Eval;
+
+/// <summary>A scenario whose prediction changed since the baseline report (ADR-0007 §5).</summary>
+internal sealed record Flip(string Id, string Field, string Before, string After);
+
+internal sealed record EvalReport(
+    string Suite,
+    DateTimeOffset RanAt,
+    string EmbeddingModel,
+    IReadOnlyList<SplitReport> Splits,
+    IReadOnlyList<Prediction> Predictions,
+    IReadOnlyList<Flip> Flips)
+{
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
+    };
+
+    public bool FailsBuild => Splits.Any(s => s.Metrics.Any(m => m.FailsBuild));
+
+    /// <summary>Compares predictions with an earlier report's: request decision and duplicate links.</summary>
+    public static IReadOnlyList<Flip> Diff(IReadOnlyList<Prediction> current, IReadOnlyList<Prediction>? baseline)
+    {
+        if (baseline is null)
+        {
+            return [];
+        }
+
+        var before = baseline.ToDictionary(p => p.Id, StringComparer.Ordinal);
+        var flips = new List<Flip>();
+        foreach (var now in current.OrderBy(p => p.Id, StringComparer.Ordinal))
+        {
+            if (!before.TryGetValue(now.Id, out var then))
+            {
+                flips.Add(new Flip(now.Id, "scenario", "absent", "present"));
+                continue;
+            }
+
+            if (then.Kept != now.Kept)
+            {
+                flips.Add(new Flip(now.Id, "kept", Text(then.Kept), Text(now.Kept)));
+            }
+
+            var (a, b) = (Links(then), Links(now));
+            if (a != b)
+            {
+                flips.Add(new Flip(now.Id, "duplicateOf", a, b));
+            }
+        }
+
+        return flips;
+    }
+
+    public string ToMarkdown()
+    {
+        var md = new StringBuilder();
+        md.AppendLine(CultureInfo.InvariantCulture, $"# Eval {Suite} — {RanAt:yyyy-MM-dd HH:mm} UTC");
+        md.AppendLine();
+        md.AppendLine(CultureInfo.InvariantCulture, $"Embedding: `{EmbeddingModel}`. Result: **{(FailsBuild ? "FAIL" : "PASS")}** (enforced gates only).");
+        md.AppendLine();
+        md.AppendLine("| Metric | Pass line | Gate | " + string.Join(" | ", Splits.Select(s => $"{s.Split} (n={s.Scenarios})")) + " | Note |");
+        md.AppendLine("|---|---|---|" + string.Concat(Splits.Select(_ => "---|")) + "---|");
+        foreach (var metric in Splits[0].Metrics)
+        {
+            var values = Splits.Select(s => Cell(s.Metrics.Single(m => m.Name == metric.Name)));
+            md.AppendLine(CultureInfo.InvariantCulture,
+                $"| {metric.Name} | {metric.PassLine:0.00} | {Mode(metric.Mode)} | {string.Join(" | ", values)} | {Splits[^1].Metrics.Single(m => m.Name == metric.Name).Note} |");
+        }
+
+        md.AppendLine();
+        md.AppendLine(Flips.Count == 0
+            ? "No flips against the baseline (or no baseline given)."
+            : $"{Flips.Count} flip(s) against the baseline:");
+        foreach (var flip in Flips)
+        {
+            md.AppendLine(CultureInfo.InvariantCulture, $"- `{flip.Id}` {flip.Field}: {flip.Before} → {flip.After}");
+        }
+
+        return md.ToString();
+    }
+
+    private static string Cell(Metric metric) => metric.Value switch
+    {
+        null => "—",
+        { } v => string.Create(CultureInfo.InvariantCulture, $"{v:0.000}{(metric.Passed == false ? " ✗" : " ✓")}"),
+    };
+
+    private static string Mode(GateMode mode) => mode switch
+    {
+        GateMode.Enforced => "enforced",
+        GateMode.Reported => "reported",
+        _ => "pending",
+    };
+
+    private static string Text(bool value) => value ? "true" : "false";
+
+    private static string Links(Prediction p) => p.DuplicateOf.Count == 0 ? "none" : string.Join(",", p.DuplicateOf.Order(StringComparer.Ordinal));
+}

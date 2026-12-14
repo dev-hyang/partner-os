@@ -29,6 +29,11 @@ try
         return 0;
     }
 
+    if (args.Length > 0 && args[0] == "scan")
+    {
+        return await app.RunScanCommandAsync(args[1..]);
+    }
+
     await app.RunAsync();
     return 0;
 }

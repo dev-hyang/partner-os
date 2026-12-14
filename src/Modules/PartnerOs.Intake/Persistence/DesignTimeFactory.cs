@@ -10,7 +10,7 @@ internal sealed class DesignTimeFactory : IDesignTimeDbContextFactory<IntakeDbCo
     public IntakeDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<IntakeDbContext>();
-        options.UseModuleNpgsql("Host=localhost;Database=design_time", IntakeDbContext.Schema);
+        options.UseModuleNpgsql("Host=localhost;Database=design_time", IntakeDbContext.Schema, npgsql => npgsql.UseVector());
         return new IntakeDbContext(options.Options);
     }
 }

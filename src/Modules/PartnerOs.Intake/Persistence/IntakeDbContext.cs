@@ -11,9 +11,14 @@ internal sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options)
 
     public DbSet<Signal> Signals => Set<Signal>();
 
+    public DbSet<SourceCursor> SourceCursors => Set<SourceCursor>();
+
+    public DbSet<SignalEmbedding> SignalEmbeddings => Set<SignalEmbedding>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.HasPostgresExtension("vector");
         modelBuilder.AddOutbox();
         modelBuilder.Entity<Signal>(entity =>
         {
@@ -26,12 +31,30 @@ internal sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options)
             entity.Property(s => s.Author).HasMaxLength(200);
             entity.Property(s => s.Title).HasMaxLength(Signal.MaxTitleLength);
             entity.Property(s => s.FilterDecision).HasMaxLength(100);
+            entity.Property(s => s.FilterReason).HasMaxLength(60);
             entity.Property(s => s.Untrusted).HasDefaultValue(true);
             entity.Property(s => s.Attributes)
                 .HasColumnType("jsonb")
                 .HasConversion(JsonColumnConverter.StringMap, JsonColumnConverter.StringMapComparer);
             entity.HasIndex(s => new { s.WorkspaceId, s.Source, s.SourceId, s.Version }).IsUnique();
             entity.HasIndex(s => s.Origin);
+        });
+        modelBuilder.Entity<SourceCursor>(entity =>
+        {
+            entity.ToTable("source_cursors");
+            entity.HasKey(c => new { c.WorkspaceId, c.Source });
+            entity.Property(c => c.Source).HasMaxLength(40);
+            entity.Property(c => c.Cursor).HasMaxLength(500);
+        });
+        modelBuilder.Entity<SignalEmbedding>(entity =>
+        {
+            entity.ToTable("signal_embeddings");
+            entity.HasKey(e => e.SignalId);
+            entity.Property(e => e.Model).HasMaxLength(SignalEmbedding.MaxModelLength);
+            entity.Property(e => e.Embedding).HasColumnType($"vector({SignalEmbedding.Dimensions})");
+            entity.HasOne<Signal>().WithOne().HasForeignKey<SignalEmbedding>(e => e.SignalId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.WorkspaceId, e.Model });
+            entity.HasIndex(e => e.Embedding).HasMethod("hnsw").HasOperators("vector_cosine_ops");
         });
     }
 }

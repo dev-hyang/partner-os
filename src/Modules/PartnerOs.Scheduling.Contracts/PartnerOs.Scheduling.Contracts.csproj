@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public contract of the Scheduling module: start a scan and read its outcome (ADR-0009 §4). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\PartnerOs.SharedKernel\PartnerOs.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using PartnerOs.Intake.Persistence;
+using Pgvector;
 
 #nullable disable
 
@@ -21,6 +22,7 @@ namespace PartnerOs.Intake.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("PartnerOs.Intake.Domain.Signal", b =>
@@ -54,6 +56,11 @@ namespace PartnerOs.Intake.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("filter_decision");
+
+                    b.Property<string>("FilterReason")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("filter_reason");
 
                     b.Property<string>("Origin")
                         .IsRequired()
@@ -118,6 +125,72 @@ namespace PartnerOs.Intake.Persistence.Migrations
                     b.ToTable("signals", "intake");
                 });
 
+            modelBuilder.Entity("PartnerOs.Intake.Domain.SignalEmbedding", b =>
+                {
+                    b.Property<Guid>("SignalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signal_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Vector>("Embedding")
+                        .IsRequired()
+                        .HasColumnType("vector(384)")
+                        .HasColumnName("embedding");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("SignalId")
+                        .HasName("pk_signal_embeddings");
+
+                    b.HasIndex("Embedding")
+                        .HasDatabaseName("ix_signal_embeddings_embedding");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Embedding"), "hnsw");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Embedding"), new[] { "vector_cosine_ops" });
+
+                    b.HasIndex("WorkspaceId", "Model")
+                        .HasDatabaseName("ix_signal_embeddings_workspace_id_model");
+
+                    b.ToTable("signal_embeddings", "intake");
+                });
+
+            modelBuilder.Entity("PartnerOs.Intake.Domain.SourceCursor", b =>
+                {
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Cursor")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cursor");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("WorkspaceId", "Source")
+                        .HasName("pk_source_cursors");
+
+                    b.ToTable("source_cursors", "intake");
+                });
+
             modelBuilder.Entity("PartnerOs.Persistence.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -165,6 +238,16 @@ namespace PartnerOs.Intake.Persistence.Migrations
                         .HasFilter("processed_at IS NULL");
 
                     b.ToTable("outbox_messages", "intake");
+                });
+
+            modelBuilder.Entity("PartnerOs.Intake.Domain.SignalEmbedding", b =>
+                {
+                    b.HasOne("PartnerOs.Intake.Domain.Signal", null)
+                        .WithOne()
+                        .HasForeignKey("PartnerOs.Intake.Domain.SignalEmbedding", "SignalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_signal_embeddings_signals_signal_id");
                 });
 #pragma warning restore 612, 618
         }

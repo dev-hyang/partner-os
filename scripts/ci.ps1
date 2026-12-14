@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Local CI for Partner OS: golden-set validator, build (analyzer warnings are errors), unit and
-  architecture tests, then database integration tests. Exits non-zero on the first failure.
+  architecture tests, the golden eval suite (ADR-0007), then database integration tests.
+  Exits non-zero on the first failure.
 
 .DESCRIPTION
   Integration tests use Testcontainers (pgvector/pgvector:pg17), as in GitHub Actions. On this Windows
@@ -48,6 +49,9 @@ try {
     foreach ($project in $unitProjects) {
         Invoke-Step "Tests: $($project.Name)" { dotnet test --project "tests/$($project.Name)" -c Release --no-build }
     }
+
+    # Fails the build when an enforced gate drops below its pass line; the summary goes to eval/runs/.
+    Invoke-Step 'Eval: golden suite s1' { dotnet run --project tools/PartnerOs.Eval -c Release --no-build -- s1 }
 
     if ($SkipIntegration) {
         Write-Host '==> Integration tests skipped (-SkipIntegration)' -ForegroundColor Yellow

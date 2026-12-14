@@ -93,6 +93,10 @@ namespace PartnerOs.Scheduling.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
 
+                    b.Property<TimeSpan?>("LookBack")
+                        .HasColumnType("interval")
+                        .HasColumnName("look_back");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -101,6 +105,10 @@ namespace PartnerOs.Scheduling.Persistence.Migrations
                     b.Property<Guid?>("RetryOf")
                         .HasColumnType("uuid")
                         .HasColumnName("retry_of");
+
+                    b.Property<DateTimeOffset?>("ScheduledFor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_for");
 
                     b.Property<Guid?>("SettingsVersionId")
                         .HasColumnType("uuid")
@@ -291,6 +299,10 @@ namespace PartnerOs.Scheduling.Persistence.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean")
                         .HasColumnName("enabled");
+
+                    b.Property<DateTimeOffset?>("LastFiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_fired_at");
 
                     b.Property<TimeSpan>("LookBack")
                         .HasColumnType("interval")

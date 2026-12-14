@@ -9,6 +9,11 @@ internal sealed class IntakeOptions
     public string FixtureBasePath { get; set; } = string.Empty;
 
     public List<SourceOptions> Sources { get; set; } = [];
+
+    /// <summary>The lead's own handles and addresses; their messages are dropped by the filter (PRD S1 §5.2 step 2).</summary>
+    public List<string> SelfIdentities { get; set; } = [];
+
+    public Matching.MatchingOptions Matching { get; set; } = new();
 }
 
 internal sealed class SourceOptions

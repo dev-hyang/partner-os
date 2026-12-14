@@ -4,10 +4,14 @@
     <Project Path="src/PartnerOs.Persistence/PartnerOs.Persistence.csproj" />
     <Project Path="src/PartnerOs.SharedKernel/PartnerOs.SharedKernel.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/PartnerOs.Eval/PartnerOs.Eval.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/PartnerOs.Access/PartnerOs.Access.csproj" />
     <Project Path="src/Modules/PartnerOs.Audit/PartnerOs.Audit.csproj" />
     <Project Path="src/Modules/PartnerOs.Intake.Contracts/PartnerOs.Intake.Contracts.csproj" />
+    <Project Path="src/Modules/PartnerOs.Scheduling.Contracts/PartnerOs.Scheduling.Contracts.csproj" />
     <Project Path="src/Modules/PartnerOs.Intake/PartnerOs.Intake.csproj" />
     <Project Path="src/Modules/PartnerOs.Scheduling/PartnerOs.Scheduling.csproj" />
     <Project Path="src/Modules/PartnerOs.Triage/PartnerOs.Triage.csproj" />
@@ -16,6 +20,7 @@
     <Project Path="tests/PartnerOs.Access.Tests/PartnerOs.Access.Tests.csproj" />
     <Project Path="tests/PartnerOs.Architecture.Tests/PartnerOs.Architecture.Tests.csproj" />
     <Project Path="tests/PartnerOs.Audit.Tests/PartnerOs.Audit.Tests.csproj" />
+    <Project Path="tests/PartnerOs.Eval.Tests/PartnerOs.Eval.Tests.csproj" />
     <Project Path="tests/PartnerOs.Host.Tests/PartnerOs.Host.Tests.csproj" />
     <Project Path="tests/PartnerOs.Intake.Tests/PartnerOs.Intake.Tests.csproj" />
     <Project Path="tests/PartnerOs.IntegrationTests/PartnerOs.IntegrationTests.csproj" />

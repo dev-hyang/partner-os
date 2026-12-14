@@ -46,6 +46,12 @@ internal sealed class ScanRun
 
     public Guid? RetryOf { get; private set; }
 
+    /// <summary>The look-back the run was started with, so a retry can use the same parameters (PRD S1 §5.4).</summary>
+    public TimeSpan? LookBack { get; private set; }
+
+    /// <summary>The fire time a scheduled, catch-up or missed run belongs to; null for manual runs.</summary>
+    public DateTimeOffset? ScheduledFor { get; private set; }
+
     /// <summary>The settings version the run used, so it can be explained later (ADR-0010 §3).</summary>
     public Guid? SettingsVersionId { get; private set; }
 
@@ -53,6 +59,32 @@ internal sealed class ScanRun
 
     public static ScanRun Start(Guid workspaceId, string trigger, IEnumerable<string> sources, DateTimeOffset now) =>
         Create(workspaceId, trigger, sources, now, ScanRunStatus.Running, reason: null);
+
+    public static ScanRun Start(RunParameters parameters, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        var run = Create(parameters.WorkspaceId, parameters.Trigger, parameters.Sources, now, ScanRunStatus.Running, parameters.Reason);
+        run.Apply(parameters);
+        return run;
+    }
+
+    public static ScanRun Skip(RunParameters parameters, string reason, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        var run = Skip(parameters.WorkspaceId, parameters.Trigger, parameters.Sources, reason, now);
+        run.Apply(parameters);
+        return run;
+    }
+
+    /// <summary>A fire time that passed while the app was down (PRD S1 US-8). It never ran.</summary>
+    public static ScanRun Missed(
+        Guid workspaceId, Guid scheduleId, IEnumerable<string> sources, DateTimeOffset fireTime, DateTimeOffset now)
+    {
+        var run = Create(workspaceId, ScheduleTrigger(scheduleId), sources, now, ScanRunStatus.Missed, "app was not running at the fire time");
+        run.ScheduledFor = fireTime;
+        run.EndedAt = now;
+        return run;
+    }
 
     /// <summary>An overlapping trigger is recorded, never queued silently (PRD S1 US-7).</summary>
     public static ScanRun Skip(Guid workspaceId, string trigger, IEnumerable<string> sources, string reason, DateTimeOffset now)
@@ -78,6 +110,13 @@ internal sealed class ScanRun
         EndedAt = now;
     }
 
+    private void Apply(RunParameters parameters)
+    {
+        LookBack = parameters.LookBack;
+        ScheduledFor = parameters.ScheduledFor;
+        RetryOf = parameters.RetryOf;
+    }
+
     private static ScanRun Create(
         Guid workspaceId, string trigger, IEnumerable<string> sources, DateTimeOffset now, ScanRunStatus status, string? reason)
     {
@@ -94,3 +133,14 @@ internal sealed class ScanRun
         };
     }
 }
+
+/// <summary>What a run is asked to do; shared by scheduled, catch-up, manual and retry runs (ADR-0009 §4).</summary>
+/// <param name="Reason">Optional note on the run, for example "catch-up".</param>
+internal sealed record RunParameters(
+    Guid WorkspaceId,
+    string Trigger,
+    IReadOnlyList<string> Sources,
+    TimeSpan? LookBack = null,
+    DateTimeOffset? ScheduledFor = null,
+    Guid? RetryOf = null,
+    string? Reason = null);

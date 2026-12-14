@@ -16,7 +16,10 @@ internal sealed class HostFactory(Dictionary<string, string?> settings, bool dat
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(settings));
+        // The scheduler loop needs a database; these tests run without one.
+        builder.ConfigureAppConfiguration(config => config
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Scheduling:Enabled"] = "false" })
+            .AddInMemoryCollection(settings));
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IModuleDatabase>();

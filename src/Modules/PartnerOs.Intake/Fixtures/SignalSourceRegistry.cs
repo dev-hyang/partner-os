@@ -15,6 +15,9 @@ internal sealed class SignalSourceRegistry(IOptions<IntakeOptions> options, IHos
 
     public IReadOnlyList<ISignalSource> Sources => sources.Value;
 
+    public ISignalSource? Find(string name) =>
+        sources.Value.FirstOrDefault(s => string.Equals(s.Source, name, StringComparison.Ordinal));
+
     private static List<ISignalSource> Build(IntakeOptions options, string contentRoot, IClock clock) =>
         options.Sources
             .Where(s => s.Kind == SignalOrigins.Fixture)

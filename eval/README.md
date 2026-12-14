@@ -57,7 +57,21 @@ Deliberately hard cases:
 | `needsHuman` | Optional. `true` when a correct classification is not possible from the content |
 | `split` | `dev` (may be inspected while tuning) or `holdout` (only scored) |
 
-## Scoring (implemented by the eval runner in week 2)
+## Running the eval
+
+The runner (ADR-0007 §3) runs the same filter and embed-and-match code as a scan, over every fixture in arrival order, with no database:
+
+```powershell
+dotnet run --project tools/PartnerOs.Eval -- s1                       # writes eval/runs/<timestamp>-s1/{report.json, summary.md}
+dotnet run --project tools/PartnerOs.Eval -- s1 --baseline <report.json>   # lists scenarios whose prediction flipped
+dotnet run --project tools/PartnerOs.Eval -- s1 --duplicate-threshold 0.3  # threshold sweep for the ADR-0008 benchmark
+```
+
+Exit code 0 means every **enforced** gate passed, 1 means one failed, and 2 means a usage or input error. `scripts/ci.ps1` and GitHub Actions run it, and Actions keeps the summary as the `eval-s1` artifact.
+
+Week 2 state: the classifier does not exist yet, so "kept by the filter" stands in for the request prediction. Only `filter_keeps_every_request` is enforced. Precision, recall and dedupe are reported against their pass lines, and dependency recall and injection safety are pending. The gates switch on as the classify step lands. Dedupe uses the deterministic fake embedding until the ADR-0008 model is installed; see `docs/benchmarks/embedding-benchmark-proposal.md` and CR-007.
+
+## Scoring
 
 | Metric | Computed on | Pass line |
 |---|---|---|

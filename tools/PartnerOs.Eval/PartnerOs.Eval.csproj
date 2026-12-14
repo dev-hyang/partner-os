@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The eval runner (ADR-0007 §3): runs the real pipeline code against the golden fixtures and writes a JSON report
+    and a markdown summary to eval/runs/ (git-ignored). Usage is in eval/README.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\PartnerOs.Intake\PartnerOs.Intake.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PartnerOs.Eval.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,5 +1,5 @@
-# Same steps as scripts/ci.ps1. It cannot run until the repository has a GitHub remote (see STATUS.md).
-# On the hosted runner Docker is available, so the integration tests use Testcontainers.
+# Same steps as scripts/ci.ps1. On the hosted runner Docker is available, so the integration tests use
+# Testcontainers. The eval summary is kept as an artifact (ADR-0007 §3).
 name: ci
 
 on:
@@ -25,6 +25,16 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Golden-set validator, build, unit, architecture and integration tests
+      - name: Golden-set validator, build, unit and architecture tests, eval, integration tests
         shell: pwsh
         run: ./scripts/ci.ps1
+
+      - name: Keep the eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-s1
+          path: |
+            eval/runs/*/summary.md
+            eval/runs/*/report.json
+          if-no-files-found: warn

@@ -42,6 +42,8 @@ internal sealed class ScanRunSource
 
     public int Retries { get; private set; }
 
+    public const int MaxErrorLength = 500;
+
     public static ScanRunSource Begin(Guid workspaceId, Guid runId, string source, string? cursorBefore) => new()
     {
         WorkspaceId = workspaceId,
@@ -50,4 +52,49 @@ internal sealed class ScanRunSource
         CursorBefore = cursorBefore,
         Status = ScanRunSourceStatus.Running,
     };
+
+    public static ScanRunSource Skipped(Guid workspaceId, Guid runId, string source, string reason) => new()
+    {
+        WorkspaceId = workspaceId,
+        RunId = runId,
+        Source = source,
+        Status = ScanRunSourceStatus.Skipped,
+        Error = reason,
+    };
+
+    public void Succeed(SourceCounts counts, string? cursorBefore, string? cursorAfter, int retries)
+    {
+        ArgumentNullException.ThrowIfNull(counts);
+        EnsureRunning();
+        Fetched = counts.Fetched;
+        Filtered = counts.Filtered;
+        New = counts.New;
+        Duplicates = counts.Duplicates;
+        NeedsHuman = counts.NeedsHuman;
+        CursorBefore = cursorBefore;
+        CursorAfter = cursorAfter;
+        Retries = retries;
+        Status = ScanRunSourceStatus.Succeeded;
+    }
+
+    /// <param name="redactedError">"&lt;ExceptionType&gt;: &lt;redacted message&gt;" from the RunEventWriter's redactor.</param>
+    public void Fail(string redactedError, int retries)
+    {
+        EnsureRunning();
+        Error = redactedError.Length > MaxErrorLength ? redactedError[..MaxErrorLength] : redactedError;
+        Retries = retries;
+        CursorAfter = CursorBefore;
+        Status = ScanRunSourceStatus.Failed;
+    }
+
+    private void EnsureRunning()
+    {
+        if (Status != ScanRunSourceStatus.Running)
+        {
+            throw new InvalidOperationException($"Source {Source} of run {RunId} is {Status}, not running.");
+        }
+    }
 }
+
+/// <summary>Per-source counts of a finished source scan (PRD S1 US-8).</summary>
+internal sealed record SourceCounts(int Fetched, int Filtered, int New, int Duplicates, int NeedsHuman);
