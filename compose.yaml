@@ -5,6 +5,7 @@
 services:
   db-demo:
     image: pgvector/pgvector:pg17
+    restart: unless-stopped
     profiles: ["demo"]
     environment:
       POSTGRES_DB: partneros_demo
@@ -19,6 +20,7 @@ services:
 
   db-work:
     image: pgvector/pgvector:pg17
+    restart: unless-stopped
     profiles: ["work"]
     environment:
       POSTGRES_DB: partneros_work
