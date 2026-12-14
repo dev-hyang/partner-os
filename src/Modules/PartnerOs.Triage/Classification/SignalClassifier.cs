@@ -1,0 +1,95 @@
+using Microsoft.Extensions.AI;
+using PartnerOs.SharedKernel;
+
+namespace PartnerOs.Triage.Classification;
+
+/// <summary>
+/// Classify and validate for one signal (PRD S1 §5.2 steps 4–5, ADR-0015). One schema-constrained call with no
+/// tools; an output that fails validation or is cut off is retried once, then the signal goes to the queue as
+/// needs_human. A refusal is never retried. Transport errors are left to the client's own retries and then
+/// propagate, so the step fails cleanly for this signal.
+/// </summary>
+internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt, ClassificationValidator validator, ClassifierOptions options)
+{
+    /// <summary>Set by the Claude adapter when the model stopped with a refusal.</summary>
+    public const string RefusalCategoryKey = "refusal_category";
+
+    public const string CacheReadKey = "cache_read_input_tokens";
+    public const string CacheWriteKey = "cache_creation_input_tokens";
+
+    private const int MaxAttempts = 2;
+
+    public async Task<ClassificationResult> ClassifyAsync(ClassificationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var activity = PartnerOsTelemetry.Source.StartActivity("pipeline.classify");
+        activity?.SetTag("gen_ai.operation.name", "chat");
+        activity?.SetTag("partneros.prompt_version", ClassifierPrompt.Version);
+
+        var messages = new List<ChatMessage> { new(ChatRole.User, ClassifierPrompt.User(request)) };
+        var calls = new List<CallUsage>();
+        string reason = "invalid_output";
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        {
+            var response = await chat.GetResponseAsync(messages, ChatOptions(), cancellationToken).ConfigureAwait(false);
+            calls.Add(Usage(response));
+            activity?.SetTag("gen_ai.response.model", response.ModelId);
+
+            if (response.FinishReason == ChatFinishReason.ContentFilter)
+            {
+                var category = response.AdditionalProperties?.GetValueOrDefault(RefusalCategoryKey)?.ToString() ?? "unknown";
+                return Finish(activity, NeedsHuman($"refusal:{category}", calls));
+            }
+
+            if (response.FinishReason == ChatFinishReason.Length)
+            {
+                reason = "truncated";
+                continue;
+            }
+
+            var (value, errors) = validator.Validate(response.Text, request);
+            if (value is not null)
+            {
+                return Finish(activity, new ClassificationResult(ClassificationStatus.Classified, value, null, calls, ClassifierPrompt.Version));
+            }
+
+            reason = "invalid_output";
+            activity?.AddEvent(new("validation_failed", tags: new() { ["errors"] = string.Join(",", errors) }));
+        }
+
+        return Finish(activity, NeedsHuman(reason, calls));
+    }
+
+    private ChatOptions ChatOptions() => new()
+    {
+        ModelId = options.Model,
+        Instructions = prompt.System,
+        MaxOutputTokens = options.MaxOutputTokens,
+        ResponseFormat = ChatResponseFormat.ForJsonSchema(ClassificationSchema.Element, ClassificationSchema.Name),
+    };
+
+    private CallUsage Usage(ChatResponse response)
+    {
+        var usage = response.Usage;
+        var input = usage?.InputTokenCount ?? 0;
+        var output = usage?.OutputTokenCount ?? 0;
+        var cacheRead = usage?.AdditionalCounts?.GetValueOrDefault(CacheReadKey) ?? 0;
+        var cacheWrite = usage?.AdditionalCounts?.GetValueOrDefault(CacheWriteKey) ?? 0;
+        var model = response.ModelId ?? options.Model;
+        var cost = options.Prices.TryGetValue(model, out var price) ? price.Cost(input, output, cacheRead, cacheWrite) : (decimal?)null;
+        return new CallUsage(model, input, output, cacheRead, cacheWrite, cost);
+    }
+
+    private static ClassificationResult NeedsHuman(string reason, List<CallUsage> calls) =>
+        new(ClassificationStatus.NeedsHuman, null, reason, calls, ClassifierPrompt.Version);
+
+    private static ClassificationResult Finish(System.Diagnostics.Activity? activity, ClassificationResult result)
+    {
+        activity?.SetTag("partneros.classification.status", result.Status.ToString().ToLowerInvariant());
+        activity?.SetTag("partneros.classification.reason", result.NeedsHumanReason);
+        activity?.SetTag("gen_ai.usage.input_tokens", result.Calls.Sum(c => c.InputTokens));
+        activity?.SetTag("gen_ai.usage.output_tokens", result.Calls.Sum(c => c.OutputTokens));
+        activity?.SetTag("partneros.cost_usd", result.CostUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return result;
+    }
+}

@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modules\PartnerOs.Intake\PartnerOs.Intake.csproj" />
+    <ProjectReference Include="..\..\src\Modules\PartnerOs.Triage\PartnerOs.Triage.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Eval.Tests" />

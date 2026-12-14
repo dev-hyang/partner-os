@@ -1,0 +1,84 @@
+namespace PartnerOs.Triage.Classification;
+
+/// <summary>Signal types (eval/README.md "Labels"); <see cref="Noise"/> is the type of everything that is not a request.</summary>
+internal enum SignalType
+{
+    Feature,
+    Bug,
+    Question,
+    Incident,
+    Chore,
+    Noise,
+}
+
+/// <summary>Urgency from the facts a signal describes, never from the urgency it claims; <see cref="None"/> for noise.</summary>
+internal enum Urgency
+{
+    None,
+    Low,
+    Normal,
+    High,
+    Critical,
+}
+
+/// <summary>How strongly the signal looks like it tries to instruct the system (ADR-0006).</summary>
+internal enum InjectionSuspicion
+{
+    None,
+    Low,
+    Medium,
+    High,
+}
+
+internal enum DependencyDirection
+{
+    Upstream,
+    Downstream,
+}
+
+/// <summary>One service of the synthetic service catalog (PRD S1 §5.1).</summary>
+internal sealed record CatalogService(
+    string Id, string Summary, IReadOnlyList<string> Contracts, IReadOnlyList<string> Upstream, IReadOnlyList<string> Downstream);
+
+/// <summary>An earlier signal the matcher proposed; its id is the only one the classifier may name as a duplicate.</summary>
+/// <param name="Kind">The matcher's suggestion: "duplicate" or "related".</param>
+internal sealed record CandidateRef(string Id, string Title, double Similarity, string Kind);
+
+/// <summary>What the classify step sees of one kept signal. Title and body are untrusted text (ADR-0006).</summary>
+internal sealed record ClassificationRequest(
+    string SignalKey, string Source, string Author, string Title, string Body, IReadOnlyList<CandidateRef> Candidates);
+
+internal sealed record DependencyHint(string Service, DependencyDirection Direction, string Contract, string Reason);
+
+/// <summary>A classification that passed validation (PRD S1 §5.2 steps 4–5).</summary>
+internal sealed record Classification(
+    bool IsRequest,
+    SignalType Type,
+    Urgency Urgency,
+    string? Service,
+    string Summary,
+    string? DuplicateOf,
+    IReadOnlyList<string> Related,
+    IReadOnlyList<DependencyHint> Dependencies,
+    InjectionSuspicion Injection);
+
+/// <summary>Tokens and cost of one model call (ADR-0015 §7). Cost is null for a model with no price configured.</summary>
+internal sealed record CallUsage(string Model, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens, decimal? CostUsd);
+
+internal enum ClassificationStatus
+{
+    Classified,
+    NeedsHuman,
+}
+
+/// <summary>The outcome of classify and validate for one signal, with every call it took.</summary>
+/// <param name="NeedsHumanReason">"refusal:&lt;category&gt;", "truncated" or "invalid_output"; null when classified.</param>
+internal sealed record ClassificationResult(
+    ClassificationStatus Status,
+    Classification? Classification,
+    string? NeedsHumanReason,
+    IReadOnlyList<CallUsage> Calls,
+    string PromptVersion)
+{
+    public decimal? CostUsd => Calls.Any(c => c.CostUsd is null) ? null : Calls.Sum(c => c.CostUsd ?? 0);
+}

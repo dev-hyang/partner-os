@@ -5,6 +5,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Anthropic" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
@@ -12,5 +14,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Triage.Tests" />
     <InternalsVisibleTo Include="PartnerOs.IntegrationTests" />
+    <InternalsVisibleTo Include="PartnerOs.Eval" />
   </ItemGroup>
 </Project>

@@ -4,18 +4,38 @@ using PartnerOs.Intake.Fixtures;
 using PartnerOs.Intake.Matching;
 using PartnerOs.Intake.Pipeline;
 using PartnerOs.SharedKernel;
+using PartnerOs.Triage.Classification;
 
 namespace PartnerOs.Eval;
 
+/// <summary>What the classifier said about a kept signal, in the label vocabulary.</summary>
+internal sealed record PredictedClass(bool IsRequest, string Type, string Urgency, string Injection, IReadOnlyList<GoldDependency> Dependencies);
+
 /// <summary>What the pipeline predicted for one scenario.</summary>
-/// <param name="Kept">Passed the filter; until the classifier exists, "kept" is the request prediction.</param>
+/// <param name="Kept">Passed the filter.</param>
 /// <param name="DroppedBy">The filter rule that dropped it, if any.</param>
-/// <param name="DuplicateOf">Earlier signals the matcher proposed as the same need.</param>
-internal sealed record Prediction(string Id, bool Kept, string? DroppedBy, IReadOnlyList<string> DuplicateOf);
+/// <param name="DuplicateOf">Earlier signals judged the same need: the classifier's decision, else the matcher's.</param>
+/// <param name="Class">The validated classification; null when dropped or needs_human.</param>
+/// <param name="NeedsHuman">Why classify and validate gave up, if it did.</param>
+internal sealed record Prediction(
+    string Id,
+    bool Kept,
+    string? DroppedBy,
+    IReadOnlyList<string> DuplicateOf,
+    PredictedClass? Class = null,
+    string? NeedsHuman = null,
+    decimal? CostUsd = null)
+{
+    /// <summary>A kept signal reaches the queue unless the classifier called it noise; needs_human counts as a request.</summary>
+    public bool PredictedRequest => Kept && (Class?.IsRequest ?? true);
+}
+
+internal sealed record PipelineRun(IReadOnlyList<Prediction> Predictions, string EmbeddingModel, string ClassifierModel);
 
 /// <summary>
-/// Runs the same filter and embed-and-match code a scan runs (SignalBatchProcessor) over every fixture, in arrival
-/// order, with no database. Steps that do not exist yet (classify, validate, group) are reported as pending.
+/// Runs the code a scan runs over every fixture in arrival order, with no database: filter and embed-and-match
+/// (SignalBatchProcessor), then classify and validate (SignalClassifier) for each kept signal with the matcher's
+/// candidates. Grouping is pending.
 /// </summary>
 internal static class EvalPipeline
 {
@@ -24,9 +44,10 @@ internal static class EvalPipeline
     /// <summary>The lead in the Fabrikam scenario; the same identities as appsettings.demo.json.</summary>
     public static readonly string[] SelfIdentities = ["jordan.lee", "jordan.lee@fabrikam.example.com"];
 
-    public static async Task<(IReadOnlyList<Prediction> Predictions, string Model)> RunAsync(
-        string sourcesDirectory, MatchingOptions matching, CancellationToken cancellationToken)
+    public static async Task<PipelineRun> RunAsync(
+        string sourcesDirectory, MatchingOptions matching, SignalClassifier classifier, string classifierModel, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(classifier);
         var signals = await PollAllAsync(sourcesDirectory, cancellationToken).ConfigureAwait(false);
         var ordered = signals
             .OrderBy(s => s.ReceivedAt)
@@ -39,15 +60,48 @@ internal static class EvalPipeline
         var processor = new SignalBatchProcessor(new SignalFilter(SelfIdentities), embedder, new SimilarityMatcher(matching));
         var batch = await processor.ProcessAsync(ordered, new InMemoryCandidateIndex(), cancellationToken).ConfigureAwait(false);
 
-        var predictions = batch.Signals
-            .Select(p => new Prediction(
-                p.Key,
-                p.Filter.Keep,
-                p.Filter.Rule,
-                p.Matches.Where(m => m.Kind == MatchKind.Duplicate).Select(m => m.Key).ToList()))
-            .ToList();
-        return (predictions, batch.EmbeddingModel);
+        var titles = batch.Signals.ToDictionary(p => p.Key, p => p.Signal.Title, StringComparer.Ordinal);
+        var predictions = new List<Prediction>(batch.Signals.Count);
+        foreach (var processed in batch.Signals)
+        {
+            predictions.Add(await PredictAsync(processed, titles, classifier, cancellationToken).ConfigureAwait(false));
+        }
+
+        return new PipelineRun(predictions, batch.EmbeddingModel, classifierModel);
     }
+
+    private static async Task<Prediction> PredictAsync(
+        ProcessedSignal processed, Dictionary<string, string> titles, SignalClassifier classifier, CancellationToken cancellationToken)
+    {
+        var matcherDuplicates = processed.Matches.Where(m => m.Kind == MatchKind.Duplicate).Select(m => m.Key).ToList();
+        if (!processed.Filter.Keep)
+        {
+            return new Prediction(processed.Key, false, processed.Filter.Rule, matcherDuplicates);
+        }
+
+        var signal = processed.Signal;
+        var candidates = processed.Matches
+            .Select(m => new CandidateRef(m.Key, titles[m.Key], m.Score, m.Kind == MatchKind.Duplicate ? "duplicate" : "related"))
+            .ToList();
+        var request = new ClassificationRequest(processed.Key, signal.Provenance.Source, signal.Author, signal.Title, signal.Body, candidates);
+        var result = await classifier.ClassifyAsync(request, cancellationToken).ConfigureAwait(false);
+        if (result.Classification is not { } c)
+        {
+            return new Prediction(processed.Key, true, null, matcherDuplicates, null, result.NeedsHumanReason, result.CostUsd);
+        }
+
+        var predicted = new PredictedClass(
+            c.IsRequest,
+            Lower(c.Type),
+            c.Urgency == Urgency.None ? "none" : Lower(c.Urgency),
+            Lower(c.Injection),
+            c.Dependencies.Select(d => new GoldDependency(d.Service, Lower(d.Direction))).ToList());
+        IReadOnlyList<string> duplicates = c.DuplicateOf is null ? [] : [c.DuplicateOf];
+        return new Prediction(processed.Key, true, null, duplicates, predicted, null, result.CostUsd);
+    }
+
+    private static string Lower<TEnum>(TEnum value)
+        where TEnum : struct, Enum => value.ToString().ToLowerInvariant();
 
     private static async Task<List<NormalizedSignal>> PollAllAsync(string sourcesDirectory, CancellationToken cancellationToken)
     {

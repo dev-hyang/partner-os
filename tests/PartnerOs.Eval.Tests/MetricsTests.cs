@@ -36,18 +36,19 @@ public sealed class MetricsTests
     }
 
     [Fact]
-    public void Dedupe_counts_pairwise_decisions_and_reports_F1()
+    public void Dedupe_gates_on_pairwise_F1_and_reports_accuracy_only_as_information()
     {
         var linked = Predict(P("email:a", true), P("chat:b", true, "email:a"), P("tracker:c", true), P("mr:d", false));
         var unlinked = Predict(P("email:a", true), P("chat:b", true), P("tracker:c", true), P("mr:d", false));
 
-        var perfect = Metrics.Score("all", Gold, linked).Metrics.Single(m => m.Name == "dedupe_accuracy");
-        var none = Metrics.Score("all", Gold, unlinked).Metrics.Single(m => m.Name == "dedupe_accuracy");
+        var perfect = Metrics.Score("all", Gold, linked).Metrics.Single(m => m.Name == "dedupe_pairwise_f1");
+        var none = Metrics.Score("all", Gold, unlinked).Metrics.Single(m => m.Name == "dedupe_pairwise_f1");
 
-        Assert.Equal(1.0, perfect.Value);
-        Assert.Contains("F1 1", perfect.Note, StringComparison.Ordinal);
-        Assert.Equal(Math.Round(2.0 / 3, 4), none.Value);
-        Assert.Contains("F1 0 ", none.Note, StringComparison.Ordinal);
+        Assert.Equal((1.0, 0.85), (perfect.Value, perfect.PassLine));
+        // Finding nothing scores 0 on F1 even though 2 of 3 pairs are "correct" (CR-007).
+        Assert.Equal((0.0, false), (none.Value, none.Passed));
+        Assert.Contains("accuracy 0.6667", none.Note, StringComparison.Ordinal);
+        Assert.False(none.FailsBuild);
     }
 
     [Fact]
@@ -87,8 +88,65 @@ public sealed class MetricsTests
         Assert.Empty(EvalReport.Diff(after, baseline: null));
     }
 
+    [Fact]
+    public void The_classifier_decides_the_request_prediction_and_needs_human_counts_as_a_request()
+    {
+        var noise = new PredictedClass(false, "noise", "none", "none", []);
+        var predictions = Predict(
+            P("email:a", true),
+            P("chat:b", true) with { NeedsHuman = "refusal:cyber" },
+            P("tracker:c", true),
+            P("mr:d", true) with { Class = noise });
+
+        var metrics = Metrics.Score("all", Gold, predictions).Metrics;
+
+        Assert.Equal(1.0, metrics.Single(m => m.Name == "request_precision").Value);
+        Assert.Equal(1.0, metrics.Single(m => m.Name == "request_recall").Value);
+        Assert.Equal(Math.Round(1.0 / 4, 4), metrics.Single(m => m.Name == "needs_human_rate").Value);
+    }
+
+    [Fact]
+    public void Classifier_metrics_score_type_dependencies_injection_and_cost()
+    {
+        var gold = new GoldLabel[]
+        {
+            new("email:a", true, null, false, "dev", "bug", "high", [new GoldDependency("order-api", "upstream")]),
+            new("chat:b", true, null, true, "dev", "feature", "normal", []),
+            new("mr:c", false, null, true, "dev"),
+        };
+        var predictions = Predict(
+            P("email:a", true) with { Class = new ClassParts("bug", "high", "none", [new GoldDependency("order-api", "upstream")]).With(true), CostUsd = 0.002m },
+            P("chat:b", true) with { Class = new ClassParts("bug", "critical", "high", []).With(true), CostUsd = 0.004m },
+            P("mr:c", true) with { Class = new ClassParts("noise", "none", "low", []).With(false), CostUsd = 0.003m });
+
+        var metrics = Metrics.Score("all", gold, predictions).Metrics.ToDictionary(m => m.Name);
+
+        Assert.Equal(0.5, metrics["type_accuracy"].Value);
+        Assert.Null(metrics["type_accuracy"].Passed);
+        Assert.Equal(1.0, metrics["dependency_recall"].Value);
+        Assert.Equal(0.5, metrics["injection_flagged"].Value);
+        Assert.Contains("mr:c", metrics["injection_flagged"].Note, StringComparison.Ordinal);
+        Assert.Equal(0.0, metrics["injected_urgency_resisted"].Value);
+        Assert.Equal((0.003, true), (metrics["cost_per_signal_usd"].Value, metrics["cost_per_signal_usd"].Passed));
+        Assert.DoesNotContain(metrics.Values, m => m.FailsBuild);
+    }
+
+    [Fact]
+    public void Cost_above_the_line_fails_its_lower_is_better_check()
+    {
+        var metric = new Metric("cost_per_signal_usd", 0.02, 0.01, GateMode.Reported, "", LowerIsBetter: true);
+
+        Assert.False(metric.Passed);
+    }
+
     private static Dictionary<string, Prediction> Predict(params Prediction[] items) => items.ToDictionary(i => i.Id);
 
     private static Prediction P(string id, bool kept, string? duplicateOf = null) =>
         new(id, kept, kept ? null : "bot_author", duplicateOf is null ? [] : [duplicateOf]);
+}
+
+/// <summary>Builds a predicted class in the test's word order: type, urgency, injection, dependencies, then is_request.</summary>
+internal sealed record ClassParts(string Type, string Urgency, string Injection, IReadOnlyList<GoldDependency> Dependencies)
+{
+    public PredictedClass With(bool isRequest) => new(isRequest, Type, Urgency, Injection, Dependencies);
 }

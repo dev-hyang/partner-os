@@ -12,6 +12,7 @@ internal sealed record EvalReport(
     string Suite,
     DateTimeOffset RanAt,
     string EmbeddingModel,
+    string ClassifierModel,
     IReadOnlyList<SplitReport> Splits,
     IReadOnlyList<Prediction> Predictions,
     IReadOnlyList<Flip> Flips)
@@ -48,6 +49,11 @@ internal sealed record EvalReport(
                 flips.Add(new Flip(now.Id, "kept", Text(then.Kept), Text(now.Kept)));
             }
 
+            if (Label(then) != Label(now))
+            {
+                flips.Add(new Flip(now.Id, "class", Label(then), Label(now)));
+            }
+
             var (a, b) = (Links(then), Links(now));
             if (a != b)
             {
@@ -63,7 +69,8 @@ internal sealed record EvalReport(
         var md = new StringBuilder();
         md.AppendLine(CultureInfo.InvariantCulture, $"# Eval {Suite} — {RanAt:yyyy-MM-dd HH:mm} UTC");
         md.AppendLine();
-        md.AppendLine(CultureInfo.InvariantCulture, $"Embedding: `{EmbeddingModel}`. Result: **{(FailsBuild ? "FAIL" : "PASS")}** (enforced gates only).");
+        md.AppendLine(CultureInfo.InvariantCulture,
+            $"Embedding: `{EmbeddingModel}`. Classifier: `{ClassifierModel}`. Result: **{(FailsBuild ? "FAIL" : "PASS")}** (enforced gates only).");
         md.AppendLine();
         md.AppendLine("| Metric | Pass line | Gate | " + string.Join(" | ", Splits.Select(s => $"{s.Split} (n={s.Scenarios})")) + " | Note |");
         md.AppendLine("|---|---|---|" + string.Concat(Splits.Select(_ => "---|")) + "---|");
@@ -71,7 +78,7 @@ internal sealed record EvalReport(
         {
             var values = Splits.Select(s => Cell(s.Metrics.Single(m => m.Name == metric.Name)));
             md.AppendLine(CultureInfo.InvariantCulture,
-                $"| {metric.Name} | {metric.PassLine:0.00} | {Mode(metric.Mode)} | {string.Join(" | ", values)} | {Splits[^1].Metrics.Single(m => m.Name == metric.Name).Note} |");
+                $"| {metric.Name} | {Line(metric)} | {Mode(metric.Mode)} | {string.Join(" | ", values)} | {Splits[^1].Metrics.Single(m => m.Name == metric.Name).Note} |");
         }
 
         md.AppendLine();
@@ -89,15 +96,31 @@ internal sealed record EvalReport(
     private static string Cell(Metric metric) => metric.Value switch
     {
         null => "—",
-        { } v => string.Create(CultureInfo.InvariantCulture, $"{v:0.000}{(metric.Passed == false ? " ✗" : " ✓")}"),
+        { } v => string.Create(CultureInfo.InvariantCulture, $"{(metric.LowerIsBetter ? v.ToString("0.######", CultureInfo.InvariantCulture) : v.ToString("0.000", CultureInfo.InvariantCulture))}{Mark(metric)}"),
+    };
+
+    private static string Mark(Metric metric) => metric.Passed switch
+    {
+        null => "",
+        true => " ✓",
+        false => " ✗",
     };
 
     private static string Mode(GateMode mode) => mode switch
     {
         GateMode.Enforced => "enforced",
         GateMode.Reported => "reported",
+        GateMode.Information => "info",
         _ => "pending",
     };
+
+    private static string Line(Metric metric) => metric.Mode == GateMode.Information
+        ? "—"
+        : string.Create(CultureInfo.InvariantCulture, $"{(metric.LowerIsBetter ? "≤ " : "")}{metric.PassLine:0.00}");
+
+    private static string Label(Prediction p) => p.NeedsHuman is { } reason
+        ? $"needs_human({reason})"
+        : p.Class is { } c ? $"{c.Type}/{c.Urgency}" : "none";
 
     private static string Text(bool value) => value ? "true" : "false";
 

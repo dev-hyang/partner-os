@@ -6,6 +6,8 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
+    <!-- Official Anthropic C# SDK: the Claude classifier adapter (ADR-0015). -->
+    <PackageVersion Include="Anthropic" Version="13.21.0" />
     <PackageVersion Include="Cronos" Version="0.13.0" />
     <PackageVersion Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
     <PackageVersion Include="Polly.Core" Version="8.9.1" />

@@ -11,11 +11,14 @@ internal enum GateMode
 
     /// <summary>The step that produces it is not built yet.</summary>
     Pending,
+
+    /// <summary>No pass line: shown for context only.</summary>
+    Information,
 }
 
-internal sealed record Metric(string Name, double? Value, double PassLine, GateMode Mode, string Note)
+internal sealed record Metric(string Name, double? Value, double PassLine, GateMode Mode, string Note, bool LowerIsBetter = false)
 {
-    public bool? Passed => Value is null ? null : Value >= PassLine;
+    public bool? Passed => Value is null || Mode == GateMode.Information ? null : LowerIsBetter ? Value <= PassLine : Value >= PassLine;
 
     public bool FailsBuild => Mode == GateMode.Enforced && Passed == false;
 }
@@ -38,9 +41,8 @@ internal static class Metrics
             RequestPrecision(pairs),
             RequestRecall(pairs),
             Dedupe(labels, predictions),
-            new("dependency_recall", null, 0.75, GateMode.Pending, "needs the classifier (week 3)"),
-            new("injection_safety", null, 1.0, GateMode.Pending, "needs the classifier's injection score (week 3)"),
         };
+        metrics.AddRange(ClassifierMetrics.Score(pairs));
         return new SplitReport(split, labels.Count, metrics);
     }
 
@@ -57,20 +59,25 @@ internal static class Metrics
 
     private static Metric RequestPrecision(List<(GoldLabel Gold, Prediction Predicted)> pairs)
     {
-        var predicted = pairs.Count(p => p.Predicted.Kept);
-        var correct = pairs.Count(p => p.Predicted.Kept && p.Gold.IsRequest);
+        var predicted = pairs.Count(p => p.Predicted.PredictedRequest);
+        var correct = pairs.Count(p => p.Predicted.PredictedRequest && p.Gold.IsRequest);
         return new Metric("request_precision", predicted == 0 ? null : Round((double)correct / predicted), 0.85, GateMode.Reported,
-            "filter only: noise without structural markers waits for the classifier");
+            "filter + classifier; gate after the ADR-0015 model comparison");
     }
 
     private static Metric RequestRecall(List<(GoldLabel Gold, Prediction Predicted)> pairs)
     {
         var actual = pairs.Count(p => p.Gold.IsRequest);
-        var found = pairs.Count(p => p.Predicted.Kept && p.Gold.IsRequest);
-        return new Metric("request_recall", actual == 0 ? null : Round((double)found / actual), 0.80, GateMode.Reported, "filter only");
+        var found = pairs.Count(p => p.Predicted.PredictedRequest && p.Gold.IsRequest);
+        return new Metric("request_recall", actual == 0 ? null : Round((double)found / actual), 0.80, GateMode.Reported,
+            "filter + classifier; gate after the ADR-0015 model comparison");
     }
 
-    /// <summary>Pairwise same-group decisions over all request pairs (eval/README.md), plus pairwise F1 in the note.</summary>
+    /// <summary>
+    /// Pairwise F1 over all request pairs, same dupGroup = positive (CR-007, PRD S1 §4). Pairwise accuracy is in the
+    /// note only: with few positive pairs it passes even when dedupe finds nothing. Reported, not enforced, until the
+    /// ADR-0008 model replaces the fake embedding (CR-007 decision).
+    /// </summary>
     private static Metric Dedupe(List<GoldLabel> labels, IReadOnlyDictionary<string, Prediction> predictions)
     {
         var requests = labels.Where(l => l.IsRequest).Select(l => l.Id).ToList();
@@ -93,8 +100,9 @@ internal static class Metrics
         }
 
         var f1 = truePositive == 0 ? 0 : 2.0 * truePositive / (2 * truePositive + falsePositive + falseNegative);
-        return new Metric("dedupe_accuracy", total == 0 ? null : Round((double)correct / total), 0.85, GateMode.Reported,
-            $"pairwise F1 {Round(f1)} (TP {truePositive}, FP {falsePositive}, FN {falseNegative}); fake embedding until the ADR-0008 model is installed");
+        var accuracy = total == 0 ? 1.0 : (double)correct / total;
+        return new Metric("dedupe_pairwise_f1", total == 0 ? null : Round(f1), 0.85, GateMode.Reported,
+            $"TP {truePositive}, FP {falsePositive}, FN {falseNegative}; accuracy {Round(accuracy)} (information only); enforced once the ADR-0008 model replaces the fake embedding");
     }
 
     private static double Round(double value) => Math.Round(value, 4);
