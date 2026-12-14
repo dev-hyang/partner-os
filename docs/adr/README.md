@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-modular-monolith-dotnet.md) | Modular monolith on .NET 10 with bounded-context modules | Accepted (UI choice Proposed) |
+| [0003](0003-policy-enforced-at-tool-gateway.md) | Enforce agent permissions at a tool gateway with L0–L3 risk levels | Accepted |
+| [0004](0004-source-adapters-as-ports.md) | Source adapters as ports; MCP as the external adapter protocol | Accepted |
+| [0005](0005-synthetic-data-and-mock-adapters.md) | Synthetic data and mock adapters only in this repository | Accepted |
+| [0006](0006-untrusted-content-handling.md) | Treat all source content as untrusted data | Accepted |
+| [0007](0007-golden-scenarios-as-ci-gate.md) | Golden scenarios with pass lines as a CI gate | Accepted |
+| [0008](0008-retrieval-postgres-pgvector.md) | Duplicate and related-item matching with Postgres + pgvector | Proposed |
+
+Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

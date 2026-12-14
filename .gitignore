@@ -1,0 +1,16 @@
+# build
+bin/
+obj/
+node_modules/
+dist/
+# local config and secrets
+.env
+.env.*
+*.pfx
+*.key
+appsettings.*.local.json
+# data and SQL stay local
+data/
+*.sql
+# eval run outputs (golden inputs are committed under eval/scenarios)
+eval/runs/
