@@ -1,0 +1,96 @@
+namespace PartnerOs.Scheduling.Domain;
+
+internal enum ScanRunStatus
+{
+    Running,
+    Succeeded,
+    Partial,
+    Failed,
+    Skipped,
+    Cancelled,
+    Missed,
+}
+
+/// <summary>One scan, scheduled or manual (PRD S1 §5.4 run log, ADR-0009 §5).</summary>
+internal sealed class ScanRun
+{
+    public const string UserTrigger = "user";
+
+    private ScanRun()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid WorkspaceId { get; private set; }
+
+    /// <summary>"schedule:&lt;id&gt;" or "user".</summary>
+    public string Trigger { get; private set; } = string.Empty;
+
+    public ScanRunStatus Status { get; private set; }
+
+    /// <summary>Why a run was skipped or missed, for example "already running".</summary>
+    public string? Reason { get; private set; }
+
+    public DateTimeOffset StartedAt { get; private set; }
+
+    public DateTimeOffset? EndedAt { get; private set; }
+
+    public List<string> Sources { get; private set; } = [];
+
+    public decimal CostUsd { get; private set; }
+
+    public int Tokens { get; private set; }
+
+    public DateTimeOffset? AcknowledgedAt { get; private set; }
+
+    public Guid? RetryOf { get; private set; }
+
+    /// <summary>The settings version the run used, so it can be explained later (ADR-0010 §3).</summary>
+    public Guid? SettingsVersionId { get; private set; }
+
+    public static string ScheduleTrigger(Guid scheduleId) => $"schedule:{scheduleId}";
+
+    public static ScanRun Start(Guid workspaceId, string trigger, IEnumerable<string> sources, DateTimeOffset now) =>
+        Create(workspaceId, trigger, sources, now, ScanRunStatus.Running, reason: null);
+
+    /// <summary>An overlapping trigger is recorded, never queued silently (PRD S1 US-7).</summary>
+    public static ScanRun Skip(Guid workspaceId, string trigger, IEnumerable<string> sources, string reason, DateTimeOffset now)
+    {
+        var run = Create(workspaceId, trigger, sources, now, ScanRunStatus.Skipped, reason);
+        run.EndedAt = now;
+        return run;
+    }
+
+    public void Finish(ScanRunStatus status, DateTimeOffset now)
+    {
+        if (Status != ScanRunStatus.Running)
+        {
+            throw new InvalidOperationException($"Run {Id} is {Status}, not running.");
+        }
+
+        if (status is ScanRunStatus.Running or ScanRunStatus.Skipped or ScanRunStatus.Missed)
+        {
+            throw new ArgumentOutOfRangeException(nameof(status), status, "Not a final status for a started run.");
+        }
+
+        Status = status;
+        EndedAt = now;
+    }
+
+    private static ScanRun Create(
+        Guid workspaceId, string trigger, IEnumerable<string> sources, DateTimeOffset now, ScanRunStatus status, string? reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(trigger);
+        return new ScanRun
+        {
+            Id = Guid.CreateVersion7(),
+            WorkspaceId = workspaceId,
+            Trigger = trigger,
+            Status = status,
+            Reason = reason,
+            StartedAt = now,
+            Sources = sources.Distinct(StringComparer.Ordinal).ToList(),
+        };
+    }
+}

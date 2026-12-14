@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Intake module (schema "intake"): sources, normalization, signals. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PartnerOs.Intake.Contracts\PartnerOs.Intake.Contracts.csproj" />
+    <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PartnerOs.Intake.Tests" />
+    <InternalsVisibleTo Include="PartnerOs.IntegrationTests" />
+  </ItemGroup>
+</Project>

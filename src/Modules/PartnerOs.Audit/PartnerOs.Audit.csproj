@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Audit module (schema "audit"): the audit trail of human and agent actions (ADR-0003). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PartnerOs.Audit.Tests" />
+    <InternalsVisibleTo Include="PartnerOs.IntegrationTests" />
+  </ItemGroup>
+</Project>

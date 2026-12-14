@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public contract of the Intake module: the source port (ADR-0004) and what other modules may call. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\PartnerOs.SharedKernel\PartnerOs.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

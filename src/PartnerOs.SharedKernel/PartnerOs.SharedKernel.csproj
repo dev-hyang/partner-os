@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared kernel: kept minimal on purpose (ADR-0002). No EF, no module types. -->
+</Project>

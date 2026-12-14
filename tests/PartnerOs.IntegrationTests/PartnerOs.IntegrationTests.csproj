@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <!-- Database tests (Category=Integration): Testcontainers, or a throwaway database on the demo server. -->
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\PartnerOs.Intake\PartnerOs.Intake.csproj" />
+    <ProjectReference Include="..\..\src\Modules\PartnerOs.Triage\PartnerOs.Triage.csproj" />
+    <ProjectReference Include="..\..\src\Modules\PartnerOs.Scheduling\PartnerOs.Scheduling.csproj" />
+    <ProjectReference Include="..\..\src\Modules\PartnerOs.Access\PartnerOs.Access.csproj" />
+    <ProjectReference Include="..\..\src\Modules\PartnerOs.Audit\PartnerOs.Audit.csproj" />
+  </ItemGroup>
+</Project>

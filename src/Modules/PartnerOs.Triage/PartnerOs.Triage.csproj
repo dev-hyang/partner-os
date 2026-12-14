@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Triage module (schema "triage"): candidates grouped from signals, review state. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PartnerOs.Triage.Tests" />
+    <InternalsVisibleTo Include="PartnerOs.IntegrationTests" />
+  </ItemGroup>
+</Project>

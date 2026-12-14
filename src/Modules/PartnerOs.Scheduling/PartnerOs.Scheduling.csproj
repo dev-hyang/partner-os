@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Scheduling module (schema "scheduling"): scan schedules and the run log (ADR-0009). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PartnerOs.Scheduling.Tests" />
+    <InternalsVisibleTo Include="PartnerOs.IntegrationTests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,30 @@
+# Same steps as scripts/ci.ps1. It cannot run until the repository has a GitHub remote (see STATUS.md).
+# On the hosted runner Docker is available, so the integration tests use Testcontainers.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Golden-set validator, build, unit, architecture and integration tests
+        shell: pwsh
+        run: ./scripts/ci.ps1

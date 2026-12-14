@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- The one deployable (ADR-0002): wires the modules, runs the API and the background workers. -->
+  <PropertyGroup>
+    <UserSecretsId>partner-os-host</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PartnerOs.SharedKernel\PartnerOs.SharedKernel.csproj" />
+    <ProjectReference Include="..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
+    <ProjectReference Include="..\Modules\PartnerOs.Intake\PartnerOs.Intake.csproj" />
+    <ProjectReference Include="..\Modules\PartnerOs.Triage\PartnerOs.Triage.csproj" />
+    <ProjectReference Include="..\Modules\PartnerOs.Scheduling\PartnerOs.Scheduling.csproj" />
+    <ProjectReference Include="..\Modules\PartnerOs.Access\PartnerOs.Access.csproj" />
+    <ProjectReference Include="..\Modules\PartnerOs.Audit\PartnerOs.Audit.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PartnerOs.Host.Tests" />
+  </ItemGroup>
+</Project>
