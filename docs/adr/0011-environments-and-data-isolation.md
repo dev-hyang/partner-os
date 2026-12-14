@@ -1,6 +1,6 @@
 # ADR-0011: Separate demo and work instances; one database per instance; workspace tenancy inside
 
-- Status: Accepted. Before the work instance processes real data, employer approval is required; that is a precondition, not part of this decision.
+- Status: Accepted. Work-instance boundary confirmed by the Tech Lead on 2026-12-14: real data may live **only** in local Docker on the company laptop. It never goes to the public repository or to any cloud service, including hosted databases. The `db-work` container binds to 127.0.0.1 only (`compose.yaml`).
 - Date: 2026-12-13
 - Deciders: Tech Lead
 - Related: ADR-0002, ADR-0005, ADR-0010; migration plan `docs/migration/legacy-notion-queue.md`
@@ -23,7 +23,7 @@ The question was: one database with table prefixes, one database with schemas, o
 
 1. **Two instances of the same code, each with its own database, credentials and config.** Nothing is shared at runtime.
    - `demo`: seeded from `eval/scenarios` and `seed/demo`, resettable with one command, runnable anywhere. It may later be published as a read-only snapshot.
-   - `work`: runs only on employer-approved infrastructure. For a single-user pilot this means the company laptop, with Postgres in local Docker and data that never leaves the device except to approved services. For teammates it means a company-hosted environment. Its config (sources, credential references, IdP) lives in its own database and secret store, **never in this repository**.
+   - `work`: runs only on employer-approved infrastructure. For now that is only the company laptop, with Postgres in local Docker (`compose.yaml`, profile `work`), and data never leaves the device except to approved services. Sharing it with teammates would require a new ADR and employer approval. Its config (sources, credential references, IdP) lives in its own database and secret store, **never in this repository**.
 2. **No table prefixes.** Inside each database, modules keep one schema each (ADR-0002).
 3. **Workspace tenancy inside an instance.** Every table carries `workspace_id`, and Postgres row-level security filters by the session's workspace. This prepares the work instance for more than one team; it is *not* the separation between demo and work data.
 4. **One-way data flow only.** Code and synthetic data flow from the repository into both instances. Nothing flows from `work` back to the repository or to `demo`, including "anonymized" samples. Lessons learned from real use become new **invented** cases (eval/README "Writing new cases").

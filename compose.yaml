@@ -1,0 +1,37 @@
+# Local databases for the two instances (ADR-0011). Each has its own port, volume and password.
+#   demo:  docker compose --profile demo up -d   -> localhost:5433, synthetic data only, resettable
+#   work:  docker compose --profile work up -d   -> localhost:5434, real data, stays on this laptop
+# Passwords come from .env (git-ignored); copy .env.example to .env and set them.
+services:
+  db-demo:
+    image: pgvector/pgvector:pg17
+    profiles: ["demo"]
+    environment:
+      POSTGRES_DB: partneros_demo
+      POSTGRES_USER: partneros
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD in .env}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pg-demo:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U partneros -d partneros_demo"]
+      interval: 5s
+      retries: 10
+
+  db-work:
+    image: pgvector/pgvector:pg17
+    profiles: ["work"]
+    environment:
+      POSTGRES_DB: partneros_work
+      POSTGRES_USER: partneros
+      POSTGRES_PASSWORD: ${WORK_DB_PASSWORD:?set WORK_DB_PASSWORD in .env}
+    # Bound to 127.0.0.1 only: the work database is never reachable from the network.
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["pg-work:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U partneros -d partneros_work"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pg-demo:
+  pg-work:
