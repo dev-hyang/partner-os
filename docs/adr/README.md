@@ -13,5 +13,6 @@
 | [0009](0009-scan-scheduling-and-run-log.md) | Scan scheduling with persisted schedules, single-runner lock and a first-class run log | Accepted |
 | [0010](0010-access-control-and-settings.md) | Human roles, agent policy ceiling, and versioned settings | Accepted |
 | [0011](0011-environments-and-data-isolation.md) | Separate demo and work instances; one database per instance; workspace tenancy inside | Accepted |
+| [0012](0012-reports-facts-and-grounded-narrative.md) | Reports are computed facts plus a grounded narrative | Accepted |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.
