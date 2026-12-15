@@ -1,3 +1,4 @@
+using System.ClientModel;
 using System.Globalization;
 using System.Text.Json;
 using Anthropic.Exceptions;
@@ -33,7 +34,7 @@ try
     var classifierOptions = ClassifierSetup.Options(options);
     using var chat = ClassifierSetup.Client(options, classifierOptions);
     var classifier = new SignalClassifier(chat, new ClassifierPrompt(catalog), new ClassificationValidator(catalog), classifierOptions);
-    var classifierName = options.Classifier == "fake" ? FakeClassifierChatClient.ModelId : $"{classifierOptions.Model} (effort {classifierOptions.Effort})";
+    var classifierName = ClassifierSetup.Name(options, classifierOptions);
 
     var run = await EvalPipeline.RunAsync(Path.Combine(scenario, "sources"), matching, classifier, classifierName, CancellationToken.None);
     var byId = run.Predictions.ToDictionary(p => p.Id, StringComparer.Ordinal);
@@ -64,6 +65,18 @@ catch (Exception ex) when (ex is IOException or JsonException or InvalidDataExce
     await Console.Error.WriteLineAsync($"Eval input error: {ex.GetType().Name}: {ex.Message}");
     return 2;
 }
+catch (ClientResultException ex)
+{
+    // The status says what failed; the message is not echoed, it may quote request data.
+    await Console.Error.WriteLineAsync($"Classifier API error: HTTP {ex.Status}. Check --base-url, --model and the key source.");
+    return 2;
+}
+catch (InvalidOperationException ex) when (options.Classifier == "openai-compatible")
+{
+    // ApiKeySource and the adapter name the file, field or setting, never a key.
+    await Console.Error.WriteLineAsync("Classifier setup error: " + ex.Message);
+    return 2;
+}
 catch (AnthropicException ex)
 {
     // The type says what failed (auth, rate limit, server); the message is not echoed, it may quote request data.
@@ -75,15 +88,32 @@ internal static class ClassifierSetup
 {
     public static ClassifierOptions Options(EvalOptions options)
     {
-        var settings = new ClassifierOptions { Provider = options.Classifier };
+        var settings = new ClassifierOptions
+        {
+            Provider = options.Classifier,
+            BaseUrl = options.BaseUrl,
+            ApiKeyFile = options.KeyFile,
+            ApiKeyField = options.KeyField,
+        };
         settings.Model = options.Model ?? (options.Classifier == "fake" ? FakeClassifierChatClient.ModelId : settings.Model);
         settings.Effort = options.Effort ?? settings.Effort;
         settings.Prices[FakeClassifierChatClient.ModelId] = new ModelPrice();
         return settings;
     }
 
-    public static IChatClient Client(EvalOptions options, ClassifierOptions settings) =>
-        options.Classifier == "claude" ? ClaudeChatClient.Create(settings) : new FakeClassifierChatClient();
+    public static IChatClient Client(EvalOptions options, ClassifierOptions settings) => options.Classifier switch
+    {
+        "claude" => ClaudeChatClient.Create(settings),
+        "openai-compatible" => OpenAiCompatibleChatClient.Create(settings),
+        _ => new FakeClassifierChatClient(),
+    };
+
+    public static string Name(EvalOptions options, ClassifierOptions settings) => options.Classifier switch
+    {
+        "fake" => FakeClassifierChatClient.ModelId,
+        "claude" => $"{settings.Model} (effort {settings.Effort})",
+        _ => $"{settings.Model} (openai-compatible)",
+    };
 }
 
 internal static class RepoRoot

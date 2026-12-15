@@ -66,9 +66,10 @@ dotnet run --project tools/PartnerOs.Eval -- s1                       # writes e
 dotnet run --project tools/PartnerOs.Eval -- s1 --baseline <report.json>   # lists scenarios whose prediction flipped
 dotnet run --project tools/PartnerOs.Eval -- s1 --duplicate-threshold 0.3  # threshold sweep for the ADR-0008 benchmark
 dotnet run --project tools/PartnerOs.Eval -- s1 --classifier claude --model claude-haiku-5-5 --effort low   # real model; costs money
+dotnet run --project tools/PartnerOs.Eval -- s1 --classifier openai-compatible --model <id> --base-url https://<gateway>/v1 --key-file <settings.json> --key-field <a.b.apiKey>   # ADR-0016
 ```
 
-`--classifier` defaults to `fake`, the deterministic classifier CI uses. `--classifier claude` calls the Claude API once or twice for each kept signal and needs `ant auth login` or `ANTHROPIC_API_KEY`. See `docs/benchmarks/classifier-model-comparison.md`.
+`--classifier` defaults to `fake`, the deterministic classifier CI uses. `--classifier claude` calls the Claude API once or twice for each kept signal and needs `ant auth login` or `ANTHROPIC_API_KEY`. `--classifier openai-compatible` (ADR-0016, Proposed) calls any gateway that speaks the OpenAI chat API. It reads the key at run time from one field of a local JSON file outside the repository (`--key-file` + `--key-field`), or from `PARTNEROS_LLM_API_KEY`; the key is never printed or stored. See `docs/benchmarks/classifier-model-comparison.md`.
 
 Exit code 0 means every **enforced** gate passed, 1 means one failed, and 2 means a usage or input error. `scripts/ci.ps1` and GitHub Actions run it, and Actions keeps the summary as the `eval-s1` artifact.
 

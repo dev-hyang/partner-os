@@ -6,11 +6,23 @@ namespace PartnerOs.Eval;
 internal sealed record EvalOptions(
     string? Out, string? Baseline, double? DuplicateThreshold, string Classifier, string? Model, string? Effort)
 {
+    /// <summary>openai-compatible only (ADR-0016): base URL, and the local JSON file and field holding the key.</summary>
+    public string? BaseUrl { get; init; }
+
+    public string? KeyFile { get; init; }
+
+    public string? KeyField { get; init; }
+
     public const string Usage =
         "Usage: PartnerOs.Eval s1 [--out <dir>] [--baseline <report.json>] [--duplicate-threshold <0..1>]\n" +
-        "                         [--classifier fake|claude] [--model <id>] [--effort low|medium|high|xhigh|max]\n" +
-        "  --classifier claude calls the Claude API once or twice per kept signal and costs money; it needs\n" +
-        "  `ant auth login` or ANTHROPIC_API_KEY. CI always uses the fake classifier.";
+        "                         [--classifier fake|claude|openai-compatible] [--model <id>]\n" +
+        "                         [--effort low|medium|high|xhigh|max]   (claude only)\n" +
+        "                         [--base-url <https url>] [--key-file <json>] [--key-field <a.b.c>]   (openai-compatible)\n" +
+        "  A real classifier calls the model once or twice per kept signal and costs money. claude needs\n" +
+        "  `ant auth login` or ANTHROPIC_API_KEY; openai-compatible reads the key from --key-file/--key-field or\n" +
+        "  PARTNEROS_LLM_API_KEY. CI always uses the fake classifier.";
+
+    public static readonly string[] Classifiers = ["fake", "claude", "openai-compatible"];
 
     public static readonly string[] Efforts = ["low", "medium", "high", "xhigh", "max"];
 
@@ -34,9 +46,14 @@ internal sealed record EvalOptions(
         }
 
         var classifier = Option(args, "--classifier") ?? "fake";
-        if (classifier is not ("fake" or "claude"))
+        if (!Classifiers.Contains(classifier))
         {
-            return (null, "--classifier must be fake or claude.");
+            return (null, "--classifier must be one of " + string.Join(", ", Classifiers) + ".");
+        }
+
+        if (classifier == "openai-compatible" && (Option(args, "--base-url") is null || Option(args, "--model") is null))
+        {
+            return (null, "--classifier openai-compatible needs --base-url and --model.");
         }
 
         var effort = Option(args, "--effort");
@@ -45,7 +62,13 @@ internal sealed record EvalOptions(
             return (null, "--effort must be one of " + string.Join(", ", Efforts) + ".");
         }
 
-        return (new EvalOptions(Option(args, "--out"), Option(args, "--baseline"), threshold, classifier, Option(args, "--model"), effort), null);
+        var options = new EvalOptions(Option(args, "--out"), Option(args, "--baseline"), threshold, classifier, Option(args, "--model"), effort)
+        {
+            BaseUrl = Option(args, "--base-url"),
+            KeyFile = Option(args, "--key-file"),
+            KeyField = Option(args, "--key-field"),
+        };
+        return (options, null);
     }
 
     private static string? Option(string[] args, string name)

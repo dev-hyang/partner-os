@@ -13,6 +13,8 @@
     <PackageVersion Include="Polly.Core" Version="8.9.1" />
     <!-- The abstraction only (ADR-0008 §4); no embedding provider is referenced until ADR-0008 is accepted. -->
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="11.1.0" />
+    <!-- OpenAI-compatible classifier provider (ADR-0016, Proposed): any gateway that speaks /v1/chat/completions. -->
+    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
     <!-- Traces (PRD S1 §8). The OTLP exporter is used only when OTEL_EXPORTER_OTLP_ENDPOINT is set. -->
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
