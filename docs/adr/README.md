@@ -17,5 +17,6 @@
 | [0013](0013-transactional-outbox-per-module.md) | A small in-house transactional outbox on EF Core, one outbox table per module | Accepted |
 | [0014](0014-s1-module-map-and-contracts.md) | S1 module map: five modules, one schema each, contracts in separate assemblies | Accepted |
 | [0015](0015-classifier-llm-claude-api.md) | Classify and validate with the Claude API behind an `IChatClient` port, with schema-constrained output | Accepted |
+| [0016](0016-classifier-openai-compatible-provider.md) | Add an OpenAI-compatible classifier provider next to Claude | Proposed |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

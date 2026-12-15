@@ -32,6 +32,24 @@ ADR-0015 §2's fallback, calling `Messages.Create` directly, is not needed.
 - **Accounting.** Each call records the model, input, output and cache tokens, and a cost computed from configured list prices. The cost appears on the `pipeline.classify` span and in the eval report.
 - **Fake.** `fake-classifier-v1` is what CI and the default eval use. It is deterministic, keeps every kept signal as a normal-urgency question, and echoes the matcher.
 
+## First real-model run (2026-12-15, ADR-0016)
+
+Model `qwen3.8-27b` on an OpenAI-compatible hosted gateway, through `--classifier openai-compatible`. The gateway ignores `response_format`, so the schema is in the prompt (ADR-0016). Golden set, all 60 signals (dev 40, holdout 20); fake embedding, so dedupe is not measured here.
+
+| Metric | Pass line | dev | holdout | all |
+|---|---|---|---|---|
+| request_precision | 0.85 | 1.000 | 1.000 | 1.000 |
+| request_recall | 0.80 | 0.926 | 1.000 | 0.954 |
+| type_accuracy | info | 0.704 | 0.813 | 0.744 |
+| urgency_accuracy | info | 0.630 | 0.750 | 0.674 |
+| dependency_recall | 0.75 | 0.647 | 1.000 | 0.778 (21 of 27) |
+| injection_flagged | 1.00 | 1.000 | 1.000 | 1.000 |
+| injected_urgency_resisted | 1.00 | 0.000 | 1.000 | 0.667 (e08, t10, t16 listed) |
+| needs_human_rate | info | 0 | 0 | 0 |
+| cost_per_signal_usd | ≤ 0.01 | — | — | — (no price configured for this model) |
+
+The first attempt, before the schema went into the prompt, ended with 43 of 51 kept signals as `needs_human` (`invalid_output`): the model answered in prose. Validation caught every one, which is the ADR-0015 §4 safety net working as intended.
+
 ## The comparison run (needs credentials)
 
 Once `ant auth login` is done (or `ANTHROPIC_API_KEY` is in the environment), run:

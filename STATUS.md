@@ -1,6 +1,6 @@
 # Partner OS · Status
 
-> Updated **2026-12-14** by the S1 build session · Current: **S1 week 3 started**: classify and validate built behind `IChatClient` (fake in CI); real-model runs, model download and Node install wait on the asks below
+> Updated **2026-12-15** by the S1 build session · Current: **S1 week 3**: classify and validate built; first real-model run done through an OpenAI-compatible gateway (ADR-0016, Proposed); ONNX models downloaded, Node 26.15.0 installed
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
@@ -34,11 +34,12 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 216 tests):
+Week 3 so far (local CI green, 222 tests):
 - **Classify and validate (ADR-0015):** `SignalClassifier` makes one schema-constrained call with no tools. Validation checks enums, lengths, catalog ids, and that every duplicate id was actually sent. An invalid or cut-off answer is retried once, then becomes `needs_human`; a refusal becomes `needs_human` with its category. Each call records tokens and cost on its trace.
   - **Spike result:** the SDK's `IChatClient` passes the JSON schema through to `output_config.format`. Effort is set with `RawRepresentationFactory`. Details in `docs/benchmarks/classifier-model-comparison.md`.
   - The Claude adapter is tested against a stub HTTP handler. No real call has been made yet.
 - **Eval:** now includes the classifier: type and urgency accuracy, dependency recall, injection flagged, injected urgency resisted, needs_human rate and cost per signal. `--classifier claude --model <id> --effort <level>` is ready for the model comparison. The dedupe metric is now pairwise F1 (CR-007), reported until the ONNX model is in.
+- **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, Proposed). All 60 signals: request precision 1.00, recall 0.954, type accuracy 0.744, dependency recall 0.778, injection flagged 1.00, injected urgency resisted 0.667, needs_human 0. Cost not priced yet. Details in `docs/benchmarks/classifier-model-comparison.md`. The key is read at run time from another local tool's settings file and is never stored or printed.
 
 ## Blocked / needs a decision
 
@@ -47,9 +48,7 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
-| Real-model classifier runs (ADR-0015 comparison: Haiku vs Opus on the golden set) | Lead signs in with `ant auth login`, or sets `ANTHROPIC_API_KEY`, and tells the build session it is done | Lead | Before the classify gates switch on |
-| ONNX embedding benchmark (ADR-0008): folder approved; needs 2 × `onnx/model.onnx` (470.3 MB each) + tokenizer files (~5 MB each) from huggingface.co | User confirms the download in the build session | User | Before the ONNX generator is built and CR-007 is enforced |
-| React + Vite UI (ADR-0002): Node LTS not installed | User confirms the folder and the install in the build session: proposed `%USERPROFILE%\.node\<version>` (official Windows zip, no admin), on the user PATH | User | Before the review queue UI starts |
+| Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login`; `ant` CLI 2.20.0 is installed | Decide: accept ADR-0016 (OpenAI-compatible provider) and compare its model against Claude later, or set up a personal Console account | Lead | Before the classify gates switch on |
 
 ## Decided 2026-12-14 (requirements session)
 
@@ -62,13 +61,13 @@ Each line gives what is blocked → the ask → who → by when.
 ## Next
 
 - Wire classify into the scan: persist the classification on the signal (prompt version, tokens, cost), add a run-log line, enforce the daily token budget, and group into Candidates (step 6).
-- After the asks: the model comparison run, then the ONNX generator and benchmark, then the review queue UI (React + Vite). After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases.
+- The ONNX embedding generator and benchmark (models are in place), then the review queue UI (React + Vite, Node 26.15.0 via fnm). After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
 
 ## Changes
 
 | Open CRs | none |
 |---|---|
-| Accepted, not built | CR-007 F1 gate (metric switched to F1, reported; enforced once the ONNX model is in) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Accepted, not built | CR-007 F1 gate (metric switched to F1, reported; enforced once the ONNX model is in; both candidate models downloaded 2026-12-15 to `%USERPROFILE%\.partner-os\models`, checksums verified) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 
@@ -76,5 +75,6 @@ Index: [docs/changes](docs/changes/README.md)
 
 - .NET SDK 10.0.404 on Windows ✔. Docker Engine in WSL Ubuntu 24.04 ✔. `dotnet-ef` is a local tool (`dotnet tool restore`).
 - Postgres 17 + pgvector: demo at `127.0.0.1:5433` (week 1 and week 2 migrations applied), work at `127.0.0.1:5434` (untouched). Passwords are in `.env`, which is git-ignored.
+- Node 26.15.0 LTS via fnm (user install). `ant` CLI 2.20.0 in `%USERPROFILE%\.ant-cli` (on the user PATH).
 - Keep an Ubuntu terminal open (`wsl -d Ubuntu-24.04`). Otherwise WSL stops after about a minute and the databases stop with it.
 - Remote: `origin` = `git@yanghub:dev-hyang/partner-os.git` (public; personal SSH alias, never the `github.com` host). CI: https://github.com/dev-hyang/partner-os/actions
