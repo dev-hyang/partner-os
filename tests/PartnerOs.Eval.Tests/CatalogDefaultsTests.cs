@@ -17,11 +17,13 @@ public sealed class CatalogDefaultsTests : IDisposable
     private ModelCatalogOptions Committed() => AiSettings.Load(RepoRoot.Find(), _emptyLocal);
 
     [Fact]
-    public void The_committed_classifier_is_the_fake_model()
+    public void The_committed_classifier_and_embedding_are_the_fakes()
     {
         var resolved = ModelCatalog.Resolve(Committed(), ModelRoles.Classifier, ModelCapabilities.Chat);
+        var embedding = ModelCatalog.Resolve(Committed(), ModelRoles.Embedding, ModelCapabilities.Embedding);
 
         Assert.Equal("fake", resolved.Endpoint.Kind);
+        Assert.Equal("fake", embedding.Endpoint.Kind);
     }
 
     [Fact]

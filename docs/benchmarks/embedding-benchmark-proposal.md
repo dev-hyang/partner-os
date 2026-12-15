@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Folder and package approved 2026-12-14 (requirements session); waits for the download |
+| Status | Run 2026-12-15: MiniLM chosen (holdout F1 0.750); the 0.85 gate is not reached yet, see Results |
 | Raised | 2026-12-14 by build session S1 (week 2) |
 | Decides | Which of the two ADR-0008 candidates runs in-process, and its starting thresholds |
 | Effort | about 3 h of build-session time once the folder is approved |
@@ -37,6 +37,28 @@ The requirements session approved the folder `%USERPROFILE%\.partner-os\models\<
 That is about 951 MB for both. My earlier "about 120 MB for e5-small" was wrong: 118 MB is the size of the int8-quantized variant. The benchmark uses the FP32 `model.onnx`. An int8 variant can be measured afterwards as a speed option.
 
 The build session downloads the files only after you confirm the download in the session itself. The `OnnxEmbeddingGenerator` is written once the files are there, so it can be run against them.
+
+## Results (2026-12-15)
+
+`OnnxEmbeddingGenerator` (Microsoft.ML.OnnxRuntime 1.32.0 on the CPU, Microsoft.ML.Tokenizers 3.0.0 for the XLM-R SentencePiece vocabulary, mean pooling over real tokens, L2-normalized) runs both candidates. A test checks the tokenizer against the known XLM-R ids for "Hello world" (0, 35378, 8999, 2). The model comes from the catalog's `embedding` role (ADR-0016 §5) or `--embedding-model`. Matcher-only runs use the fake classifier, which copies the matcher's duplicate suggestion, so they measure the embedding model and the threshold alone.
+
+Pairwise dedupe F1 (TP / FP / FN on the "all" split; 12 same-group pairs exist):
+
+| Model | Threshold (best on dev) | Dev F1 | **Holdout F1** | All F1 | All TP / FP / FN | G8 (cross-language) |
+|---|---|---|---|---|---|---|
+| `fake-hashing-v1` (floor) | 0.25 | 0.667 | 0.286 | 0.500 | 5 / 3 / 7 | missed |
+| `paraphrase-multilingual-MiniLM-L12-v2` | 0.60 | 0.706 | **0.750** | 0.600 | 9 / 9 / 3 | missed |
+| `multilingual-e5-small` (`query: ` prefix) | 0.92 | 0.833 | **0.333** | 0.600 | 6 / 2 / 6 | missed |
+| MiniLM at 0.55 + `qwen3.8-27b` as the duplicate judge (ADR-0008 §2) | 0.55 | 0.615 | 0.571 | 0.600 | 6 / 2 / 6 | missed |
+
+What the sweep shows:
+- **e5 is fragile here.** Its cosine scores sit in a narrow high band (unrelated text about 0.78, a paraphrase 0.94), so every threshold from 0.50 to 0.85 links almost everything (891 wrong pairs) and its best dev threshold, 0.92, does not carry over to holdout. MiniLM spreads scores widely (unrelated about 0.02, paraphrase 0.79) and holds up on holdout.
+- **Choice: `paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60**, by the protocol's rule (higher holdout F1: 0.750 vs 0.333). 0.60 is already the default `Intake:Matching:DuplicateThreshold`.
+- **Neither reaches the CR-007 bar of 0.85**, and the LLM judge does not close the gap: it removes most wrong links but also drops true ones.
+- Missed pairs (MiniLM, 0.60): G5 (email ↔ chat), G8 (English email ↔ Chinese chat) and G6 (a tracker item ↔ the merge request that names it). G6 is exactly what ADR-0008 §3 (deterministic links on explicit references) is for; that part and the hybrid full-text search (§2) are not built yet. Most wrong links join a merge request to the ticket it implements, which is "related", not a duplicate.
+- Cost and speed: about 2 s more per eval run than the fake (model load plus 51 signals) on the laptop CPU, about 470 MB of weights per model. p50/p95 per signal, peak memory and related-item recall@5 are not measured yet.
+
+Next step and the decision it needs are in STATUS.md: build ADR-0008 §2–3 before the gate is enforced, then re-run this table.
 
 ## Not in scope
 

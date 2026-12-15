@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using PartnerOs.Intake.Contracts;
 using PartnerOs.Intake.Filtering;
 using PartnerOs.Intake.Fixtures;
@@ -45,7 +46,8 @@ internal static class EvalPipeline
     public static readonly string[] SelfIdentities = ["jordan.lee", "jordan.lee@fabrikam.example.com"];
 
     public static async Task<PipelineRun> RunAsync(
-        string sourcesDirectory, MatchingOptions matching, SignalClassifier classifier, string classifierModel, CancellationToken cancellationToken)
+        string sourcesDirectory, MatchingOptions matching, IEmbeddingGenerator<string, Embedding<float>> embedder,
+        SignalClassifier classifier, string classifierModel, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(classifier);
         var signals = await PollAllAsync(sourcesDirectory, cancellationToken).ConfigureAwait(false);
@@ -56,7 +58,6 @@ internal static class EvalPipeline
             .Select(s => (Guid.CreateVersion7(), s))
             .ToList();
 
-        using var embedder = new HashingEmbeddingGenerator();
         var processor = new SignalBatchProcessor(new SignalFilter(SelfIdentities), embedder, new SimilarityMatcher(matching));
         var batch = await processor.ProcessAsync(ordered, new InMemoryCandidateIndex(), cancellationToken).ConfigureAwait(false);
 

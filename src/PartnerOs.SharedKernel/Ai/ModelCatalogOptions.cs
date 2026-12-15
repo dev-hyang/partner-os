@@ -30,6 +30,9 @@ public sealed class AiEndpoint
 
     /// <summary>The dotted path of the key's field in <see cref="ApiKeyFile"/>.</summary>
     public string? ApiKeyField { get; set; }
+
+    /// <summary>onnx only: the folder holding one sub-folder per model (environment variables expand).</summary>
+    public string? Folder { get; set; }
 }
 
 public sealed class AiModel
@@ -44,6 +47,9 @@ public sealed class AiModel
 
     /// <summary>"prompt" (default: the schema is also written into the prompt) or "native" (the endpoint honours it).</summary>
     public string StructuredOutput { get; set; } = "prompt";
+
+    /// <summary>Embedding only: text put before every input, for example "query: " for the e5 family.</summary>
+    public string? InputPrefix { get; set; }
 
     /// <summary>Claude only: low | medium | high | xhigh | max.</summary>
     public string? Effort { get; set; }

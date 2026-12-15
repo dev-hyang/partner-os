@@ -9,12 +9,16 @@ internal sealed record EvalOptions(
     /// <summary>A local catalog file (ADR-0016 §5) instead of the default <c>%USERPROFILE%\.partner-os\ai.json</c>.</summary>
     public string? Settings { get; init; }
 
+    /// <summary>A catalog id for the embedding role (ADR-0008), for example multilingual-e5-small.</summary>
+    public string? EmbeddingModel { get; init; }
+
     /// <summary>models only: send one tiny request to each enabled chat model.</summary>
     public bool Probe { get; init; }
 
     public const string Usage =
         "Usage: PartnerOs.Eval s1 [--out <dir>] [--baseline <report.json>] [--duplicate-threshold <0..1>]\n" +
-        "                         [--model <catalog id>] [--effort low|medium|high|xhigh|max] [--settings <ai.json>]\n" +
+        "                         [--model <catalog id>] [--effort low|medium|high|xhigh|max] [--embedding-model <catalog id>]\n" +
+        "                         [--settings <ai.json>]\n" +
         "       PartnerOs.Eval models [--probe] [--settings <ai.json>]\n" +
         "  Models come from the catalog (Ai section of src/PartnerOs.Host/appsettings.json, overridden by\n" +
         "  %USERPROFILE%\\.partner-os\\ai.json). Without --model the classifier role's model is used (fake by default).\n" +
@@ -50,6 +54,7 @@ internal sealed record EvalOptions(
         var options = new EvalOptions(args[0], Option(args, "--out"), Option(args, "--baseline"), threshold, Option(args, "--model"), effort)
         {
             Settings = Option(args, "--settings"),
+            EmbeddingModel = Option(args, "--embedding-model"),
             Probe = args.Contains("--probe"),
         };
         return (options, null);

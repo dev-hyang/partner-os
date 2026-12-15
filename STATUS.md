@@ -1,6 +1,6 @@
 # Partner OS · Status
 
-> Updated **2026-12-15** by the S1 build session · Current: **S1 week 3**: classify and validate built; first real-model run done through an OpenAI-compatible gateway (ADR-0016, Proposed); ONNX models downloaded, Node 26.15.0 installed
+> Updated **2026-12-15** by the S1 build session · Current: **S1 week 3**: classify and validate built; model catalog; real classifier run through a gateway (ADR-0016, Proposed); ONNX embedding model chosen (MiniLM, holdout F1 0.750, below the 0.85 gate)
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
@@ -34,12 +34,13 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 235 tests):
+Week 3 so far (local CI green, 240 tests):
 - **Classify and validate (ADR-0015):** `SignalClassifier` makes one schema-constrained call with no tools. Validation checks enums, lengths, catalog ids, and that every duplicate id was actually sent. An invalid or cut-off answer is retried once, then becomes `needs_human`; a refusal becomes `needs_human` with its category. Each call records tokens and cost on its trace.
   - **Spike result:** the SDK's `IChatClient` passes the JSON schema through to `output_config.format`. Effort is set with `RawRepresentationFactory`. Details in `docs/benchmarks/classifier-model-comparison.md`.
   - The Claude adapter is tested against a stub HTTP handler. No real call has been made yet.
 - **Eval:** now includes the classifier: type and urgency accuracy, dependency recall, injection flagged, injected urgency resisted, needs_human rate and cost per signal. `--model <catalog id> --effort <level>` is ready for the model comparison. The dedupe metric is now pairwise F1 (CR-007), reported until the ONNX model is in.
 - **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, Proposed). All 60 signals: request precision 1.00, recall 0.954, type accuracy 0.744, dependency recall 0.778, injection flagged 1.00, injected urgency resisted 0.667, needs_human 0. Cost not priced yet. Details in `docs/benchmarks/classifier-model-comparison.md`. The key is read at run time from a local file outside the repository and is never stored or printed.
+- **Embedding model (ADR-0008, 2026-12-15):** `OnnxEmbeddingGenerator` runs both candidates in process. Chosen: **`paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60, holdout pairwise F1 0.750** (e5-small: 0.333; fake floor: 0.286). Missed: G5, G8 (cross-language) and G6 (an MR naming its ticket). Details in `docs/benchmarks/embedding-benchmark-proposal.md`. CI keeps the fake embedding (`--embedding-model fake-hashing-v1`).
 - **Model catalog (ADR-0016 §5, 2026-12-15):** endpoints, models (capabilities chat, vision, speech-to-text, text-to-speech, embedding) and roles are configuration (`Ai` section), with a local override in `%USERPROFILE%\.partner-os\ai.json`. `eval models --probe` shows which chat models answer. The classifier takes the `classifier` role; the ONNX generator will take the `embedding` role.
 
 ## Blocked / needs a decision
@@ -49,6 +50,7 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
+| CR-007 dedupe gate: the best real model reaches F1 0.750 on holdout, below 0.85; an LLM duplicate judge (qwen3.8-27b) gives 0.60. ADR-0008 §2 (hybrid full-text) and §3 (deterministic links) are not built yet | Decide: build ADR-0008 §2–3 first and enforce the gate after a re-run (proposed), or revisit the 0.85 bar for a 12-pair golden set | Lead | Before the dedupe gate is enforced |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login`; `ant` CLI 2.20.0 is installed | Decide: accept ADR-0016 (OpenAI-compatible provider) and compare its model against Claude later, or set up a personal Console account | Lead | Before the classify gates switch on |
 
 ## Decided 2026-12-14 (requirements session)
@@ -62,13 +64,13 @@ Each line gives what is blocked → the ask → who → by when.
 ## Next
 
 - Wire classify into the scan: persist the classification on the signal (prompt version, tokens, cost), add a run-log line, enforce the daily token budget, and group into Candidates (step 6).
-- The ONNX embedding generator and benchmark (models are in place), then the review queue UI (React + Vite, Node 26.15.0 via fnm). After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
+- ADR-0008 §3 deterministic links and §2 hybrid full-text matching, then re-run the dedupe benchmark. Then the review queue UI (React + Vite, Node 26.15.0 via fnm). After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
 
 ## Changes
 
 | Open CRs | none |
 |---|---|
-| Accepted, not built | CR-007 F1 gate (metric switched to F1, reported; enforced once the ONNX model is in; both candidate models downloaded 2026-12-15 to `%USERPROFILE%\.partner-os\models`, checksums verified) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Accepted, not built | CR-007 F1 gate (metric switched to F1 ✔; real model in and chosen 2026-12-15; enforcement waits on the decision above) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 

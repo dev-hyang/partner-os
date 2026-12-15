@@ -27,7 +27,8 @@ internal static class S1Command
         using var chat = ClassifierModel.Client(settings);
         var classifier = new SignalClassifier(chat, new ClassifierPrompt(services), new ClassificationValidator(services), settings);
 
-        var run = await EvalPipeline.RunAsync(Path.Combine(scenario, "sources"), matching, classifier, Name(settings), ct);
+        using var embedder = EmbeddingModel.Generator(catalog, options.EmbeddingModel);
+        var run = await EvalPipeline.RunAsync(Path.Combine(scenario, "sources"), matching, embedder, classifier, Name(settings), ct);
         var byId = run.Predictions.ToDictionary(p => p.Id, StringComparer.Ordinal);
         var missing = gold.Where(g => !byId.ContainsKey(g.Id)).Select(g => g.Id).ToList();
         if (missing.Count > 0)

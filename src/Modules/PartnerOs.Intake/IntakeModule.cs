@@ -11,6 +11,7 @@ using PartnerOs.Intake.Matching;
 using PartnerOs.Intake.Persistence;
 using PartnerOs.Intake.Pipeline;
 using PartnerOs.Persistence;
+using PartnerOs.SharedKernel.Ai;
 
 namespace PartnerOs.Intake;
 
@@ -31,8 +32,14 @@ public static class IntakeModule
         services.AddSingleton(p => new SignalFilter(p.GetRequiredService<IOptions<IntakeOptions>>().Value.SelfIdentities));
         services.AddSingleton(p => new SimilarityMatcher(p.GetRequiredService<IOptions<IntakeOptions>>().Value.Matching));
 
-        // The deterministic fake until ADR-0008 picks a model; a provider registered earlier wins.
-        services.TryAddSingleton<IEmbeddingGenerator<string, Embedding<float>>, HashingEmbeddingGenerator>();
+        // The catalog's embedding role (ADR-0008, ADR-0016 §5), the deterministic fake by default and when no catalog
+        // is configured; a provider registered earlier wins.
+        services.TryAddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(_ =>
+        {
+            var catalog = new ModelCatalogOptions();
+            configuration.GetSection(ModelCatalogOptions.Section).Bind(catalog);
+            return catalog.Roles.ContainsKey(ModelRoles.Embedding) ? EmbeddingModel.Generator(catalog) : new HashingEmbeddingGenerator();
+        });
         services.AddSingleton<SignalBatchProcessor>();
         services.AddScoped<ISourceScanner, SourceScanner>();
 

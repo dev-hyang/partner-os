@@ -67,10 +67,11 @@ dotnet run --project tools/PartnerOs.Eval -- s1 --baseline <report.json>   # lis
 dotnet run --project tools/PartnerOs.Eval -- s1 --duplicate-threshold 0.3  # threshold sweep for the ADR-0008 benchmark
 dotnet run --project tools/PartnerOs.Eval -- s1 --model claude-haiku-5-5 --effort low   # real model; costs money
 dotnet run --project tools/PartnerOs.Eval -- s1 --model qwen3.8-27b                    # a gateway model (ADR-0016)
+dotnet run --project tools/PartnerOs.Eval -- s1 --embedding-model paraphrase-multilingual-MiniLM-L12-v2   # the local ONNX model (ADR-0008)
 dotnet run --project tools/PartnerOs.Eval -- models [--probe]                          # list the model catalog; --probe pings each chat model
 ```
 
-`--model` takes a catalog id (ADR-0016 §5, Proposed). The catalog is the `Ai` section of `src/PartnerOs.Host/appsettings.json`: endpoints, models with their capabilities (`chat`, `vision`, `speech-to-text`, `text-to-speech`, `embedding`), and roles. Without `--model`, the `classifier` role's model runs, which is the deterministic fake that CI uses (`scripts/ci.ps1` also passes `--model fake-classifier-v1`). A real model is called once or twice for each kept signal and costs money.
+`--model` takes a catalog id (ADR-0016 §5, Proposed). The catalog is the `Ai` section of `src/PartnerOs.Host/appsettings.json`: endpoints, models with their capabilities (`chat`, `vision`, `speech-to-text`, `text-to-speech`, `embedding`), and roles. Without `--model`, the `classifier` role's model runs, which is the deterministic fake that CI uses; `--embedding-model` works the same way for the `embedding` role (`scripts/ci.ps1` pins both fakes, so CI downloads and calls nothing). The ONNX models are read from `%USERPROFILE%\.partner-os\models\<model>`. A real model is called once or twice for each kept signal and costs money.
 
 The machine-specific part lives in a local file outside the repository, `%USERPROFILE%\.partner-os\ai.json` (or `--settings <file>`), which overrides the defaults. For example, a gateway's URL and where its key is read from:
 
