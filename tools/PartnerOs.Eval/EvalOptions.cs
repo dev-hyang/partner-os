@@ -4,32 +4,28 @@ namespace PartnerOs.Eval;
 
 /// <summary>Command-line options of the eval runner (eval/README.md "Running the eval").</summary>
 internal sealed record EvalOptions(
-    string? Out, string? Baseline, double? DuplicateThreshold, string Classifier, string? Model, string? Effort)
+    string Command, string? Out, string? Baseline, double? DuplicateThreshold, string? Model, string? Effort)
 {
-    /// <summary>openai-compatible only (ADR-0016): base URL, and the local JSON file and field holding the key.</summary>
-    public string? BaseUrl { get; init; }
+    /// <summary>A local catalog file (ADR-0016 §5) instead of the default <c>%USERPROFILE%\.partner-os\ai.json</c>.</summary>
+    public string? Settings { get; init; }
 
-    public string? KeyFile { get; init; }
-
-    public string? KeyField { get; init; }
+    /// <summary>models only: send one tiny request to each enabled chat model.</summary>
+    public bool Probe { get; init; }
 
     public const string Usage =
         "Usage: PartnerOs.Eval s1 [--out <dir>] [--baseline <report.json>] [--duplicate-threshold <0..1>]\n" +
-        "                         [--classifier fake|claude|openai-compatible] [--model <id>]\n" +
-        "                         [--effort low|medium|high|xhigh|max]   (claude only)\n" +
-        "                         [--base-url <https url>] [--key-file <json>] [--key-field <a.b.c>]   (openai-compatible)\n" +
-        "  A real classifier calls the model once or twice per kept signal and costs money. claude needs\n" +
-        "  `ant auth login` or ANTHROPIC_API_KEY; openai-compatible reads the key from --key-file/--key-field or\n" +
-        "  PARTNEROS_LLM_API_KEY. CI always uses the fake classifier.";
-
-    public static readonly string[] Classifiers = ["fake", "claude", "openai-compatible"];
+        "                         [--model <catalog id>] [--effort low|medium|high|xhigh|max] [--settings <ai.json>]\n" +
+        "       PartnerOs.Eval models [--probe] [--settings <ai.json>]\n" +
+        "  Models come from the catalog (Ai section of src/PartnerOs.Host/appsettings.json, overridden by\n" +
+        "  %USERPROFILE%\\.partner-os\\ai.json). Without --model the classifier role's model is used (fake by default).\n" +
+        "  A real model is called once or twice per kept signal and costs money. CI always uses the fake classifier.";
 
     public static readonly string[] Efforts = ["low", "medium", "high", "xhigh", "max"];
 
     /// <returns>The options, or an error message for a usage error.</returns>
     public static (EvalOptions? Options, string? Error) Parse(string[] args)
     {
-        if (args.Length == 0 || args[0] != "s1")
+        if (args.Length == 0 || args[0] is not ("s1" or "models"))
         {
             return (null, Usage);
         }
@@ -45,28 +41,16 @@ internal sealed record EvalOptions(
             threshold = value;
         }
 
-        var classifier = Option(args, "--classifier") ?? "fake";
-        if (!Classifiers.Contains(classifier))
-        {
-            return (null, "--classifier must be one of " + string.Join(", ", Classifiers) + ".");
-        }
-
-        if (classifier == "openai-compatible" && (Option(args, "--base-url") is null || Option(args, "--model") is null))
-        {
-            return (null, "--classifier openai-compatible needs --base-url and --model.");
-        }
-
         var effort = Option(args, "--effort");
         if (effort is not null && !Efforts.Contains(effort))
         {
             return (null, "--effort must be one of " + string.Join(", ", Efforts) + ".");
         }
 
-        var options = new EvalOptions(Option(args, "--out"), Option(args, "--baseline"), threshold, classifier, Option(args, "--model"), effort)
+        var options = new EvalOptions(args[0], Option(args, "--out"), Option(args, "--baseline"), threshold, Option(args, "--model"), effort)
         {
-            BaseUrl = Option(args, "--base-url"),
-            KeyFile = Option(args, "--key-file"),
-            KeyField = Option(args, "--key-field"),
+            Settings = Option(args, "--settings"),
+            Probe = args.Contains("--probe"),
         };
         return (options, null);
     }

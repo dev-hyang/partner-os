@@ -21,7 +21,12 @@ Add a provider `openai-compatible` to `Triage:Classifier`, next to `fake` and `c
 2. **Credentials without copying them.** `ApiKeySource` reads the key at run time from one field of a local JSON file that the operator names (`ApiKeyFile` + `ApiKeyField`, for example another tool's settings file), or from `PARTNEROS_LLM_API_KEY`. The key is never in this repository, `appsettings*.json`, logs, traces or error messages; errors name the file and the field only.
 3. **Effort and price.** The effort setting applies to Claude only. A model with no entry in `Prices` records a null cost, shown as "—", until its price is configured.
 4. **Default unchanged.** CI and the default config keep the fake classifier. ADR-0015's Claude adapter and model comparison stay as they are; this provider adds a third column to the comparison.
-5. **Work instance.** Using this provider at work requires that the gateway and account are employer-approved (ADR-0011). That is the owner's call, recorded in the work instance's own config, never here.
+5. **Model catalog (added 2026-12-15).** Models are configuration, not code, so a new model or gateway needs no release. The `Ai` section holds three lists, read by every feature that uses a model:
+   - `Endpoints`: a name, a `Kind` (`fake`, `claude`, `openai-compatible` or `onnx`), and for a gateway its `BaseUrl` and where its key comes from (`ApiKeyFile` + `ApiKeyField`, or `PARTNEROS_LLM_API_KEY`).
+   - `Models`: a catalog id, its endpoint, its capabilities (`chat`, `vision`, `speech-to-text`, `text-to-speech`, `embedding`), an optional provider-side model name, `StructuredOutput` (`prompt` by default: the schema is also written into the prompt; `native` when the endpoint is known to honour `response_format`), an optional price and `Enabled`.
+   - `Roles`: which model does which job, for example `classifier`. A feature asks for its role and the capability it needs; asking for a model without that capability, a disabled model or an unknown endpoint fails at start-up with a message that names ids only.
+   The committed `appsettings.json` lists default models with no gateway URL and no key; the machine-specific part (the base URL, the key source, extra or disabled models) lives in a local file outside the repository (`%USERPROFILE%\.partner-os\ai.json`) that overrides it. Partner OS does not read, parse or depend on any other tool's configuration: another tool's file may only be named as a key file by the operator. Gateways that list their models at `/v1/models` could be checked against the catalog later; the gateway measured here does not, so the catalog is kept up to date by hand, and the eval runner's `models --probe` sends one tiny request to each enabled chat model to show which ones answer.
+6. **Work instance.** Using this provider at work requires that the gateway and account are employer-approved (ADR-0011). That is the owner's call, recorded in the work instance's own config, never here.
 
 ## Options considered
 
@@ -30,6 +35,7 @@ Add a provider `openai-compatible` to `Triage:Classifier`, next to `fake` and `c
 | **OpenAI-compatible adapter, key read from a named local file** (chosen) | Unblocks real-model numbers today; one adapter covers many gateways (hosted or local, such as Ollama); the key is not copied anywhere | Schema adherence is prompt-only where the gateway ignores `response_format`, so it varies by model; a second SDK dependency; open-weight model quality must be measured, not assumed |
 | Wait for Claude Console credentials | No new code | The classify gates stay off until the account question is solved |
 | Copy the key into user-secrets | Standard .NET pattern | A second copy of the key to rotate and protect |
+| Hard-coded provider and model switch in code | Fewest moving parts | Every model change is a code change; nothing says which model can do what |
 | Build a provider settings UI now (model, URL, key) | Friendly for non-developers | A product feature the PRD does not ask for yet; needs a CR and secure key storage |
 
 ## Consequences
@@ -38,7 +44,8 @@ Add a provider `openai-compatible` to `Triage:Classifier`, next to `fake` and `c
 - Negative / accepted costs: one more package (`Microsoft.Extensions.AI.OpenAI` and the `OpenAI` SDK); results from open-weight models may differ in injection resistance, so the red-team cases must pass per provider.
 - Follow-ups:
   - Run the golden set with the gateway model and record the numbers next to the Claude ones.
-  - If a provider settings UI is wanted, raise a CR (PRD change).
+  - If a provider settings UI is wanted, raise a CR (PRD change); it would edit the same catalog.
+  - The ONNX embedding generator (ADR-0008) takes its model from the catalog's `embedding` role.
 
 ## How we will know it was wrong
 

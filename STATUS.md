@@ -34,12 +34,13 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 222 tests):
+Week 3 so far (local CI green, 235 tests):
 - **Classify and validate (ADR-0015):** `SignalClassifier` makes one schema-constrained call with no tools. Validation checks enums, lengths, catalog ids, and that every duplicate id was actually sent. An invalid or cut-off answer is retried once, then becomes `needs_human`; a refusal becomes `needs_human` with its category. Each call records tokens and cost on its trace.
   - **Spike result:** the SDK's `IChatClient` passes the JSON schema through to `output_config.format`. Effort is set with `RawRepresentationFactory`. Details in `docs/benchmarks/classifier-model-comparison.md`.
   - The Claude adapter is tested against a stub HTTP handler. No real call has been made yet.
-- **Eval:** now includes the classifier: type and urgency accuracy, dependency recall, injection flagged, injected urgency resisted, needs_human rate and cost per signal. `--classifier claude --model <id> --effort <level>` is ready for the model comparison. The dedupe metric is now pairwise F1 (CR-007), reported until the ONNX model is in.
-- **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, Proposed). All 60 signals: request precision 1.00, recall 0.954, type accuracy 0.744, dependency recall 0.778, injection flagged 1.00, injected urgency resisted 0.667, needs_human 0. Cost not priced yet. Details in `docs/benchmarks/classifier-model-comparison.md`. The key is read at run time from another local tool's settings file and is never stored or printed.
+- **Eval:** now includes the classifier: type and urgency accuracy, dependency recall, injection flagged, injected urgency resisted, needs_human rate and cost per signal. `--model <catalog id> --effort <level>` is ready for the model comparison. The dedupe metric is now pairwise F1 (CR-007), reported until the ONNX model is in.
+- **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, Proposed). All 60 signals: request precision 1.00, recall 0.954, type accuracy 0.744, dependency recall 0.778, injection flagged 1.00, injected urgency resisted 0.667, needs_human 0. Cost not priced yet. Details in `docs/benchmarks/classifier-model-comparison.md`. The key is read at run time from a local file outside the repository and is never stored or printed.
+- **Model catalog (ADR-0016 §5, 2026-12-15):** endpoints, models (capabilities chat, vision, speech-to-text, text-to-speech, embedding) and roles are configuration (`Ai` section), with a local override in `%USERPROFILE%\.partner-os\ai.json`. `eval models --probe` shows which chat models answer. The classifier takes the `classifier` role; the ONNX generator will take the `embedding` role.
 
 ## Blocked / needs a decision
 

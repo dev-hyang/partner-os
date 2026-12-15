@@ -15,14 +15,14 @@ namespace PartnerOs.Triage.Infrastructure;
 /// written into the system prompt and a Markdown code fence around the answer is removed. The answer is still
 /// validated in code like any other (ADR-0015 §4).
 /// </summary>
-internal sealed class OpenAiCompatibleChatClient(IChatClient inner) : DelegatingChatClient(inner)
+internal sealed class OpenAiCompatibleChatClient(IChatClient inner, bool schemaInPrompt = true) : DelegatingChatClient(inner)
 {
     public static OpenAiCompatibleChatClient Create(ClassifierOptions options, HttpClient? http = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var endpoint) || endpoint.Scheme != Uri.UriSchemeHttps)
         {
-            throw new InvalidOperationException("Triage:Classifier:BaseUrl must be an absolute https URL for the openai-compatible provider.");
+            throw new InvalidOperationException($"Ai:Endpoints:{options.EndpointName ?? "<endpoint>"}:BaseUrl must be an absolute https URL.");
         }
 
         var clientOptions = new OpenAIClientOptions { Endpoint = endpoint, RetryPolicy = new ClientRetryPolicy(maxRetries: 4) };
@@ -32,7 +32,7 @@ internal sealed class OpenAiCompatibleChatClient(IChatClient inner) : Delegating
         }
 
         var chat = new ChatClient(options.Model, new ApiKeyCredential(ApiKeySource.Resolve(options)), clientOptions);
-        return new OpenAiCompatibleChatClient(chat.AsIChatClient());
+        return new OpenAiCompatibleChatClient(chat.AsIChatClient(), options.StructuredOutput != "native");
     }
 
     public override async Task<ChatResponse> GetResponseAsync(
@@ -41,7 +41,7 @@ internal sealed class OpenAiCompatibleChatClient(IChatClient inner) : Delegating
         var request = options?.Clone() ?? new ChatOptions();
         request.Tools = null;
         request.ToolMode = null;
-        if (request.ResponseFormat is ChatResponseFormatJson { Schema: { } schema })
+        if (schemaInPrompt && request.ResponseFormat is ChatResponseFormatJson { Schema: { } schema })
         {
             request.Instructions += SchemaInstruction + schema.GetRawText();
         }

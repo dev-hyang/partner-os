@@ -51,7 +51,7 @@ try {
     }
 
     # Fails the build when an enforced gate drops below its pass line; the summary goes to eval/runs/.
-    Invoke-Step 'Eval: golden suite s1' { dotnet run --project tools/PartnerOs.Eval -c Release --no-build -- s1 }
+    Invoke-Step 'Eval: golden suite s1' { dotnet run --project tools/PartnerOs.Eval -c Release --no-build -- s1 --model fake-classifier-v1 }
 
     if ($SkipIntegration) {
         Write-Host '==> Integration tests skipped (-SkipIntegration)' -ForegroundColor Yellow

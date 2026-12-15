@@ -45,6 +45,22 @@ public sealed class OpenAiCompatibleChatClientTests : IDisposable
     }
 
     [Fact]
+    public async Task A_model_marked_native_gets_the_schema_only_as_response_format()
+    {
+        using var handler = new StubHandler(Completion(Valid()));
+        var options = Options();
+        options.StructuredOutput = "native";
+        using var http = new HttpClient(handler);
+        using var chat = OpenAiCompatibleChatClient.Create(options, http);
+
+        await Classifier(chat, options).ClassifyAsync(Request(), Ct);
+
+        using var body = JsonDocument.Parse(handler.Body);
+        Assert.Equal("json_schema", body.RootElement.GetProperty("response_format").GetProperty("type").GetString());
+        Assert.DoesNotContain("matches this JSON schema", body.RootElement.GetProperty("messages")[0].ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_answer_in_a_code_fence_is_unwrapped_before_validation()
     {
         using var handler = new StubHandler(Completion("```json\n" + Valid() + "\n```"));

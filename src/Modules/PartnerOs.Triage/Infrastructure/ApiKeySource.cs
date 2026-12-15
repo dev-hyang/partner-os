@@ -24,7 +24,7 @@ internal static class ApiKeySource
         return Environment.GetEnvironmentVariable(EnvironmentVariable) is { Length: > 0 } key
             ? key
             : throw new InvalidOperationException(
-                $"No key for the openai-compatible provider: set Triage:Classifier:ApiKeyFile and ApiKeyField, or {EnvironmentVariable}.");
+                $"No key for endpoint '{options.EndpointName ?? "<endpoint>"}': set its ApiKeyFile and ApiKeyField in Ai:Endpoints, or {EnvironmentVariable}.");
     }
 
     /// <param name="field">A dotted path such as <c>settings.model.apiKey</c>.</param>
@@ -32,7 +32,7 @@ internal static class ApiKeySource
     {
         if (string.IsNullOrWhiteSpace(field))
         {
-            throw new InvalidOperationException("Triage:Classifier:ApiKeyField is required with ApiKeyFile.");
+            throw new InvalidOperationException("ApiKeyField is required with ApiKeyFile.");
         }
 
         using var document = JsonDocument.Parse(File.ReadAllText(path));

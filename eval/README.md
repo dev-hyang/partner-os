@@ -65,11 +65,21 @@ The runner (ADR-0007 §3) runs the same filter and embed-and-match code as a sca
 dotnet run --project tools/PartnerOs.Eval -- s1                       # writes eval/runs/<timestamp>-s1/{report.json, summary.md}
 dotnet run --project tools/PartnerOs.Eval -- s1 --baseline <report.json>   # lists scenarios whose prediction flipped
 dotnet run --project tools/PartnerOs.Eval -- s1 --duplicate-threshold 0.3  # threshold sweep for the ADR-0008 benchmark
-dotnet run --project tools/PartnerOs.Eval -- s1 --classifier claude --model claude-haiku-5-5 --effort low   # real model; costs money
-dotnet run --project tools/PartnerOs.Eval -- s1 --classifier openai-compatible --model <id> --base-url https://<gateway>/v1 --key-file <settings.json> --key-field <a.b.apiKey>   # ADR-0016
+dotnet run --project tools/PartnerOs.Eval -- s1 --model claude-haiku-5-5 --effort low   # real model; costs money
+dotnet run --project tools/PartnerOs.Eval -- s1 --model qwen3.8-27b                    # a gateway model (ADR-0016)
+dotnet run --project tools/PartnerOs.Eval -- models [--probe]                          # list the model catalog; --probe pings each chat model
 ```
 
-`--classifier` defaults to `fake`, the deterministic classifier CI uses. `--classifier claude` calls the Claude API once or twice for each kept signal and needs `ant auth login` or `ANTHROPIC_API_KEY`. `--classifier openai-compatible` (ADR-0016, Proposed) calls any gateway that speaks the OpenAI chat API. It reads the key at run time from one field of a local JSON file outside the repository (`--key-file` + `--key-field`), or from `PARTNEROS_LLM_API_KEY`; the key is never printed or stored. See `docs/benchmarks/classifier-model-comparison.md`.
+`--model` takes a catalog id (ADR-0016 §5, Proposed). The catalog is the `Ai` section of `src/PartnerOs.Host/appsettings.json`: endpoints, models with their capabilities (`chat`, `vision`, `speech-to-text`, `text-to-speech`, `embedding`), and roles. Without `--model`, the `classifier` role's model runs, which is the deterministic fake that CI uses (`scripts/ci.ps1` also passes `--model fake-classifier-v1`). A real model is called once or twice for each kept signal and costs money.
+
+The machine-specific part lives in a local file outside the repository, `%USERPROFILE%\.partner-os\ai.json` (or `--settings <file>`), which overrides the defaults. For example, a gateway's URL and where its key is read from:
+
+```json
+{ "Ai": { "Endpoints": { "gateway": { "BaseUrl": "https://<gateway>/v1", "ApiKeyFile": "%USERPROFILE%\\.partner-os\\keys.json", "ApiKeyField": "gateway" } },
+          "Models": { "some-new-model": { "Endpoint": "gateway", "Capabilities": [ "chat" ] }, "kokoro-82m": { "Enabled": false } } } }
+```
+
+The key is read at run time from that file and field, or from `PARTNEROS_LLM_API_KEY`; it is never printed or stored. Claude models need `ant auth login` or `ANTHROPIC_API_KEY`. Mark a model `"StructuredOutput": "native"` only when its endpoint honours `response_format`; the default `prompt` also writes the schema into the prompt. See `docs/benchmarks/classifier-model-comparison.md`.
 
 Exit code 0 means every **enforced** gate passed, 1 means one failed, and 2 means a usage or input error. `scripts/ci.ps1` and GitHub Actions run it, and Actions keeps the summary as the `eval-s1` artifact.
 

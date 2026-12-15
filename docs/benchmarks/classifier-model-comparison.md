@@ -34,7 +34,7 @@ ADR-0015 §2's fallback, calling `Messages.Create` directly, is not needed.
 
 ## First real-model run (2026-12-15, ADR-0016)
 
-Model `qwen3.8-27b` on an OpenAI-compatible hosted gateway, through `--classifier openai-compatible`. The gateway ignores `response_format`, so the schema is in the prompt (ADR-0016). Golden set, all 60 signals (dev 40, holdout 20); fake embedding, so dedupe is not measured here.
+Model `qwen3.8-27b` on an OpenAI-compatible hosted gateway, through the catalog's `gateway` endpoint (`--model qwen3.8-27b`). The gateway ignores `response_format`, so the schema is in the prompt (ADR-0016). Golden set, all 60 signals (dev 40, holdout 20); fake embedding, so dedupe is not measured here.
 
 | Metric | Pass line | dev | holdout | all |
 |---|---|---|---|---|
@@ -55,8 +55,8 @@ The first attempt, before the schema went into the prompt, ended with 43 of 51 k
 Once `ant auth login` is done (or `ANTHROPIC_API_KEY` is in the environment), run:
 
 ```powershell
-dotnet run --project tools/PartnerOs.Eval -- s1 --classifier claude --model claude-haiku-5-5 --effort low
-dotnet run --project tools/PartnerOs.Eval -- s1 --classifier claude --model claude-opus-5-5 --effort low
+dotnet run --project tools/PartnerOs.Eval -- s1 --model claude-haiku-5-5 --effort low
+dotnet run --project tools/PartnerOs.Eval -- s1 --model claude-opus-5-5 --effort low
 ```
 
 Each run makes one or two calls for each of the 51 kept signals. The figures below are estimates, not measurements, assuming about 3K input and 1K output tokens per call:
