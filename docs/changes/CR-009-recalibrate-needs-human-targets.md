@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Implemented (052f017) |
 | Raised | 2026-12-16 by the requirements session, from the CR-008 hold-out results |
 | Decided | 2026-12-16, requirements session |
 | Slice | S1 |
@@ -45,3 +45,9 @@ Accepted. The fixed ≤ 20% could not hold on a set that is 23% `needs_human`. T
 ## Implementation
 
 Build session S1: change the eval's rate check to "gold share + 10 points"; run the scoped option-4 trial and report the numbers in STATUS and `docs/benchmarks/classifier-model-comparison.md`. Then set this CR to Implemented with the commit.
+
+Built in 052f017:
+- The eval's `needs_human_rate` pass line is the split's gold `needs_human` share of kept signals + 0.10, shown as "≤ gold + 0.10".
+- The trial: `SecondOpinionSelector` picks signals by text shape only (enumerated asks, two or more question marks, script mix, ask connectors, hedges): 17% of kept signals, including all 7 earlier misses. `Triage:Classifier:SecondOpinion` is `off` (default), `resample` or `check`; a disagreement routes as `disagreement:<detail>`. The eval has `--second-opinion` and the information metric `second_opinion_calls`.
+- Results with `qwen3.8-27b` (2 runs per mode; `docs/benchmarks/classifier-model-comparison.md`): `check` ("one clear, consistent request?") meets the §4 targets on holdout: caught 0.86, rate 0.26–0.29 (≤ 0.33), justified 0.75–0.78. `resample` does not (caught 0.57). Still missed: `email:e20`.
+- Open for the lead: keep `check` for this model (then ADR-0015 §7 changes and the setting becomes `check`), or drop it. The `needs_human` filter stays undemoed until then.
