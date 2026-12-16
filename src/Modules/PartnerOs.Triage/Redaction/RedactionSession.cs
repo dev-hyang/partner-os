@@ -33,7 +33,7 @@ internal sealed class RedactionSession
             Remember(entry);
             if (entry.Kind == RedactionKind.Person)
             {
-                people.Add(entry.Value, AliasMatcher.PersonAliases(entry.Value));
+                people.Add(entry.Value, AliasMatcher.PersonAliases(entry.Value), derived: true);
             }
         }
 
@@ -61,7 +61,7 @@ internal sealed class RedactionSession
 
         // A known person (configured, or seen before under another alias) keeps their token.
         var canonical = aliases.Take(2).Prepend(handle).Select(people.Owner).FirstOrDefault(o => o is not null) ?? handle;
-        people.Add(canonical, aliases);
+        people.Add(canonical, aliases, derived: true);
         return Placeholder(RedactionKind.Person, canonical);
     }
 
@@ -140,9 +140,11 @@ internal sealed class RedactionSession
     {
         foreach (var entry in entries.Where(e => !string.IsNullOrWhiteSpace(e.Name)))
         {
-            var aliases = entry.Aliases.Prepend(entry.Name);
-            var derived = includeDerived ? entry.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(1) : [];
-            matcher.Add(entry.Name, aliases.Concat(derived));
+            matcher.Add(entry.Name, entry.Aliases.Prepend(entry.Name));
+            if (includeDerived)
+            {
+                matcher.Add(entry.Name, entry.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(1), derived: true);
+            }
         }
     }
 

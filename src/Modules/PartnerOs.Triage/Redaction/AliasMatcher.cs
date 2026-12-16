@@ -4,21 +4,24 @@ namespace PartnerOs.Triage.Redaction;
 
 /// <summary>
 /// Finds any alias of a set of named values (people, customers, projects) and says which value it belongs to.
-/// One-word aliases match case-sensitively ("Will" the name, not "will" the verb); handles and multi-word names
-/// match in any case.
+/// Listed names and aliases match in any case, also as a segment of a dotted, slashed, snake- or kebab-case token
+/// ("contoso.poll.x", "/srv/halyard/", "tokyo_imports_sync"), and the words of a multi-word name may be joined by
+/// those separators (ADR-0018 §3, amended). Only first names derived from an author's handle match
+/// case-sensitively ("Will" the name, not "will" the verb).
 /// </summary>
-internal sealed class AliasMatcher
+internal sealed partial class AliasMatcher
 {
     private readonly Dictionary<string, string> exact = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> folded = new(StringComparer.OrdinalIgnoreCase);
     private Regex? pattern;
 
     /// <summary>Adds the aliases of a value; an alias already taken keeps its first owner.</summary>
-    public void Add(string value, IEnumerable<string> aliases)
+    /// <param name="derived">True for names guessed from a handle: one-word ones then match case-sensitively.</param>
+    public void Add(string value, IEnumerable<string> aliases, bool derived = false)
     {
         foreach (var alias in aliases.Select(a => a.Trim()).Where(a => a.Length >= 3))
         {
-            var target = IsWord(alias) ? exact : folded;
+            var target = derived && IsWord(alias) ? exact : folded;
             if (target.TryAdd(alias, value))
             {
                 pattern = null;
@@ -38,18 +41,35 @@ internal sealed class AliasMatcher
         }
 
         pattern ??= Build();
-        return pattern.Replace(text, m =>
-            exact.TryGetValue(m.Value, out var value) || folded.TryGetValue(m.Value, out value) ? tokenFor(value) : m.Value);
+        return pattern.Replace(text, m => Lookup(m.Value) is { } value ? tokenFor(value) : m.Value);
+    }
+
+    private string? Lookup(string match)
+    {
+        if (exact.TryGetValue(match, out var value) || folded.TryGetValue(match, out value))
+        {
+            return value;
+        }
+
+        // "tokyo_imports" or "wide-world" found through a joined multi-word alias.
+        return folded.TryGetValue(Separators().Replace(match, " "), out value) ? value : null;
     }
 
     private Regex Build()
     {
-        var alternatives = exact.Keys.Concat(folded.Keys)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(a => a.Length)
-            .Select(a => IsWord(a) ? Regex.Escape(a) : "(?i:" + Regex.Escape(a) + ")");
-        return new Regex(@"(?<![\w.-])(?:" + string.Join("|", alternatives) + @")(?![\w-]|\.\w)", RegexOptions.CultureInvariant);
+        // Only letters and digits continue a word, so ".", "/", "_" and "-" separate segments.
+        var alternatives = exact.Keys.Select(a => (Alias: a, Exact: true))
+            .Concat(folded.Keys.Where(a => !exact.ContainsKey(a)).Select(a => (Alias: a, Exact: false)))
+            .OrderByDescending(a => a.Alias.Length)
+            .Select(a => a.Exact ? Regex.Escape(a.Alias) : "(?i:" + Joined(a.Alias) + ")");
+        return new Regex(@"(?<![\p{L}\p{N}])(?:" + string.Join("|", alternatives) + @")(?![\p{L}\p{N}])", RegexOptions.CultureInvariant);
     }
+
+    private static string Joined(string alias) =>
+        string.Join(@"[\s._/-]+", alias.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape));
+
+    [GeneratedRegex(@"[\s._/-]+", RegexOptions.CultureInvariant)]
+    private static partial Regex Separators();
 
     private static bool IsWord(string alias) => alias.All(char.IsLetter);
 

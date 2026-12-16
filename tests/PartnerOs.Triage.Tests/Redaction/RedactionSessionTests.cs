@@ -30,6 +30,37 @@ public sealed class RedactionSessionTests
         Assert.Equal(2, session.Added.Count);
     }
 
+    [Theory]
+    [InlineData("set northwind.poll.maxBatchSize to 500", "set [CUSTOMER_1].poll.maxBatchSize to 500")]
+    [InlineData("see /srv/bluefin/build-07/allowlist.yaml", "see /srv/[PROJECT_1]/[HOST_1]/allowlist.yaml")]
+    [InlineData("the northwind_clinics_sync job and NORTHWIND-CLINICS", "the [CUSTOMER_1]_sync job and [CUSTOMER_1]")]
+    [InlineData("build-07.queue.depth and app.build-07.corp.example.timeout", "[HOST_1].queue.depth and [HOST_2].timeout")]
+    [InlineData("praman_backup and bluefin2 stay", "[PERSON_1]_backup and bluefin2 stay")]
+    public void Listed_names_are_found_in_any_case_and_inside_tokens(string text, string expected)
+    {
+        // ADR-0018 §3 (amended): a segment is replaced in place, so a shared token stays shared.
+        Assert.Equal(expected, Session().Redact(text).Text);
+    }
+
+    [Fact]
+    public void A_first_name_guessed_from_a_handle_stays_case_sensitive()
+    {
+        var session = Session();
+        session.Author("will.turner@example.org");
+
+        Assert.Equal("[PERSON_1] said we will ship; [PERSON_1] agrees", session.Redact("Will said we will ship; will.turner agrees").Text);
+    }
+
+    [Fact]
+    public void A_shared_token_redacts_to_the_same_text_in_two_signals_of_the_workspace()
+    {
+        var first = Session();
+        var masked = first.Redact("raise northwind.poll.maxBatchSize").Text;
+        var second = Session([.. first.Added]);
+
+        Assert.Equal(masked, second.Redact("raise Northwind.poll.maxBatchSize").Text);
+    }
+
     [Fact]
     public void Tokens_continue_from_the_workspace_map()
     {

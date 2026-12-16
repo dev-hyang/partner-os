@@ -194,6 +194,21 @@ Today's pipeline finds neither pair. **G9 meets the ADR-0008 §2 reopen conditio
 - Remaining misses are unchanged: `mr:m03` → `tracker:t02` (dev) and `chat:c09` → `email:e10` (holdout).
 - needs_human with `check` is unchanged by the channel: all three PRD §4 targets pass on holdout; `email:e20` is still missed.
 
+## ADR-0018 §3: names inside tokens (2026-12-16)
+
+Listed names now match in any case and as a segment of dotted, slashed, snake- or kebab-case tokens, replaced in place. Five seeded values were added (54 in all): a lower-case project in a dotted key, a host in a path and a dotted key, a lower-case customer in snake case and dotted form, a two-word customer in snake case. With the earlier whole-word matching the leak gate reports 7 leaks; with the new matching 0.
+
+`qwen3.8-27b`, prompt `s1-classify-v4`, `check`, 4 runs:
+
+| Run | dedupe F1 dev / holdout | G9 / G10 | wrong links | needs_human holdout caught / rate / justified | leaks |
+|---|---|---|---|---|---|
+| 1 | 1.000 / 0.909 | yes / yes | none | 0.86 / 0.26 / 0.75 | 0 |
+| 2 | 0.933 / 0.833 | yes / yes | `tracker:t08` → `email:e08` | 0.86 / 0.26 / 0.75 | 0 |
+| 3 | 0.933 / 0.909 | yes / yes | none | 0.86 / 0.26 / 0.75 | 0 |
+| 4 | 0.933 / 0.909 | yes / yes | none | 0.86 / 0.26 / 0.75 | 0 |
+
+`email:e08` and `tracker:t08` contain no name that the new rules mask differently, so run 2's link is the model's own variance on that borderline pair (two merchants asking for the same feature), which also showed up once before redaction changed.
+
 ## Not built yet
 
 - **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).

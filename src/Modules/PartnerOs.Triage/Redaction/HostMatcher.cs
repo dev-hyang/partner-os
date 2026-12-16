@@ -14,7 +14,9 @@ internal sealed class HostMatcher
             .ToList();
         if (parts.Count > 0)
         {
-            pattern = new Regex(@"(?<![\w.-])(?:" + string.Join("|", parts) + @")(?![\w-]|\.\w)",
+            // A host is also found as a segment of a dotted, slashed or snake-case token ("relay-02.queue.depth",
+            // "/srv/relay-02/", "relay-02_conf"); hyphens stay part of host names (ADR-0018 §3, amended).
+            pattern = new Regex(@"(?<![\p{L}\p{N}-])(?:" + string.Join("|", parts) + @")(?![\p{L}\p{N}-])",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
     }
