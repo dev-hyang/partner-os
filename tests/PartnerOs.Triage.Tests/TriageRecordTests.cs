@@ -59,7 +59,7 @@ public sealed class TriageRecordTests
 
         Assert.Equal(SignalClassification.MaxSummary, record.Summary!.Length);
         Assert.Equal((1000L, (decimal?)null), (record.InputTokens + record.OutputTokens, record.CostUsd));
-        Assert.Throws<InvalidOperationException>(() => record.SendToHuman("invalid_output", CallTotals.None, Now));
+        Assert.Throws<InvalidOperationException>(() => record.SendToHuman("validation_failed", CallTotals.None, Now));
     }
 
     [Fact]

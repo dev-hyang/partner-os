@@ -30,8 +30,9 @@ public static class TriageModule
             configuration.GetSection(ModelCatalogOptions.Section).Bind(catalog);
             var options = catalog.Roles.ContainsKey(ModelRoles.Classifier) ? ClassifierModel.Options(catalog) : new ClassifierOptions();
 
-            // The workspace's needs_human threshold (PRD US-2, §5.6 Classification tab); the model comes from the catalog.
+            // The model's measured threshold comes from the catalog; the workspace setting overrides it (PRD US-2, §5.6).
             options.NeedsHumanBelow = configuration.GetValue($"{ClassifierOptions.Section}:NeedsHumanBelow", options.NeedsHumanBelow);
+            options.InsufficientInfoMinWords = configuration.GetValue($"{ClassifierOptions.Section}:InsufficientInfoMinWords", options.InsufficientInfoMinWords);
             return options;
         });
         services.AddSingleton(p =>
@@ -41,6 +42,7 @@ public static class TriageModule
             return new SignalClassifier(
                 ClassifierModel.Client(settings), new ClassifierPrompt(services), new ClassificationValidator(services), settings);
         });
+        services.AddScoped<ITriageLock, PostgresTriageLock>();
         services.AddScoped<ISignalTriage, SignalTriage>();
         return services;
     }

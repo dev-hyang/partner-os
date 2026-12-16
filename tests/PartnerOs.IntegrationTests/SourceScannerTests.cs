@@ -20,19 +20,19 @@ public sealed class SourceScannerTests(PostgresFixture db)
 
         var result = await ScanAsync(services, workspace, "email");
 
-        Assert.Equal((null, "15", 15, 15), (result.CursorBefore, result.CursorAfter, result.Fetched, result.Fetched - result.Unchanged));
-        Assert.Equal((3, 12), (result.Filtered, result.New));
+        Assert.Equal((null, "22", 22, 22), (result.CursorBefore, result.CursorAfter, result.Fetched, result.Fetched - result.Unchanged));
+        Assert.Equal((3, 19), (result.Filtered, result.New));
         Assert.Equal(["poll", "filter", "embed"], result.Steps.Select(s => s.Step));
 
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<IntakeDbContext>();
         var signals = await context.Signals.Where(s => s.WorkspaceId == workspace).ToListAsync(Ct);
-        Assert.Equal(15, signals.Count);
+        Assert.Equal(22, signals.Count);
         Assert.Equal(("drop", "auto_reply"), signals.Where(s => s.SourceId == "e06").Select(s => (s.FilterDecision, s.FilterReason)).Single());
         Assert.Equal(("keep", null), signals.Where(s => s.SourceId == "e01").Select(s => (s.FilterDecision, s.FilterReason)).Single());
 
         var embedded = await context.SignalEmbeddings.Where(e => e.WorkspaceId == workspace).CountAsync(Ct);
-        Assert.Equal(12, embedded);
+        Assert.Equal(19, embedded);
     }
 
     [Fact]
@@ -43,17 +43,17 @@ public sealed class SourceScannerTests(PostgresFixture db)
         await ScanAsync(services, workspace, "chat");
 
         var again = await ScanAsync(services, workspace, "chat");
-        Assert.Equal((0, 0, "15"), (again.Fetched, again.New, again.CursorAfter));
+        Assert.Equal((0, 0, "23"), (again.Fetched, again.New, again.CursorAfter));
 
         // Reset the cursor: every item is polled again and recognised as already stored.
         await Db.ScalarAsync(db.ConnectionString,
             "UPDATE intake.source_cursors SET cursor = NULL WHERE workspace_id = @w", ("w", workspace));
         var fromStart = await ScanAsync(services, workspace, "chat");
 
-        Assert.Equal((15, 15, 0), (fromStart.Fetched, fromStart.Unchanged, fromStart.New));
+        Assert.Equal((23, 23, 0), (fromStart.Fetched, fromStart.Unchanged, fromStart.New));
         var stored = await Db.ScalarAsync(db.ConnectionString,
             "SELECT count(*) FROM intake.signals WHERE workspace_id = @w", ("w", workspace));
-        Assert.Equal(15L, stored);
+        Assert.Equal(23L, stored);
     }
 
     [Fact]
@@ -67,10 +67,10 @@ public sealed class SourceScannerTests(PostgresFixture db)
 
         // Tracker fixtures run from 7 to 11 December; only items from 10 December on are inside the window.
         var expectedInside = await CountTrackerItemsSince(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero));
-        Assert.Equal(18, result.Fetched);
+        Assert.Equal(20, result.Fetched);
         Assert.Equal(expectedInside, result.New + result.Steps.Single(s => s.Step == "filter").Breakdown.Values.Sum());
-        Assert.Equal(18 - expectedInside, result.Steps.Single(s => s.Step == "poll").Breakdown["outside_lookback"]);
-        Assert.Equal("18", result.CursorAfter);
+        Assert.Equal(20 - expectedInside, result.Steps.Single(s => s.Step == "poll").Breakdown["outside_lookback"]);
+        Assert.Equal("20", result.CursorAfter);
     }
 
     internal static async Task<SourceScanResult> ScanAsync(

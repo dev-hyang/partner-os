@@ -13,11 +13,13 @@ namespace PartnerOs.Triage.Pipeline;
 /// Classify, validate and group for a run's new signals (ADR-0017 §5–§7). Every id is queued as pending first; then the
 /// workspace's pending signals are classified oldest first, one saved transaction each, until the daily token budget is
 /// reached or a call fails. A failure leaves the signal pending (needs_human after the last attempt) and stops this call.
+/// The whole pass holds the workspace's triage lock, so overlapping runs never classify the same signal twice.
 /// </summary>
 internal sealed class SignalTriage(
     TriageDbContext db,
     ISignalReader reader,
     SignalClassifier classifier,
+    ITriageLock triageLock,
     IOptions<TriageOptions> options,
     IClock clock) : ISignalTriage
 {
@@ -25,6 +27,7 @@ internal sealed class SignalTriage(
     {
         ArgumentNullException.ThrowIfNull(signalIds);
         using var activity = PartnerOsTelemetry.Source.StartActivity("pipeline.triage");
+        await using var held = await triageLock.AcquireAsync(workspaceId, cancellationToken).ConfigureAwait(false);
         await QueueAsync(workspaceId, signalIds, cancellationToken).ConfigureAwait(false);
 
         var pending = await db.Classifications
@@ -98,7 +101,7 @@ internal sealed class SignalTriage(
         {
             // A low-confidence answer keeps its fields for the reviewer, but sets no urgency and links nothing (US-2).
             var fields = result.Classification is { } withheld ? TriageMapping.ToFields(withheld, signal) : null;
-            record.SendToHuman(result.NeedsHumanReason ?? "invalid_output", totals, now, fields);
+            record.SendToHuman(result.NeedsHumanReason ?? Reasons.ValidationFailed, totals, now, fields);
             tally.Group(await grouper.GroupAsync(workspaceId, signal, null, now, ct).ConfigureAwait(false), needsHuman: true);
         }
 

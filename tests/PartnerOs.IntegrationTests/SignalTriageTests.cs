@@ -32,13 +32,18 @@ public sealed class SignalTriageTests(PostgresFixture db)
         var (classifications, candidates, _) = await ReadAsync(services, workspace);
         var kept = summary.Sources.Sum(s => s.New);
         Assert.Equal(kept, classifications.Count);
-        Assert.All(classifications, c => Assert.Equal(TriageStatus.Classified, c.Status));
+        // The fake answers "request" for everything, so the short golden signals are routed by the CR-008 rules.
+        var tooLittle = classifications.Where(c => c.Status == TriageStatus.NeedsHuman).ToList();
+        Assert.NotEmpty(tooLittle);
+        Assert.All(tooLittle, c => Assert.StartsWith("insufficient_info:", c.Reason, StringComparison.Ordinal));
+        Assert.All(classifications.Except(tooLittle), c => Assert.Equal(TriageStatus.Classified, c.Status));
         Assert.All(classifications, c => Assert.Equal(ClassifierPrompt.Version, c.PromptVersion));
 
         var grouped = candidates.SelectMany(c => c.SignalIds).ToList();
         Assert.Equal(grouped.Count, grouped.Distinct().Count());
         Assert.Equal(classifications.Select(c => c.SignalId).Order(), grouped.Order());
-        Assert.All(candidates, c => Assert.Equal(("question", "normal", false), (c.PrimaryType, c.Urgency, c.NeedsHuman)));
+        Assert.All(candidates.Where(c => !c.NeedsHuman), c => Assert.Equal(("question", "normal"), (c.PrimaryType, c.Urgency)));
+        Assert.Equal(tooLittle.Count, candidates.Count(c => c.NeedsHuman && c.Urgency is null));
 
         var events = await EventsAsync(services, summary.RunId);
         Assert.Contains(events, e => e.Step == RunStep.Classify && e.Message.StartsWith("classify:", StringComparison.Ordinal));
@@ -87,6 +92,34 @@ public sealed class SignalTriageTests(PostgresFixture db)
         var result = await scope.ServiceProvider.GetRequiredService<ISignalTriage>().TriageAsync(workspace, [], Ct);
 
         Assert.Equal((summary.Sources[0].New - 3, 0, false), (result.Sent, result.Pending, result.BudgetReached));
+    }
+
+    [Fact]
+    public async Task Two_overlapping_triage_passes_over_one_backlog_classify_each_signal_exactly_once()
+    {
+        var workspace = Guid.NewGuid();
+        await using (var down = Build(new FailingChatClient(), new() { ["Triage:MaxAttempts"] = "5" }))
+        {
+            await ScanAsync(down, workspace, "chat");
+        }
+
+        using var counting = new CountingChatClient();
+        await using var services = Build(counting);
+        var backlog = (await ReadAsync(services, workspace)).Classifications.Count;
+        await using var first = services.CreateAsyncScope();
+        await using var second = services.CreateAsyncScope();
+
+        var results = await Task.WhenAll(
+            first.ServiceProvider.GetRequiredService<ISignalTriage>().TriageAsync(workspace, [], Ct),
+            second.ServiceProvider.GetRequiredService<ISignalTriage>().TriageAsync(workspace, [], Ct));
+
+        Assert.Equal(backlog, counting.Calls);
+        Assert.Equal(backlog, results.Sum(r => r.Classified + r.NeedsHuman));
+        var (classifications, candidates, _) = await ReadAsync(services, workspace);
+        Assert.DoesNotContain(classifications, c => c.Status == TriageStatus.Pending);
+        var grouped = candidates.SelectMany(c => c.SignalIds).ToList();
+        Assert.Equal(backlog, grouped.Count);
+        Assert.Equal(grouped.Count, grouped.Distinct().Count());
     }
 
     [Fact]
@@ -143,7 +176,9 @@ public sealed class SignalTriageTests(PostgresFixture db)
         var summary = await ScanAsync(services, workspace, "email");
 
         var (classifications, candidates, _) = await ReadAsync(services, workspace);
-        Assert.All(classifications, c => Assert.Equal((TriageStatus.NeedsHuman, "low_confidence", (double?)0.4), (c.Status, c.Reason, c.Confidence)));
+        Assert.All(classifications, c => Assert.Equal((TriageStatus.NeedsHuman, (double?)0.4), (c.Status, c.Confidence)));
+        Assert.All(classifications, c => Assert.Matches("^(low_confidence|insufficient_info:.+)$", c.Reason!));
+        Assert.Contains(classifications, c => c.Reason == "low_confidence");
         Assert.All(classifications, c => Assert.False(string.IsNullOrEmpty(c.Summary)));
         Assert.Equal(classifications.Count, candidates.Count);
         Assert.All(candidates, c => Assert.Equal((true, (string?)null, 1), (c.NeedsHuman, c.Urgency, c.SignalIds.Count)));

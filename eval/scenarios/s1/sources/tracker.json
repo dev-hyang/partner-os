@@ -53,6 +53,8 @@
       "author": "mina.s", "isBot": false, "created": "2026-12-11T15:00:00Z",
       "body": "@jordan.lee fix is on staging; can you confirm the expected behavior when the filter changes mid-pagination so I can sign off?" },
     { "id": "t18", "event": "watcher_added", "issue": { "key": "PLAT-402", "summary": "Configurable webhook retry policy per merchant", "type": "feature" },
-      "author": "automation-bot", "isBot": true, "created": "2026-12-11T16:00:00Z", "body": "You were added as a watcher." }
+      "author": "automation-bot", "isBot": true, "created": "2026-12-11T16:00:00Z", "body": "You were added as a watcher." },
+    { "id": "t19", "event": "issue_created", "issue": {"key": "INT-122", "summary": "Export fixes", "type": "bug", "priority": "Medium"}, "author": "nina.h", "isBot": false, "created": "2026-12-12T16:30:00Z", "body": "1) the daily export misses the carrier name for JP merchants 2) please also add a CSV option for the weekly report 3) the export timestamp is UTC, should it be local?" },
+    { "id": "t20", "event": "comment_added", "issue": {"key": "INT-123", "summary": "Label PDF missing barcode for Blue Yonder Air", "type": "bug"}, "author": "priya.n", "isBot": false, "created": "2026-12-13T10:30:00Z", "body": "Confirmed by Contoso: still failing on v2.3 after the fix." }
   ]
 }

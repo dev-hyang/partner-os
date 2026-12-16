@@ -33,6 +33,7 @@ internal static class ClassifierModel
             Temperature = resolved.Model.Temperature,
         };
         options.Effort = effort ?? resolved.Model.Effort ?? options.Effort;
+        options.NeedsHumanBelow = resolved.Model.NeedsHumanBelow ?? options.NeedsHumanBelow;
         if (endpoint.Kind == "fake")
         {
             options.Prices[options.Model] = new ModelPrice();

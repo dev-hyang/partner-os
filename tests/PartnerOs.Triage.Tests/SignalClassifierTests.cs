@@ -60,7 +60,7 @@ public sealed class SignalClassifierTests
 
         var result = await Classifier(chat).ClassifyAsync(Request(), Ct);
 
-        Assert.Equal((ClassificationStatus.NeedsHuman, "invalid_output", 2), (result.Status, result.NeedsHumanReason, chat.Calls.Count));
+        Assert.Equal((ClassificationStatus.NeedsHuman, "validation_failed", 2), (result.Status, result.NeedsHumanReason, chat.Calls.Count));
         Assert.Null(result.Classification);
     }
 
@@ -73,7 +73,7 @@ public sealed class SignalClassifierTests
 
         var result = await Classifier(chat).ClassifyAsync(Request(), Ct);
 
-        Assert.Equal((ClassificationStatus.NeedsHuman, "refusal:cyber"), (result.Status, result.NeedsHumanReason));
+        Assert.Equal((ClassificationStatus.NeedsHuman, "refused:cyber"), (result.Status, result.NeedsHumanReason));
         Assert.Single(chat.Calls);
     }
 
@@ -85,7 +85,7 @@ public sealed class SignalClassifierTests
 
         var result = await Classifier(chat).ClassifyAsync(Request(), Ct);
 
-        Assert.Equal((ClassificationStatus.NeedsHuman, "truncated", 2), (result.Status, result.NeedsHumanReason, chat.Calls.Count));
+        Assert.Equal((ClassificationStatus.NeedsHuman, "validation_failed", 2), (result.Status, result.NeedsHumanReason, chat.Calls.Count));
     }
 
     [Fact]

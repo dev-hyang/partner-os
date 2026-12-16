@@ -107,7 +107,7 @@ public sealed class OpenAiCompatibleChatClientTests : IDisposable
 
         var result = await Classify(handler);
 
-        Assert.Equal((ClassificationStatus.NeedsHuman, "refusal:model_refusal"), (result.Status, result.NeedsHumanReason));
+        Assert.Equal((ClassificationStatus.NeedsHuman, "refused:model_refusal"), (result.Status, result.NeedsHumanReason));
         Assert.Equal(1, handler.Requests);
     }
 

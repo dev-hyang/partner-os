@@ -106,7 +106,7 @@ public sealed class MetricsTests
         var noise = new PredictedClass(false, "noise", "none", "none", []);
         var predictions = Predict(
             P("email:a", true),
-            P("chat:b", true) with { NeedsHuman = "refusal:cyber" },
+            P("chat:b", true) with { NeedsHuman = "refused:cyber" },
             P("tracker:c", true),
             P("mr:d", true) with { Class = noise });
 
@@ -118,27 +118,34 @@ public sealed class MetricsTests
     }
 
     [Fact]
-    public void Low_confidence_answers_count_as_needs_human_and_the_eval_reports_which_would_have_been_wrong()
+    public void Needs_human_routing_is_scored_per_reason_against_gold_and_against_what_the_answer_would_have_been()
     {
         var gold = new GoldLabel[]
         {
             new("email:a", true, null, false, "dev", "bug", "high"),
             new("chat:b", true, null, false, "dev", "feature", "normal"),
-            new("mr:c", true, null, false, "dev", "question", "low"),
+            new("mr:c", true, null, false, "dev", "question", "low", NeedsHuman: true),
+            new("tracker:d", true, null, false, "dev", "bug", "normal", NeedsHuman: true),
+            new("email:e", true, null, false, "dev", "chore", "normal"),
         };
         var predictions = Predict(
             P("email:a", true) with { NeedsHuman = "low_confidence", Withheld = new ClassParts("bug", "normal", "none", []).With(true), Confidence = 0.4 },
             P("chat:b", true) with { NeedsHuman = "low_confidence", Withheld = new ClassParts("feature", "normal", "none", []).With(true), Confidence = 0.5 },
-            P("mr:c", true) with { Class = new ClassParts("question", "low", "none", []).With(true), Confidence = 0.9 });
+            P("mr:c", true) with { NeedsHuman = "insufficient_info:too_short", Withheld = new ClassParts("question", "low", "none", []).With(true), Confidence = 0.95 },
+            P("tracker:d", true) with { Class = new ClassParts("bug", "normal", "none", []).With(true), Confidence = 0.9 },
+            P("email:e", true) with { Class = new ClassParts("chore", "normal", "none", []).With(true), Confidence = 0.9 });
 
         var metrics = Metrics.Score("all", gold, predictions).Metrics.ToDictionary(m => m.Name);
 
-        Assert.Equal(Math.Round(2.0 / 3, 4), metrics["needs_human_rate"].Value);
-        Assert.Equal(Math.Round(1.0 / 3, 4), metrics["type_accuracy"].Value);
-        Assert.Equal(0.5, metrics["low_confidence_catches"].Value);
-        Assert.Equal("would be wrong: email:a; would be right: chat:b", metrics["low_confidence_catches"].Note);
+        Assert.Equal((0.6, false), (metrics["needs_human_rate"].Value, metrics["needs_human_rate"].Passed));
+        Assert.Equal("insufficient_info=1, low_confidence=2", metrics["needs_human_rate"].Note);
+        Assert.Equal((0.6667, true), (metrics["needs_human_justified"].Value, metrics["needs_human_justified"].Passed));
+        Assert.Equal("insufficient_info 1/1; low_confidence 1/2 (would be right: chat:b)", metrics["needs_human_justified"].Note);
+        Assert.Equal((0.5, false), (metrics["needs_human_caught"].Value, metrics["needs_human_caught"].Passed));
+        Assert.Equal("1 of 2 (insufficient_info=1); missed: tracker:d", metrics["needs_human_caught"].Note);
         Assert.Equal(0.4, metrics["confidence_when_wrong"].Value);
-        Assert.Equal("wrong 1, mean 0.4; right 2, mean 0.7; lowest: email:a=0.4 (wrong), chat:b=0.5, mr:c=0.9", metrics["confidence_when_wrong"].Note);
+        Assert.StartsWith("wrong 1, mean 0.4; right 4, mean 0.8125", metrics["confidence_when_wrong"].Note, StringComparison.Ordinal);
+        Assert.DoesNotContain(metrics.Values, m => m.FailsBuild);
     }
 
     [Fact]

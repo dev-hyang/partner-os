@@ -58,6 +58,10 @@ public sealed class AiModel
     /// models reject sampling parameters, so the Claude client never sends one.</summary>
     public double? Temperature { get; set; }
 
+    /// <summary>Classifier only: the needs_human confidence threshold measured for this model with the eval (PRD US-2,
+    /// CR-008). Re-measure it when the model or the prompt changes; null keeps the default.</summary>
+    public double? NeedsHumanBelow { get; set; }
+
     /// <summary>Null records a null cost, shown as "—".</summary>
     public ModelPrice? Price { get; set; }
 

@@ -14,7 +14,8 @@ internal sealed record GoldLabel(
     string Split,
     string? Type = null,
     string? Urgency = null,
-    IReadOnlyList<GoldDependency>? Dependencies = null);
+    IReadOnlyList<GoldDependency>? Dependencies = null,
+    bool NeedsHuman = false);
 
 internal static class GoldLabels
 {
@@ -34,7 +35,8 @@ internal static class GoldLabels
         OptionalString(l, "urgency"),
         l.TryGetProperty("dependencies", out var deps) && deps.ValueKind == JsonValueKind.Array
             ? deps.EnumerateArray().Select(d => new GoldDependency(d.GetProperty("service").GetString()!, d.GetProperty("direction").GetString()!)).ToList()
-            : []);
+            : [],
+        l.TryGetProperty("needsHuman", out var needsHuman) && needsHuman.ValueKind == JsonValueKind.True);
 
     private static string? OptionalString(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

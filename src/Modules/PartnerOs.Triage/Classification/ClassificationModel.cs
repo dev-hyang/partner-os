@@ -78,9 +78,9 @@ internal enum ClassificationStatus
 }
 
 /// <summary>The outcome of classify and validate for one signal, with every call it took.</summary>
-/// <param name="Classification">The validated answer; also set for "low_confidence", where it is kept for the reviewer
-/// but must not drive urgency or grouping.</param>
-/// <param name="NeedsHumanReason">"refusal:&lt;category&gt;", "truncated", "invalid_output" or "low_confidence"; null when classified.</param>
+/// <param name="Classification">The validated answer; also set for low_confidence and insufficient_info, where it is
+/// kept for the reviewer but must not drive urgency or grouping.</param>
+/// <param name="NeedsHumanReason">One of <see cref="Reasons"/>, with a refusal category or rule after a colon; null when classified.</param>
 internal sealed record ClassificationResult(
     ClassificationStatus Status,
     Classification? Classification,
@@ -89,4 +89,25 @@ internal sealed record ClassificationResult(
     string PromptVersion)
 {
     public decimal? CostUsd => Calls.Any(c => c.CostUsd is null) ? null : Calls.Sum(c => c.CostUsd ?? 0);
+}
+
+/// <summary>Why a signal needs a human (PRD S1 US-2, CR-008). The run log and the eval group by these codes.</summary>
+internal static class Reasons
+{
+    public const string InsufficientInfo = "insufficient_info";
+    public const string LowConfidence = "low_confidence";
+
+    /// <summary>The answer failed the schema check (or was cut off) twice.</summary>
+    public const string ValidationFailed = "validation_failed";
+
+    /// <summary>Followed by ":&lt;category&gt;".</summary>
+    public const string Refused = "refused";
+
+    /// <summary>The code before any ":detail".</summary>
+    public static string Code(string reason)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        var colon = reason.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0 ? reason : reason[..colon];
+    }
 }

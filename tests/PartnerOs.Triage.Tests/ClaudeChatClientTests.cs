@@ -52,7 +52,7 @@ public sealed class ClaudeChatClientTests
 
         var result = await Classify(handler);
 
-        Assert.Equal((ClassificationStatus.NeedsHuman, "refusal:cyber"), (result.Status, result.NeedsHumanReason));
+        Assert.Equal((ClassificationStatus.NeedsHuman, "refused:cyber"), (result.Status, result.NeedsHumanReason));
         Assert.Equal(1, handler.Requests);
     }
 

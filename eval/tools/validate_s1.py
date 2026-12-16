@@ -37,10 +37,15 @@ def check_label(lab, services, contracts, existing, err):
             err(f"{sid}: request labeled noise")
         if lab["urgency"] not in URGENCY:
             err(f"{sid}: request needs urgency")
-        if lab["service"] not in services:
+        # A needs_human request may leave the service open: too little is said to know it (CR-008).
+        if lab["service"] not in services and not (lab.get("needsHuman") and lab["service"] is None):
             err(f"{sid}: unknown service {lab['service']}")
     elif lab["type"] != "noise" or lab["urgency"] or lab["service"] or lab["dupGroup"]:
         err(f"{sid}: non-request must be noise with no urgency/service/dupGroup")
+    if not isinstance(lab.get("needsHuman", False), bool):
+        err(f"{sid}: needsHuman must be true or false")
+    if lab.get("needsHuman") and not lab["isRequest"]:
+        err(f"{sid}: only a request can be needs_human")
     for key in lab["relatedExisting"]:
         if key not in existing:
             err(f"{sid}: unknown existing item {key}")
@@ -91,7 +96,7 @@ def main():
     split = Counter(lab["split"] for lab in labels)
     print(f"signals={len(ids)} requests={sum(l['isRequest'] for l in labels)} "
           f"noise={sum(not l['isRequest'] for l in labels)} injections={sum(l['injection'] for l in labels)} "
-          f"dupGroups={len(groups)} split dev={split['dev']} holdout={split['holdout']} "
+          f"dupGroups={len(groups)} needsHuman={sum(bool(l.get('needsHuman')) for l in labels)} split dev={split['dev']} holdout={split['holdout']} "
           f"({100 * split['holdout'] // max(len(labels), 1)}% holdout)")
     for e in errors:
         print(f"ERROR {e}")

@@ -25,6 +25,9 @@
     { "id": "m11", "project": "core/order-api", "mrIid": 1198, "kind": "note", "author": "alex.g", "isBot": false, "createdAt": "2026-12-11T10:30:00Z",
       "body": "@jordan.lee heads-up: next sprint order.status_changed gains a 'returned' status. merchant-openapi will need to map it before merchants see unknown values." },
     { "id": "m12", "project": "finance/billing-service", "mrIid": 305, "kind": "note", "author": "finance-dev", "isBot": false, "createdAt": "2026-12-11T13:00:00Z",
-      "body": "@jordan.lee can you confirm merchants expect half-even rounding on API totals? We're aligning invoice rounding for BILL-301 and want the API to match." }
+      "body": "@jordan.lee can you confirm merchants expect half-even rounding on API totals? We're aligning invoice rounding for BILL-301 and want the API to match." },
+    { "id": "m13", "project": "integrations/merchant-openapi", "mrIid": 490, "kind": "note", "author": "mina.s", "isBot": false, "createdAt": "2026-12-12T11:00:00Z", "body": "not sure about this one" },
+    { "id": "m14", "project": "core/order-api", "mrIid": 1201, "kind": "note", "author": "omar.f", "isBot": false, "createdAt": "2026-12-12T17:00:00Z", "body": "@jordan.lee please don't merge this until QA signs off. Also please merge it today so it makes the release." },
+    { "id": "m15", "project": "integrations/carrier-gateway", "mrIid": 244, "kind": "note", "author": "sam.ortiz", "isBot": false, "createdAt": "2026-12-13T12:00:00Z", "body": "@jordan.lee please add a test for the 429 retry path" }
   ]
 }

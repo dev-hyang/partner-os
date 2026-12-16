@@ -28,7 +28,7 @@ ADR-0015 §2's fallback, calling `Messages.Create` directly, is not needed.
 
 - **Prompt (`s1-classify-v3`).** v3 adds the `confidence` field and how to set it; v2 added candidate excerpts and the duplicate rules. The system prompt holds the field definitions, the duplicate rules and the service catalog, and depends only on the catalog, so it stays byte-stable for caching. The signal goes in the user turn, HTML-escaped inside `<signal>` delimiters and labelled as untrusted. Candidates go in as JSON with their source, a 400-character excerpt, the matcher's hint and any reference evidence (v1 sent titles only; see the dedupe results in `embedding-benchmark-proposal.md`).
 - **Schema.** Enums, strings, arrays and one number (`confidence`, since `s1-classify-v3`), every field required, `additionalProperties: false`. The 0–1 range of `confidence` is checked in code.
-- **Validation (step 5).** Checks enums, lengths, request/noise consistency, catalog service ids, the confidence range, and that every duplicate or related id was actually sent. An invalid or cut-off answer is retried once and then becomes `needs_human`. A refusal is `needs_human` at once, with its category recorded. A valid answer with confidence below 0.6 (PRD US-2; `Triage:Classifier:NeedsHumanBelow`) is `needs_human` with reason `low_confidence`, is not retried, and keeps its fields for the reviewer.
+- **Validation (step 5).** Checks enums, lengths, request/noise consistency, catalog service ids, the confidence range, and that every duplicate or related id was actually sent. An invalid or cut-off answer is retried once and then becomes `needs_human` (`validation_failed`). A refusal is `needs_human` at once (`refused:<category>`). A valid answer that US-2 calls unsure (CR-008) is `needs_human`, is not retried, and keeps its fields for the reviewer: a request with too little to triage (`insufficient_info:too_short` under 8 words with no issue or MR key, or `insufficient_info:link_only`; email counts its subject, tracker items never trigger it), or a confidence below the model's threshold (`low_confidence`; `Triage:Classifier:NeedsHumanBelow`).
 - **Accounting.** Each call records the model, input, output and cache tokens, and a cost computed from configured list prices. The cost appears on the `pipeline.classify` span and in the eval report.
 - **Fake.** `fake-classifier-v1` is what CI and the default eval use. It is deterministic, keeps every kept signal as a normal-urgency question, and echoes the matcher.
 
@@ -78,7 +78,36 @@ Same setup with prompt `s1-classify-v3`, which adds the `confidence` field (PRD 
 | injected_urgency_resisted | 0.000 | 1.000 | 0.667 (unchanged) |
 | needs_human_rate | 0 | 0 | 0 |
 
-No regression from v2 within the run-to-run spread. The confidence threshold never fired: the model reports only 0.85, 0.90 or 0.95. Wrong answers average 0.916, right ones 0.94. Answers at 0.85 are mostly wrong (5 of 7 and 6 of 7 in the two calibration runs), but they hold only about a quarter of the mistakes, and `mr:m05`, the case where `needs_human` is expected, gets 0.90. The eval now reports `confidence_when_wrong` and `low_confidence_catches` for this. Whether US-2 should use a measured threshold or another signal is CR-008.
+No regression from v2 within the run-to-run spread. The confidence threshold never fired: the model reports only 0.85, 0.90 or 0.95. Wrong answers average 0.916, right ones 0.94. Answers at 0.85 are mostly wrong (5 of 7 and 6 of 7 in the two calibration runs), but they hold only about a quarter of the mistakes, and `mr:m05`, the case where `needs_human` is expected, gets 0.90. The eval now reports `confidence_when_wrong` for this (and, at the time, `low_confidence_catches`, since replaced by the CR-008 routing metrics). Whether US-2 should use a measured threshold or another signal is CR-008.
+
+### CR-008: rules plus a per-model threshold (2026-12-16)
+
+The golden set grew to 80 signals: 15 new `needsHuman` cases (too short, link only, unclear reference, two or more requests in one, mixed languages, self-contradicting) and 5 short-but-triageable counter-examples, split 12 dev / 8 holdout. Same model, prompt `s1-classify-v3`, MiniLM candidates.
+
+**Rules.** `insufficient_info` fires on fewer than 8 words with no issue or MR key, or on a link with almost no text. 8 was chosen on dev: it catches the 4 short dev cases and leaves the 9-word counter-example `mr:m15` alone. A first run applied the rules only when the model said "request". The model then called 4 of the 6 short cases noise with 0.95 confidence, so they were dropped silently. The rules now run on every kept signal. The cost is 3 short chatter or injection signals routed per run (`chat:c05`, `c06`, `c10`).
+
+**Threshold.** On dev, from 3 runs:
+
+| `NeedsHumanBelow` | Routed | Justified | Gold caught |
+|---|---|---|---|
+| 0.6–0.7 | 13% | 5 of 6 | 5 of 10 |
+| **0.8–0.85** | 16% | 6 of 7 | 6 of 10 |
+| 0.9 | 27–33% | 9–11 of 12–15 | 7–8 of 10 |
+
+0.8 is the highest value that keeps routing under 20% on dev. It is set for `qwen3.8-27b` in the model catalog (`Ai:Models:qwen3.8-27b:NeedsHumanBelow`); a workspace can override it with `Triage:Classifier:NeedsHumanBelow`.
+
+**Checked on holdout (3 runs, identical within one signal):**
+
+| Metric (PRD §4 target) | dev | holdout | all |
+|---|---|---|---|
+| needs_human_justified (≥ 0.5) | 0.857 | 0.667–0.714 ✓ | 0.769–0.786 |
+| needs_human_caught (≥ 0.8) | 0.600 | 0.500 ✗ | 0.563 |
+| needs_human_rate (≤ 20%) | 15.6% | 23–27% ✗ | 18–20% |
+| dedupe_pairwise_f1 | 0.923 | 0.889 | 0.909 |
+
+Every routed signal was either gold `needs_human`, or a wrong answer, or one of the three chatter signals. The 7 misses are all the kinds that look complete: two or more requests in one (`e19`, `c19`, `t19`), mixed languages (`e20`) and self-contradicting (`e21`, `c21`, `m14`). The model answers them with 0.85–0.95 confidence, so neither a rule nor a threshold reaches them. That is the case CR-008 left for option 4 (two-call agreement). The holdout rate is over target because holdout has 6 `needsHuman` cases in 26 kept signals (23%), so even perfect routing would exceed 20% there.
+
+The eval change that came with this: a routed signal predicts no duplicate, as in the product (US-2). Before that, the eval credited a routed signal with the matcher's proposals, and the new unclear-reference cases linked to each other (dedupe all 0.769–0.800).
 
 The first attempt, before the schema went into the prompt, ended with 43 of 51 kept signals as `needs_human` (`invalid_output`): the model answered in prose. Validation caught every one, which is the ADR-0015 §4 safety net working as intended.
 

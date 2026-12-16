@@ -92,7 +92,7 @@ internal static class EvalPipeline
         var result = await classifier.ClassifyAsync(request, cancellationToken).ConfigureAwait(false);
         if (result.Classification is not { } c)
         {
-            return new Prediction(processed.Key, true, null, matcherDuplicates, null, result.NeedsHumanReason, result.CostUsd);
+            return new Prediction(processed.Key, true, null, [], null, result.NeedsHumanReason, result.CostUsd);
         }
 
         var predicted = new PredictedClass(
@@ -103,8 +103,9 @@ internal static class EvalPipeline
             c.Dependencies.Select(d => new GoldDependency(d.Service, Lower(d.Direction))).ToList());
         if (result.Status == ClassificationStatus.NeedsHuman)
         {
+            // Triage links nothing for a routed signal (US-2), so the eval predicts no duplicate for it either.
             return new Prediction(
-                processed.Key, true, null, matcherDuplicates, null, result.NeedsHumanReason, result.CostUsd, predicted, c.Confidence);
+                processed.Key, true, null, [], null, result.NeedsHumanReason, result.CostUsd, predicted, c.Confidence);
         }
 
         IReadOnlyList<string> duplicates = c.DuplicateOf is null ? [] : [c.DuplicateOf];

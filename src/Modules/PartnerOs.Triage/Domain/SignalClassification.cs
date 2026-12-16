@@ -62,7 +62,7 @@ internal sealed class SignalClassification
     /// <summary>The earlier signal the classifier judged to be the same need.</summary>
     public Guid? DuplicateOf { get; private set; }
 
-    /// <summary>"refusal:&lt;category&gt;", "truncated", "invalid_output", "error:&lt;type&gt;" or "signal_unavailable".</summary>
+    /// <summary>A classifier reason (insufficient_info:&lt;rule&gt;, low_confidence, validation_failed, refused:&lt;category&gt;), "error:&lt;type&gt;" or "signal_unavailable".</summary>
     public string? Reason { get; private set; }
 
     public long InputTokens { get; private set; }

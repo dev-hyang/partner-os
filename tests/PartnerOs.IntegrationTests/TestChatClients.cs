@@ -54,6 +54,31 @@ internal sealed partial class FakeVariant(Action<JsonObject, string>? rewrite = 
     private static partial Regex FirstCandidate();
 }
 
+/// <summary>The plain fake, slowed down and counted, so two overlapping triage passes can be observed.</summary>
+internal sealed class CountingChatClient : IChatClient
+{
+    private readonly FakeClassifierChatClient inner = new();
+    private int calls;
+
+    public int Calls => Volatile.Read(ref calls);
+
+    public async Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref calls);
+        await Task.Delay(20, cancellationToken);
+        return await inner.GetResponseAsync(messages, options, cancellationToken);
+    }
+
+    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+    public void Dispose() => inner.Dispose();
+}
+
 /// <summary>A provider that is down: every call throws, as the HTTP client does after its own retries.</summary>
 internal sealed class FailingChatClient : IChatClient
 {

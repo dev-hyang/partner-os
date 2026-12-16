@@ -21,7 +21,7 @@ public sealed class ModelCatalogTests
             ["text-model"] = new()
             {
                 Endpoint = "gateway", Capabilities = [ModelCapabilities.Chat], ProviderModel = "vendor/text-model-27b",
-                StructuredOutput = "native", Price = new() { Input = 1m, Output = 2m },
+                StructuredOutput = "native", Price = new() { Input = 1m, Output = 2m }, NeedsHumanBelow = 0.8,
             },
             ["vision-model"] = new() { Endpoint = "gateway", Capabilities = [ModelCapabilities.Vision] },
             ["old-model"] = new() { Endpoint = "gateway", Capabilities = [ModelCapabilities.Chat], Enabled = false },
@@ -41,7 +41,7 @@ public sealed class ModelCatalogTests
     }
 
     [Fact]
-    public void A_gateway_model_carries_its_endpoint_provider_name_output_mode_and_price()
+    public void A_gateway_model_carries_its_endpoint_provider_name_output_mode_price_and_needs_human_threshold()
     {
         var options = ClassifierModel.Options(Catalog(), "text-model");
 
@@ -52,6 +52,8 @@ public sealed class ModelCatalogTests
         Assert.Equal(("keys.json", "a.b"), (options.ApiKeyFile, options.ApiKeyField));
         Assert.Equal("native", options.StructuredOutput);
         Assert.Equal(3m, options.Prices["vendor/text-model-27b"].Cost(1_000_000, 1_000_000, 0, 0));
+        Assert.Equal(0.8, options.NeedsHumanBelow);
+        Assert.Equal(0.6, ClassifierModel.Options(Catalog()).NeedsHumanBelow);
     }
 
     [Theory]

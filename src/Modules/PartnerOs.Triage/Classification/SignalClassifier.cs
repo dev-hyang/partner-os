@@ -28,7 +28,7 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
 
         var messages = new List<ChatMessage> { new(ChatRole.User, ClassifierPrompt.User(request)) };
         var calls = new List<CallUsage>();
-        string reason = "invalid_output";
+        string reason = Reasons.ValidationFailed;
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
             var response = await chat.GetResponseAsync(messages, ChatOptions(), cancellationToken).ConfigureAwait(false);
@@ -38,12 +38,12 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
             if (response.FinishReason == ChatFinishReason.ContentFilter)
             {
                 var category = response.AdditionalProperties?.GetValueOrDefault(RefusalCategoryKey)?.ToString() ?? "unknown";
-                return Finish(activity, NeedsHuman($"refusal:{category}", calls));
+                return Finish(activity, NeedsHuman($"{Reasons.Refused}:{category}", calls));
             }
 
             if (response.FinishReason == ChatFinishReason.Length)
             {
-                reason = "truncated";
+                reason = Reasons.ValidationFailed;
                 continue;
             }
 
@@ -51,16 +51,28 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
             if (value is not null)
             {
                 activity?.SetTag("partneros.classification.confidence", value.Confidence);
-                return Finish(activity, value.Confidence < options.NeedsHumanBelow
-                    ? new ClassificationResult(ClassificationStatus.NeedsHuman, value, "low_confidence", calls, ClassifierPrompt.Version)
-                    : new ClassificationResult(ClassificationStatus.Classified, value, null, calls, ClassifierPrompt.Version));
+                return Finish(activity, Route(request, value, calls));
             }
 
-            reason = "invalid_output";
+            reason = Reasons.ValidationFailed;
             activity?.AddEvent(new("validation_failed", tags: new() { ["errors"] = string.Join(",", errors) }));
         }
 
         return Finish(activity, NeedsHuman(reason, calls));
+    }
+
+    /// <summary>
+    /// US-2 "unsure" for a valid answer (CR-008): a signal with too little to triage, or a confidence under this
+    /// model's threshold. Either way the answer is kept for the reviewer but drives no urgency and no link.
+    /// </summary>
+    private ClassificationResult Route(ClassificationRequest request, Classification value, List<CallUsage> calls)
+    {
+        // The rules do not depend on the model (CR-008): a short request the model calls noise must still reach a human.
+        var reason = InsufficientInfoRules.Check(request, options.InsufficientInfoMinWords);
+        reason ??= value.Confidence < options.NeedsHumanBelow ? Reasons.LowConfidence : null;
+        return reason is null
+            ? new ClassificationResult(ClassificationStatus.Classified, value, null, calls, ClassifierPrompt.Version)
+            : new ClassificationResult(ClassificationStatus.NeedsHuman, value, reason, calls, ClassifierPrompt.Version);
     }
 
     private ChatOptions ChatOptions() => new()

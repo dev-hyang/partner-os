@@ -1,6 +1,6 @@
 # Partner OS · Status
 
-> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan now runs the whole pipeline (classify, validate, group into Candidates; ADR-0017, Proposed); duplicate judge passes the dedupe gate (holdout F1 0.889); confidence → needs_human built (US-2), but the model never reports below 0.85 (CR-008 accepted 2026-12-16: golden cases, rules, then a per-model threshold); next is the review queue UI
+> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); dedupe gate passes (holdout F1 0.889); CR-008 built: `insufficient_info` rules + a per-model threshold (qwen 0.8), but on holdout it catches 0.50 of gold needs_human (target 0.8), so a decision is needed; next is the review queue UI
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
@@ -17,7 +17,7 @@
 
 | Week | Deliverable | State |
 |---|---|---|
-| 1 | ADRs accepted; synthetic fixtures (60 signals + catalog); golden labels; solution skeleton with CI | ✔ (GitHub Actions green) |
+| 1 | ADRs accepted; synthetic fixtures (60 signals + catalog; 80 since CR-008); golden labels; solution skeleton with CI | ✔ (GitHub Actions green) |
 | 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ✔ (classify, validate and group run in the scan since 2026-12-16) |
 | 3 | Review queue UI; schedules page and run log UI; red-team cases | ◐ started (classifier first) |
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ☐ |
@@ -34,7 +34,7 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 287 tests):
+Week 3 so far (local CI green, 302 tests):
 - **Classify and validate (ADR-0015):** one schema-constrained call with no tools; validation checks enums, lengths, catalog ids and that every duplicate id was sent; invalid or cut-off → one retry, then `needs_human`; a refusal → `needs_human` with its category. The Claude adapter is tested against a stub handler only (no real call yet). The eval scores type, urgency, dependencies, injection, needs_human rate and cost.
 - **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, Proposed): precision 1.00, recall 0.954, type accuracy 0.744, injected urgency resisted 0.667. The key is read at run time from a local file outside the repository and is never stored or printed.
 - **Embedding model (ADR-0008, 2026-12-15):** `OnnxEmbeddingGenerator` runs both candidates in process. Chosen: **`paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60, holdout pairwise F1 0.750** (e5-small: 0.333; fake floor: 0.286). Missed: G5, G8 (cross-language) and G6 (an MR naming its ticket). Details in `docs/benchmarks/embedding-benchmark-proposal.md`. CI keeps the fake embedding (`--embedding-model fake-hashing-v1`).
@@ -42,7 +42,9 @@ Week 3 so far (local CI green, 287 tests):
 - **Duplicate judge (prompt `s1-classify-v2`, 2026-12-16):** candidates now reach the classifier with source, a 400-character excerpt and reference evidence (v1 sent titles only, and a chat title is just its channel); general duplicate-vs-related rules in the system prompt; temperature 0 for the gateway model. `qwen3.8-27b` over the MiniLM candidates: **dedupe F1 dev 0.923, holdout 0.889, all 0.909** in 8 of 9 runs (one run: holdout 0.800, the borderline t08 link). Type accuracy 0.814, dependency recall 0.852, no regressions. The dedupe gate is now enforced when both models are real (CR-007); CI runs both fakes, so it stays reported there.
 - **Model catalog (ADR-0016 §5, 2026-12-15):** endpoints, models and roles are configuration (`Ai` section), with a local override in `%USERPROFILE%\.partner-os\ai.json` for the eval. `eval models --probe` shows which chat models answer.
 - **Classify and group in the scan (ADR-0017, Proposed, 2026-12-16):** after each source's scan, Scheduling hands the new signal ids to Triage (`ISignalTriage`, ids in, counts out; text comes from Intake's `ISignalReader`, so no body reaches Scheduling). Each signal is queued `pending`, then classified and grouped in one transaction: a duplicate joins the Candidate of the signal it duplicates, related signals and dependency hints become `Relation`s, `needs_human` opens its own Candidate with no urgency. Daily token budget (`Triage:DailyTokenBudget`, UTC day): over it, signals wait as `pending` and the run log warns. A failed model call keeps the signal pending and ends that call; after 3 attempts it goes to `needs_human`. The run log shows classify and group counts, tokens, cost and `needs_human`. Matcher proposals are now stored (`intake.signal_matches`). Migrations `SignalMatches` (intake) and `ClassifyAndGroup` (triage).
-- **Confidence (US-2, prompt `s1-classify-v3`, 2026-12-16):** the classifier returns a 0–1 `confidence`; a valid answer below `Triage:Classifier:NeedsHumanBelow` (default 0.6) goes to the queue as `needs_human` (`low_confidence`). It keeps its summary for the reviewer, gets no urgency and links nothing. Migration `ClassificationConfidence`. With `qwen3.8-27b` (5 runs) nothing changed: v3 holds the v2 numbers. The model reports only 0.85, 0.90 or 0.95, so 0.6 never fires and `mr:m05` (expected `needs_human`) gets 0.90. Answers at 0.85 are mostly wrong. The eval reports `confidence_when_wrong` and `low_confidence_catches`. Details in `docs/benchmarks/classifier-model-comparison.md`.
+- **Confidence (US-2, prompt `s1-classify-v3`, 2026-12-16):** the classifier returns a 0–1 `confidence`; a valid answer below `Triage:Classifier:NeedsHumanBelow` (default 0.6) goes to the queue as `needs_human` (`low_confidence`). It keeps its summary for the reviewer, gets no urgency and links nothing. Migration `ClassificationConfidence`. With `qwen3.8-27b` (5 runs) nothing changed: v3 holds the v2 numbers. The model reports only 0.85, 0.90 or 0.95, so 0.6 never fires and `mr:m05` (expected `needs_human`) gets 0.90. Answers at 0.85 are mostly wrong. Details in `docs/benchmarks/classifier-model-comparison.md`.
+- **needs_human routing (CR-008, 2026-12-16):** 15 new golden `needsHuman` cases plus 5 short-but-triageable counter-examples (80 signals). `insufficient_info` rules (under 8 words with no issue or MR key, or link only) run on every kept signal, because the model calls short unclear requests noise. **Threshold for `qwen3.8-27b`, prompt `s1-classify-v3`: `NeedsHumanBelow` 0.8** (catalog entry; chosen on dev, re-measure when the model or prompt changes). Holdout, 3 runs: justified 0.67–0.71 ✓, caught 0.50 ✗ (target 0.8), rate 23–27% ✗ (target 20%; holdout itself is 23% gold needs_human). Missed: two requests in one, mixed languages, self-contradicting. The model is confident on those. Reasons are now `insufficient_info:<rule>`, `low_confidence`, `validation_failed`, `refused:<category>`; the eval reports the three §4 routing metrics per reason.
+- **Triage lock (ADR-0017 follow-up):** a per-workspace advisory lock around each triage pass; a second overlapping run waits, then takes what is still pending. Before, two runs of different sources classified the same backlog twice (reproduced in a test: 44 calls for 22 signals).
 
 ## Blocked / needs a decision
 
@@ -52,7 +54,7 @@ Each line gives what is blocked → the ask → who → by when.
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | ADR-0008 §2 hybrid full-text + RRF: measured on the golden set, it lowers candidate recall (G8 from 1st to 17th) and fixes no miss | Decide: build it as an add-only lexical channel (never re-ranks semantic candidates), or defer it until a golden case needs it (proposed); either way ADR-0008 §2 wording changes, a requirements-session call | Lead | Before the review queue UI |
-| ADR-0017 classify and group in the scan (Proposed): built, since the PRD fixes the behavior and only the wiring was open | Accept, or say what to change | Requirements session | Before the review queue UI |
+| CR-008 targets not met on holdout with `qwen3.8-27b`: caught 0.50 (≥ 0.8), rate 23–27% (≤ 20%). The 7 misses (two-in-one, mixed language, self-contradicting) get 0.85–0.95 confidence | Decide: trial option 4 (two-call agreement) on those kinds; or recalibrate the starting targets (the holdout is 23% gold needs_human, so ≤ 20% cannot hold there); or accept for S1 | Requirements session | Before the needs_human filter is demoed |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login`; `ant` CLI 2.20.0 is installed | Decide: accept ADR-0016 (OpenAI-compatible provider) and compare its model against Claude later, or set up a personal Console account | Lead | Before the classify gates switch on |
 
 ## Decided 2026-12-14 (requirements session)
@@ -60,6 +62,7 @@ Each line gives what is blocked → the ask → who → by when.
 - **ADR-0015** classifier: Claude API, official C# SDK, schema-constrained output, no tools, `needs_human` on refusal or validation failure.
 - **ADR-0008** weights folder approved: `%USERPROFILE%\.partner-os\models`, plus the `Microsoft.ML.OnnxRuntime` package.
 - **ADR-0002** UI: React + Vite + TypeScript.
+- **ADR-0017** accepted 2026-12-16, with the required follow-up that a triage pass claims its rows (done).
 - **CR-008** accepted 2026-12-16: "unsure" = `insufficient_info` rules, or confidence below a per-model threshold from the eval, or validation failure / refusal; about 15 new golden cases first; two-call agreement deferred.
 - **CR-007** accepted: dedupe gate = pairwise F1 ≥ 0.85 (PRD S1 v0.5).
 - Dropped `partneros_verify_w2` and `partneros_verify_w2b` on the demo server (5433).
@@ -68,14 +71,15 @@ Each line gives what is blocked → the ask → who → by when.
 
 - The review queue UI (React + Vite, Node 26.15.0 via fnm) over Candidates and Relations, with the read API it needs.
 - Gap found while wiring (build item, no requirement change): the Host does not read the local `ai.json` yet, so a scan uses the committed catalog (fake models) unless an instance's `appsettings.<instance>.local.json` sets the `Ai` roles.
+- Optional, from the ADR-0017 review: in the run log, split a source's own new signals from backlog picked up; consider a lower `Triage:MaxPerCall` default (200 at about 1 s each adds 3+ minutes to a run).
 - After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
 
 ## Changes
 
 | Open CRs | none |
 |---|---|
-| Implemented | CR-007 F1 gate (c74cc85: enforced when both models are real) |
-| Accepted, not built | CR-008 needs_human from rules + per-model threshold (PRD S1 v0.6) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Implemented | CR-008 needs_human from rules + per-model threshold (targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
+| Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 

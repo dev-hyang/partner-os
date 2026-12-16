@@ -45,6 +45,9 @@ internal sealed class ClassifierOptions
     /// </summary>
     public double NeedsHumanBelow { get; set; } = 0.6;
 
+    /// <summary>A request with fewer words and no issue or MR key needs a human (CR-008 "too short").</summary>
+    public int InsufficientInfoMinWords { get; set; } = 8;
+
     /// <summary>Includes the model's thinking tokens, so it is well above the size of the JSON answer.</summary>
     public int MaxOutputTokens { get; set; } = 4096;
 
