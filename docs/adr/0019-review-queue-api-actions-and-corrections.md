@@ -1,6 +1,6 @@
 # ADR-0019: Review queue: REST API, Candidate actions, corrections and the web app
 
-- Status: Proposed
+- Status: Accepted with conditions (2026-12-16, requirements session): see "Conditions of acceptance".
 - Date: 2026-12-16
 - Deciders: Tech Lead (requirements session accepts); proposed by the S1 build session
 - Related: PRD S1 §5.3, §5.6, US-2, US-4, US-5, US-10; ADR-0002 (React + Vite + TypeScript), ADR-0006, ADR-0010, ADR-0013, ADR-0014, ADR-0017
@@ -32,6 +32,24 @@
 7. **Web app.** `web/` at the repository root: React + Vite + TypeScript, React Router, a small `fetch` wrapper, no UI kit. ESLint with `max-lines` 300 and `max-lines-per-function` 50 (project rule); Vitest and Testing Library for components. `npm run build` writes into the host's `wwwroot` (git-ignored), and in development Vite proxies `/api` to the host. CI adds Node LTS: `npm ci`, lint, typecheck, test and build.
 8. **Untrusted text in the browser** (ADR-0006, US-4). Signal text is rendered as text only: never `dangerouslySetInnerHTML`, no Markdown or HTML rendering, links shown as text with `rel="noopener noreferrer"` when clickable, and inside a visibly quoted block. The host sends a strict Content-Security-Policy (`default-src 'self'`, no inline script).
 9. **Accessibility and layout.** Keyboard operable (queue navigation, actions with visible focus), labelled controls, disabled controls with `aria-disabled` plus the reason as text, contrast at WCAG AA. Checked at about 390 px and 1280 px (§5.7 asks only for basic responsiveness).
+
+## Conditions of acceptance (2026-12-16, requirements session)
+
+These override the decision above where they differ.
+
+1. **Corrections from the work instance are exported outside the repository** (amends §5). The demo instance may export to the git-ignored `data/` folder. The work instance exports to a folder outside the repository, by default `%USERPROFILE%\.partner-os\work\corrections\`. When `PARTNEROS_ENV=work`, the export refuses any path inside the repository folder. The repository is public, and a git-ignored file is one `git add -f` away from being pushed.
+2. **Sign-in for the work pilot** (amends §2). The S1 work pilot uses the same single local account as the demo, and the host binds to `127.0.0.1` only. OIDC is built only when the work instance is shared with teammates, which needs its own ADR and employer approval (ADR-0011 §1).
+3. **Model output is re-identified locally before the UI shows it** (ADR-0018 §7). Summaries, relation reasons and other model output are stored with tokens. The API replaces the tokens through the local re-identifier when it returns them to the signed-in user. `[SECRET]` is never restored. Original signal text comes from `ISignalReader` (raw, local) and needs no re-identification. Audit `Before` and `After` keep the tokenized form, never restored values.
+4. **Batch accept is stricter** (amends §6).
+   - The confidence threshold is per model, from the catalog and set from the eval like the CR-008 threshold, because self-reported confidence is poorly calibrated.
+   - Excluded as well: any `needs_human` reason, a second-opinion `disagreement`, an injection flag, and a Candidate with an unconfirmed duplicate or related candidate.
+   - At most 20 Candidates per batch.
+   - The preview step stays mandatory.
+
+**Notes (no blocking change).**
+- **Merge:** the source Candidate's relations move to the target; a relation that would point at the target itself is dropped.
+- **Undo a merge:** Split on the target. Reopen does not cover Merged.
+- **The PRD §4 "median tech-lead time per signal":** computed offline from audit timestamps (time from a Candidate first shown to its first action) in S1. No telemetry endpoint is needed yet.
 
 ## Options considered
 
