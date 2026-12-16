@@ -31,6 +31,9 @@ internal sealed record Prediction(
     PredictedClass? Withheld = null,
     double? Confidence = null)
 {
+    /// <summary>The CR-009 selector cue when a second call was made.</summary>
+    public string? SecondOpinion { get; init; }
+
     /// <summary>A kept signal reaches the queue unless the classifier called it noise; needs_human counts as a request.</summary>
     public bool PredictedRequest => Kept && (Class?.IsRequest ?? true);
 }
@@ -90,6 +93,11 @@ internal static class EvalPipeline
             .ToList();
         var request = new ClassificationRequest(processed.Key, signal.Provenance.Source, signal.Author, signal.Title, signal.Body, candidates);
         var result = await classifier.ClassifyAsync(request, cancellationToken).ConfigureAwait(false);
+        return Predict(processed, result) with { SecondOpinion = result.SecondOpinion };
+    }
+
+    private static Prediction Predict(ProcessedSignal processed, ClassificationResult result)
+    {
         if (result.Classification is not { } c)
         {
             return new Prediction(processed.Key, true, null, [], null, result.NeedsHumanReason, result.CostUsd);

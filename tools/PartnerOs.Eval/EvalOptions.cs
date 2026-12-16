@@ -15,6 +15,9 @@ internal sealed record EvalOptions(
     /// <summary>s1 only: false runs without the redaction layer, for the on/off comparison (ADR-0018 §9).</summary>
     public bool Redaction { get; init; } = true;
 
+    /// <summary>s1 only: the CR-009 second-call trial, "off", "resample" or "check".</summary>
+    public string SecondOpinion { get; init; } = "off";
+
     /// <summary>models only: send one tiny request to each enabled chat model.</summary>
     public bool Probe { get; init; }
 
@@ -22,6 +25,7 @@ internal sealed record EvalOptions(
         "Usage: PartnerOs.Eval s1 [--out <dir>] [--baseline <report.json>] [--duplicate-threshold <0..1>]\n" +
         "                         [--model <catalog id>] [--effort low|medium|high|xhigh|max] [--embedding-model <catalog id>]\n" +
         "                         [--settings <ai.json>] [--redaction on|off]\n" +
+        "                         [--second-opinion off|resample|check]\n" +
         "       PartnerOs.Eval models [--probe] [--settings <ai.json>]\n" +
         "  Models come from the catalog (Ai section of src/PartnerOs.Host/appsettings.json, overridden by\n" +
         "  %USERPROFILE%\\.partner-os\\ai.json). Without --model the classifier role's model is used (fake by default).\n" +
@@ -60,12 +64,19 @@ internal sealed record EvalOptions(
             return (null, "--redaction must be on or off.");
         }
 
+        var second = Option(args, "--second-opinion") ?? "off";
+        if (second is not ("off" or "resample" or "check"))
+        {
+            return (null, "--second-opinion must be off, resample or check.");
+        }
+
         var options = new EvalOptions(args[0], Option(args, "--out"), Option(args, "--baseline"), threshold, Option(args, "--model"), effort)
         {
             Settings = Option(args, "--settings"),
             EmbeddingModel = Option(args, "--embedding-model"),
             Probe = args.Contains("--probe"),
             Redaction = redaction == "on",
+            SecondOpinion = second,
         };
         return (options, null);
     }

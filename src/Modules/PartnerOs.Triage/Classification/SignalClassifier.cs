@@ -20,6 +20,8 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
 
     private const int MaxAttempts = 2;
 
+    private readonly SecondOpinion secondOpinion = new(chat, prompt, validator, options, response => Usage(response, options));
+
     /// <summary>The client calls go through, for the start-up check of ADR-0018 §1.</summary>
     public IChatClient Client => chat;
 
@@ -108,13 +110,37 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
             if (value is not null)
             {
                 activity?.SetTag("partneros.classification.confidence", value.Confidence);
-                return Route(request, value, calls);
+                var routed = Route(request, value, calls);
+                return await SecondOpinionAsync(routed, request, outbound, session, activity, cancellationToken).ConfigureAwait(false);
             }
 
             activity?.AddEvent(new("validation_failed", tags: new() { ["errors"] = string.Join(",", errors) }));
         }
 
         return NeedsHuman(Reasons.ValidationFailed, calls);
+    }
+
+    /// <summary>The CR-009 trial: a second call only for a classified signal that the selector picks.</summary>
+    private async Task<ClassificationResult> SecondOpinionAsync(
+        ClassificationResult routed, ClassificationRequest request, ClassificationRequest outbound, RedactionSession? session,
+        System.Diagnostics.Activity? activity, CancellationToken ct)
+    {
+        if (!secondOpinion.Enabled || routed is not { Status: ClassificationStatus.Classified, Classification: { } first }
+            || SecondOpinionSelector.Cue(request) is not { } cue)
+        {
+            return routed;
+        }
+
+        activity?.SetTag("partneros.second_opinion.cue", cue);
+        var calls = routed.Calls.ToList();
+        var disagreement = await secondOpinion.DisagreementAsync(request, outbound, first, session, calls, ct).ConfigureAwait(false);
+        activity?.SetTag("partneros.second_opinion.agreed", disagreement is null);
+        return disagreement is null
+            ? routed with { Calls = calls, SecondOpinion = cue }
+            : new ClassificationResult(ClassificationStatus.NeedsHuman, first, $"{Reasons.Disagreement}:{disagreement}", calls, ClassifierPrompt.Version)
+            {
+                SecondOpinion = cue,
+            };
     }
 
     /// <summary>Counts per kind on the trace (ADR-0018 §8); never values.</summary>
@@ -159,7 +185,9 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
         return chatOptions;
     }
 
-    private CallUsage Usage(ChatResponse response)
+    private CallUsage Usage(ChatResponse response) => Usage(response, options);
+
+    private static CallUsage Usage(ChatResponse response, ClassifierOptions options)
     {
         var usage = response.Usage;
         var input = usage?.InputTokenCount ?? 0;

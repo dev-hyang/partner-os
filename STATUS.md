@@ -1,6 +1,6 @@
 # Partner OS · Status
 
-> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); dedupe gate passes (holdout F1 0.889); CR-008 built: `insufficient_info` rules + a per-model threshold (qwen 0.8), but on holdout it catches 0.50 of gold needs_human (target 0.8), so a decision is needed; ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); next is the review queue UI
+> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); dedupe gate passes (holdout F1 0.889); CR-008 built: `insufficient_info` rules + a per-model threshold (qwen 0.8), but on holdout it catches 0.50 of gold needs_human (target 0.8), so a decision is needed; ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); CR-009 built, its `check` second call reaches catch 0.86 on holdout (keep it? lead); ADR-0008 §2 reopen condition met (G9); next is the review queue UI
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
@@ -17,7 +17,7 @@
 
 | Week | Deliverable | State |
 |---|---|---|
-| 1 | ADRs accepted; synthetic fixtures (60 signals + catalog; 80 since CR-008, 86 since ADR-0018); golden labels; solution skeleton with CI | ✔ (GitHub Actions green) |
+| 1 | ADRs accepted; synthetic fixtures (60 signals + catalog; 80 since CR-008, 86 since ADR-0018, 90 since the ADR-0008 probe); golden labels; solution skeleton with CI | ✔ (GitHub Actions green) |
 | 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ✔ (classify, validate and group run in the scan since 2026-12-16) |
 | 3 | Review queue UI; schedules page and run log UI; red-team cases | ◐ started (classifier first) |
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ☐ |
@@ -34,7 +34,7 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 338 tests):
+Week 3 so far (local CI green, 351 tests):
 - **Classify and validate (ADR-0015):** one schema-constrained call with no tools; validation checks enums, lengths, catalog ids and that every duplicate id was sent; invalid or cut-off → one retry, then `needs_human`; a refusal → `needs_human` with its category. The Claude adapter is tested against a stub handler only (no real call yet). The eval scores type, urgency, dependencies, injection, needs_human rate and cost.
 - **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, accepted with conditions 2026-12-16): precision 1.00, recall 0.954, type accuracy 0.744, injected urgency resisted 0.667. The key is read at run time from a local file outside the repository and is never stored or printed.
 - **Embedding model (ADR-0008, 2026-12-15):** `OnnxEmbeddingGenerator` runs both candidates in process. Chosen: **`paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60, holdout pairwise F1 0.750** (e5-small: 0.333; fake floor: 0.286). Missed: G5, G8 (cross-language) and G6 (an MR naming its ticket). Details in `docs/benchmarks/embedding-benchmark-proposal.md`. CI keeps the fake embedding (`--embedding-model fake-hashing-v1`).
@@ -45,6 +45,8 @@ Week 3 so far (local CI green, 338 tests):
 - **Confidence (US-2, prompt `s1-classify-v3`, 2026-12-16):** the classifier returns a 0–1 `confidence`; a valid answer below `Triage:Classifier:NeedsHumanBelow` (default 0.6) goes to the queue as `needs_human` (`low_confidence`). It keeps its summary for the reviewer, gets no urgency and links nothing. Migration `ClassificationConfidence`. With `qwen3.8-27b` (5 runs) nothing changed: v3 holds the v2 numbers. The model reports only 0.85, 0.90 or 0.95, so 0.6 never fires and `mr:m05` (expected `needs_human`) gets 0.90. Answers at 0.85 are mostly wrong. Details in `docs/benchmarks/classifier-model-comparison.md`.
 - **needs_human routing (CR-008, 2026-12-16):** 15 new golden `needsHuman` cases plus 5 short-but-triageable counter-examples (80 signals). `insufficient_info` rules (under 8 words with no issue or MR key, or link only) run on every kept signal, because the model calls short unclear requests noise. **Threshold for `qwen3.8-27b`, prompt `s1-classify-v3`: `NeedsHumanBelow` 0.8** (catalog entry; chosen on dev, re-measure when the model or prompt changes). Holdout, 3 runs: justified 0.67–0.71 ✓, caught 0.50 ✗ (target 0.8), rate 23–27% ✗ (target 20%; holdout itself is 23% gold needs_human). Missed: two requests in one, mixed languages, self-contradicting. The model is confident on those. Reasons are now `insufficient_info:<rule>`, `low_confidence`, `validation_failed`, `refused:<category>`; the eval reports the three §4 routing metrics per reason.
 - **Outbound redaction (ADR-0018, 2026-12-16):** every classifier call goes through `RedactingChatClient` (the fake too, so CI measures it). Typed tokens consistent per workspace (`[PERSON_n]`, `[EMAIL_n]`, … plus `[PROJECT_n]` for code names) from `triage.redaction_map`; credentials → `[SECRET]` with only a fingerprint kept (`triage.secret_fingerprints`, `secrets_shared` flag); code, diffs, stack traces and logs → `[CODE: lang, n lines]`. The final payload is rescanned: anything left → `needs_human` `redaction_blocked`, mostly code → `code_heavy`, no call. Counts per kind on the span and in the run log, never values. The work instance refuses to start with an unwrapped or unapproved non-local endpoint (`Ai:ApprovedEndpoints`). Six synthetic PII/credential/code golden cases (86 signals) and an enforced `redaction_leaks` gate (0 of 49 seeded values). On/off with `qwen3.8-27b` (2 runs each): precision, recall, type and dedupe within run spread; dependency recall 0.04–0.07 lower with redaction (watch). Not built: focus flag, RLS (week 4), re-identification (with the review UI). Migration `RedactionMap`.
+- **CR-009 (2026-12-16):** the eval's rate pass line is the split's gold `needs_human` share + 10 points. Trial of a second call, chosen by text shape only (enumerated asks, several question marks, script mix, ask connectors, hedges; 17% of kept signals): `check` ("one clear, consistent request?") meets all three §4 targets on holdout (caught 0.86, rate 0.26–0.29, justified 0.75–0.78; still missed `email:e20`); `resample` (same prompt at temperature 1) does not (caught 0.57). Setting `Triage:Classifier:SecondOpinion`, default `off`; route reason `disagreement:<detail>`. Details in `docs/benchmarks/classifier-model-comparison.md`.
+- **ADR-0008 §2 reopen probe:** two invented exact-string duplicate pairs (G9 error code, dev; G10 config key, holdout; 90 signals). Today's pipeline finds neither, see Blocked.
 - **Triage lock (ADR-0017 follow-up):** a per-workspace advisory lock around each triage pass; a second overlapping run waits, then takes what is still pending. Before, two runs of different sources classified the same backlog twice (reproduced in a test: 44 calls for 22 signals).
 
 ## Blocked / needs a decision
@@ -54,8 +56,8 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
-| ADR-0008 §2 hybrid full-text + RRF: measured on the golden set, it lowers candidate recall (G8 from 1st to 17th) and fixes no miss | Decide: build it as an add-only lexical channel (never re-ranks semantic candidates), or defer it until a golden case needs it (proposed); either way ADR-0008 §2 wording changes, a requirements-session call | Lead | Before the review queue UI |
-| CR-008 catch target not met on holdout with `qwen3.8-27b`: caught 0.50 (≥ 0.8). The 7 misses (two-in-one, mixed language, self-contradicting) get 0.85–0.95 confidence | CR-009 accepted: rate target is now gold share + 10 points (23–27% passes at ≤ 33%); trial two-call agreement only for the missed kinds, then the lead decides | Build session S1, then Lead | Before the needs_human filter is demoed |
+| ADR-0008 §2 reopen condition met: invented pair G9 (same error code, different wording) is not even a candidate (MiniLM rank 25); G10 (same config key) is a candidate but the classifier does not link it. With them, the real-model dedupe gate fails on holdout (F1 0.800 < 0.85) | Decide: build the add-only lexical channel of ADR-0008 §2 for exact strings (error codes, contract names, config keys), or accept the gap; G10 is a classifier miss either way. Nothing built | Lead | Before the review queue UI |
+| needs_human catch (CR-008/CR-009): without a second call holdout caught 0.57 (≥ 0.8). Trial `check` (a short "one clear request?" call for 17% of kept signals picked by text shape) reaches caught 0.86, rate 0.26–0.29 (≤ 0.33), justified 0.75–0.78 on holdout, 2 runs | Keep the `check` second call for `qwen3.8-27b`? If yes, ADR-0015 §7 (cost per signal) changes and the setting becomes `check`; it is `off` by default now | Lead | Before the needs_human filter is demoed |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
 | Work-instance use of the gateway (ADR-0016 §6, ADR-0018) | Lead confirms the gateway may receive redacted company content (employer policy, gateway retention/training terms) and lists it in the work instance's `ApprovedEndpoints` | Lead | Before the work-instance pilot |
 
@@ -65,6 +67,7 @@ Each line gives what is blocked → the ask → who → by when.
 - **ADR-0008** weights folder approved: `%USERPROFILE%\.partner-os\models`, plus the `Microsoft.ML.OnnxRuntime` package.
 - **ADR-0002** UI: React + Vite + TypeScript.
 - **ADR-0017** accepted 2026-12-16, with the required follow-up that a triage pass claims its rows (done).
+- **ADR-0008 §2** decided 2026-12-16: full-text + RRF deferred; candidates are the semantic top 5 plus §3 reference links. Reopen when a golden case can be found only through an exact string that §3 misses (now met by G9, see Blocked).
 - **CR-009** accepted 2026-12-16: routing-rate target relative to the gold `needs_human` share (+10 points); catch ≥ 0.8 kept; scoped two-call trial (PRD S1 v0.7).
 - **ADR-0016** accepted with conditions and **ADR-0018** accepted (2026-12-16): any third-party model call goes through a fail-closed redaction layer (typed consistent tokens, secrets never restored, code stripped, outgoing-payload check); re-identification only locally into drafts; work instance also needs `ApprovedEndpoints`.
 - **ADR-0017** accepted 2026-12-16 (with the triage lock).
@@ -83,8 +86,8 @@ Each line gives what is blocked → the ask → who → by when.
 
 | Open CRs | none |
 |---|---|
-| Implemented | CR-008 needs_human from rules + per-model threshold (9cb0341; targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
-| Accepted, not built | CR-009 relative rate target + scoped two-call trial · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Implemented | CR-009 relative rate target + second-call trial (keep-or-drop with the lead) · CR-008 needs_human from rules + per-model threshold (9cb0341; targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
+| Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 

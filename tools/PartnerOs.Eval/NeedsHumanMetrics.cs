@@ -14,15 +14,35 @@ internal static class NeedsHumanMetrics
         yield return Rate(pairs, routed);
         yield return Justified(routed);
         yield return Caught(pairs);
+        yield return SecondCalls(pairs);
     }
 
-    /// <summary>Share of kept signals sent to a human (target ≤ 20%).</summary>
-    private static Metric Rate(List<(GoldLabel Gold, Prediction Predicted)> pairs, List<(GoldLabel Gold, Prediction Predicted)> routed)
+    /// <summary>CR-009 trial: extra calls per kept signal, and which cues picked them (information only).</summary>
+    private static Metric SecondCalls(List<(GoldLabel Gold, Prediction Predicted)> pairs)
     {
         var kept = pairs.Count(p => p.Predicted.Kept);
+        var selected = pairs.Where(p => p.Predicted.SecondOpinion is not null).ToList();
+        var byCue = selected.GroupBy(p => p.Predicted.SecondOpinion!).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}={g.Count()}");
+        var routed = selected.Count(p => p.Predicted.NeedsHuman?.StartsWith(Reasons.Disagreement, StringComparison.Ordinal) == true);
+        return new Metric("second_opinion_calls", kept == 0 ? null : Round((double)selected.Count / kept), 0, GateMode.Information,
+            selected.Count == 0 ? "no second calls" : $"{selected.Count} calls ({string.Join(", ", byCue)}); {routed} disagreed");
+    }
+
+    /// <summary>Headroom over the set's gold needs_human share (CR-009): the rate measures over-routing, not the mix.</summary>
+    public const double RateHeadroom = 0.10;
+
+    /// <summary>
+    /// Share of kept signals sent to a human. Target (CR-009, PRD S1 v0.7 §4): at most the gold needs_human share of
+    /// the same kept signals plus <see cref="RateHeadroom"/>, so the pass line moves with the set's mix.
+    /// </summary>
+    private static Metric Rate(List<(GoldLabel Gold, Prediction Predicted)> pairs, List<(GoldLabel Gold, Prediction Predicted)> routed)
+    {
+        var kept = pairs.Where(p => p.Predicted.Kept).ToList();
+        var goldShare = kept.Count == 0 ? 0 : (double)kept.Count(p => p.Gold.NeedsHuman) / kept.Count;
         var byReason = routed.GroupBy(p => Code(p.Predicted)).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}={g.Count()}");
-        return new Metric("needs_human_rate", kept == 0 ? null : Round((double)routed.Count / kept), 0.2, GateMode.Reported,
-            routed.Count == 0 ? "none routed" : string.Join(", ", byReason), LowerIsBetter: true);
+        var note = $"gold share {Round(goldShare)} + {RateHeadroom:0.00}; " + (routed.Count == 0 ? "none routed" : string.Join(", ", byReason));
+        return new Metric("needs_human_rate", kept.Count == 0 ? null : Round((double)routed.Count / kept.Count), Round(goldShare + RateHeadroom),
+            GateMode.Reported, note, LowerIsBetter: true, PassLineText: $"≤ gold + {RateHeadroom:0.00}");
     }
 
     /// <summary>

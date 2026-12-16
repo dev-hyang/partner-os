@@ -24,6 +24,7 @@ internal static class S1Command
         var gold = GoldLabels.Load(Path.Combine(scenario, "labels.json"));
         var services = ServiceCatalog.Load(Path.Combine(scenario, "catalog.json"));
         var settings = ClassifierModel.Options(catalog, options.Model, options.Effort);
+        settings.SecondOpinion = options.SecondOpinion;
         using var provider = ClassifierModel.Client(settings);
         var redaction = RedactionRun.Wrap(root, provider, options.Redaction);
         var classifier = new SignalClassifier(redaction.Client, new ClassifierPrompt(services), new ClassificationValidator(services), settings);
@@ -47,7 +48,8 @@ internal static class S1Command
         var baseline = options.Baseline is null
             ? null
             : JsonSerializer.Deserialize<EvalReport>(await File.ReadAllTextAsync(options.Baseline, ct), EvalReport.Json)?.Predictions;
-        var classifierName = run.ClassifierModel + (redaction.Enabled ? string.Empty : ", redaction off");
+        var classifierName = run.ClassifierModel + (redaction.Enabled ? string.Empty : ", redaction off")
+            + (options.SecondOpinion == "off" ? string.Empty : $", second opinion {options.SecondOpinion}");
         var report = new EvalReport("s1", ranAt, run.EmbeddingModel, classifierName, splits, run.Predictions, EvalReport.Diff(run.Predictions, baseline));
 
         Directory.CreateDirectory(output);

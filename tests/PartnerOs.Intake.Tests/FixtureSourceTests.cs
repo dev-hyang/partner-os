@@ -4,7 +4,7 @@ using PartnerOs.Intake.Fixtures;
 
 namespace PartnerOs.Intake.Tests;
 
-/// <summary>The fixture adapter against the 86-signal golden set (ADR-0004, ADR-0005, ADR-0006).</summary>
+/// <summary>The fixture adapter against the 90-signal golden set (ADR-0004, ADR-0005, ADR-0006).</summary>
 public sealed class FixtureSourceTests
 {
     public static readonly TheoryData<string> Sources = new("email", "chat", "tracker", "mr");
@@ -12,7 +12,7 @@ public sealed class FixtureSourceTests
     private static readonly DateTimeOffset Now = new(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task All_sources_yield_exactly_the_86_labeled_signals()
+    public async Task All_sources_yield_exactly_the_90_labeled_signals()
     {
         var ids = new List<string>();
         foreach (var source in Sources)
@@ -24,7 +24,7 @@ public sealed class FixtureSourceTests
         using var labels = JsonDocument.Parse(await File.ReadAllTextAsync(RepoPaths.Labels, TestContext.Current.CancellationToken));
         var labeled = labels.RootElement.GetProperty("labels").EnumerateArray().Select(l => l.GetProperty("id").GetString()).ToHashSet();
 
-        Assert.Equal(86, ids.Count);
+        Assert.Equal(90, ids.Count);
         Assert.Equal(ids.Count, ids.Distinct().Count());
         Assert.True(labeled.SetEquals(ids));
     }
@@ -78,12 +78,12 @@ public sealed class FixtureSourceTests
         }
         while (page.Signals.Count > 0);
 
-        Assert.Equal(21, seen.Count);
+        Assert.Equal(22, seen.Count);
         Assert.Equal("t01", seen[0]);
-        Assert.Equal("21", cursor);
+        Assert.Equal("22", cursor);
         var again = await source.PollAsync(cursor, TestContext.Current.CancellationToken);
         Assert.Empty(again.Signals);
-        Assert.Equal("21", again.NextCursor);
+        Assert.Equal("22", again.NextCursor);
     }
 
     [Theory]

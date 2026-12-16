@@ -117,6 +117,7 @@ internal sealed record EvalReport(
 
     private static string Line(Metric metric) => metric.Mode == GateMode.Information
         ? "—"
+        : metric.PassLineText is { } text ? text
         : string.Create(CultureInfo.InvariantCulture, $"{(metric.LowerIsBetter ? "≤ " : "")}{metric.PassLine:0.00}");
 
     private static string Label(Prediction p) => p.NeedsHuman is { } reason

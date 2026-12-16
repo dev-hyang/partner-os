@@ -48,6 +48,15 @@ internal sealed class ClassifierOptions
     /// <summary>A request with fewer words and no issue or MR key needs a human (CR-008 "too short").</summary>
     public int InsufficientInfoMinWords { get; set; } = 8;
 
+    /// <summary>
+    /// CR-009 trial: "off" (default), "resample" or "check". A second call for signals that
+    /// <see cref="SecondOpinionSelector"/> picks; a disagreement routes them to a human.
+    /// </summary>
+    public string SecondOpinion { get; set; } = "off";
+
+    /// <summary>Temperature of the "resample" second call; the first call keeps the model's own.</summary>
+    public double SecondOpinionTemperature { get; set; } = 1.0;
+
     /// <summary>Includes the model's thinking tokens, so it is well above the size of the JSON answer.</summary>
     public int MaxOutputTokens { get; set; } = 4096;
 

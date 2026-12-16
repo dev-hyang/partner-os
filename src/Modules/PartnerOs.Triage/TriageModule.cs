@@ -34,6 +34,7 @@ public static class TriageModule
             // The model's measured threshold comes from the catalog; the workspace setting overrides it (PRD US-2, §5.6).
             options.NeedsHumanBelow = configuration.GetValue($"{ClassifierOptions.Section}:NeedsHumanBelow", options.NeedsHumanBelow);
             options.InsufficientInfoMinWords = configuration.GetValue($"{ClassifierOptions.Section}:InsufficientInfoMinWords", options.InsufficientInfoMinWords);
+            options.SecondOpinion = configuration.GetValue($"{ClassifierOptions.Section}:SecondOpinion", options.SecondOpinion)!;
             return options;
         });
         AddRedaction(services, configuration);

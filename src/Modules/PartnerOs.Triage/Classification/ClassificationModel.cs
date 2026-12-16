@@ -92,6 +92,9 @@ internal sealed record ClassificationResult(
     RedactionSummary? Redaction = null)
 {
     public decimal? CostUsd => Calls.Any(c => c.CostUsd is null) ? null : Calls.Sum(c => c.CostUsd ?? 0);
+
+    /// <summary>The selector cue when the CR-009 second call was made; null otherwise.</summary>
+    public string? SecondOpinion { get; init; }
 }
 
 /// <summary>
@@ -117,6 +120,9 @@ internal static class Reasons
 
     /// <summary>A value was still in the outgoing payload, or redaction failed: nothing was sent (ADR-0018 §5).</summary>
     public const string RedactionBlocked = "redaction_blocked";
+
+    /// <summary>The second call of the CR-009 trial disagreed; followed by ":&lt;fields&gt;" or ":check_&lt;why&gt;".</summary>
+    public const string Disagreement = "disagreement";
 
     /// <summary>More than half of the signal is code: not sent (ADR-0018 §5).</summary>
     public const string CodeHeavy = "code_heavy";

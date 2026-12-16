@@ -16,7 +16,9 @@ internal enum GateMode
     Information,
 }
 
-internal sealed record Metric(string Name, double? Value, double PassLine, GateMode Mode, string Note, bool LowerIsBetter = false)
+/// <param name="PassLineText">Shown instead of the number when the pass line differs per split (needs_human_rate).</param>
+internal sealed record Metric(
+    string Name, double? Value, double PassLine, GateMode Mode, string Note, bool LowerIsBetter = false, string? PassLineText = null)
 {
     public bool? Passed => Value is null || Mode == GateMode.Information ? null : LowerIsBetter ? Value <= PassLine : Value >= PassLine;
 

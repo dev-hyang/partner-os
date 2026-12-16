@@ -150,6 +150,35 @@ If Opus is chosen, the request must also send server-side `fallbacks` (ADR-0015 
 - `needs_human` caught rises because `mr:m16` (mostly a diff) is routed `code_heavy` without a call. No signal was `redaction_blocked`.
 - The six new cases classify the same type both ways, except `chat:c24` (a credential rotation): `chore` with redaction (gold) and `bug` without.
 
+## CR-009: relative rate target and the second-call trial (2026-12-16)
+
+`qwen3.8-27b`, prompt `s1-classify-v3`, MiniLM at 0.60, redaction on, 90 signals, two runs per mode. The rate pass line is now the split's gold `needs_human` share of kept signals + 0.10 (dev 0.30, holdout 0.33).
+
+**Selection** (`SecondOpinionSelector`, text shape only, before any call): enumerated asks, two or more question marks, Latin plus another script, an ask connector ("also", "separately" … followed by an ask verb), or a hedge ("or maybe", "not sure", "actually no", "no rush"). It picks 14 of 81 kept signals (0.17 extra calls per kept signal, dev 0.16, holdout 0.19), including all 7 that the model had answered confidently and wrongly.
+
+| Mode | Second call | needs_human caught dev / holdout | rate dev / holdout | justified holdout | type accuracy (all) |
+|---|---|---|---|---|---|
+| off (CR-008 baseline, 86 signals) | none | 0.60 / 0.57 | 0.15 / 0.21–0.24 | 0.67 | 0.72–0.74 |
+| resample | same prompt at temperature 1.0; route on a different request, type, urgency or duplicate | 0.70 / 0.57 | 0.16–0.18 / 0.23 | 0.57–0.71 | 0.71 |
+| **check** | "is this one clear, consistent request?" (short prompt, 200 output tokens) | **1.00 / 0.86** | 0.24–0.26 / 0.26–0.29 | 0.75–0.78 | 0.68–0.70 |
+
+- **check meets every §4 target on holdout in both runs:** caught 0.86 (≥ 0.8), rate 0.26–0.29 (≤ 0.33), justified 0.75–0.78 (≥ 0.5). It routes `email:e19`, `chat:c19`, `tracker:t19` (several requests) and `email:e21`, `chat:c21`, `mr:m14` (contradictory). Still missed: `email:e20` (German and English, unsure whose problem); the check calls it clear. Also routed, not gold `needs_human`: `chat:c15` in both runs and `chat:c11` in one.
+- **resample barely helps:** at temperature 1.0 the model mostly repeats its confident answer, and where it differs it is on urgency, which also flips on clear requests (`email:e02`, `email:e24`).
+- **Cost:** one short extra call for 17% of kept signals. Its input is the same signal and candidates as the classify call, with a much smaller system prompt and output, so the cost per signal rises by well under 17%. The gateway model has no configured price yet, so no dollar figure.
+- **Type accuracy** reads lower with check because a routed signal counts as wrong on type; that is the metric's definition, not a worse answer.
+- Not decided here: whether to keep the check. If the lead keeps it, ADR-0015 §7 (cost per signal) changes, and `Triage:Classifier:SecondOpinion` becomes `check` for this model. It is `off` by default.
+
+## ADR-0008 §2 reopen probe: exact-string duplicates (2026-12-16)
+
+Two invented duplicate pairs whose only common ground is an exact string, worded differently (G9 in dev: error code `ERR_PARCEL_WEIGHT_UNIT`, `email:e25` and `chat:c26`; G10 in holdout: config key `awf.poll.maxBatchSize`, `tracker:t22` and `mr:m17`). Neither string has the shape of an issue or MR key, so §3 reference links cannot find them.
+
+| Pair | MiniLM similarity | Partner's rank among earlier signals | Candidate? | Linked by `qwen3.8-27b` (4 runs) |
+|---|---|---|---|---|
+| G9 | 0.368 | 25th | no (top 5 only) | no |
+| G10 | 0.513 | 5th | yes, as related | no |
+
+Today's pipeline finds neither pair. **G9 meets the ADR-0008 §2 reopen condition**: it can be found only through an exact string that §3 misses. G10 reaches the classifier and is a classifier miss. With both pairs in the set, the enforced dedupe gate with real models fails on holdout (F1 0.889 → 0.800; dev 0.923 → 0.857). No lexical channel is built until the lead decides.
+
 ## Not built yet
 
 - **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).

@@ -137,8 +137,9 @@ public sealed class MetricsTests
 
         var metrics = Metrics.Score("all", gold, predictions).Metrics.ToDictionary(m => m.Name);
 
-        Assert.Equal((0.6, false), (metrics["needs_human_rate"].Value, metrics["needs_human_rate"].Passed));
-        Assert.Equal("insufficient_info=1, low_confidence=2", metrics["needs_human_rate"].Note);
+        // CR-009: 2 of 5 kept are gold needs_human, so the rate may be at most 0.4 + 0.1.
+        Assert.Equal((0.6, 0.5, false), (metrics["needs_human_rate"].Value, metrics["needs_human_rate"].PassLine, metrics["needs_human_rate"].Passed));
+        Assert.Equal("gold share 0.4 + 0.10; insufficient_info=1, low_confidence=2", metrics["needs_human_rate"].Note);
         Assert.Equal((0.6667, true), (metrics["needs_human_justified"].Value, metrics["needs_human_justified"].Passed));
         Assert.Equal("insufficient_info 1/1; low_confidence 1/2 (would be right: chat:b)", metrics["needs_human_justified"].Note);
         Assert.Equal((0.5, false), (metrics["needs_human_caught"].Value, metrics["needs_human_caught"].Passed));
