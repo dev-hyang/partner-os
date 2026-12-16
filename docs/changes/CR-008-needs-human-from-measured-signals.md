@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Raised | 2026-12-16 by build session S1 |
-| Decided | — |
+| Decided | 2026-12-16, requirements session |
 | Slice | S1 |
 
 ## Why
@@ -46,8 +46,15 @@ Whichever is chosen, add the success measure to the eval: `low_confidence_catche
 
 ## Decision
 
-—
+Accepted, as a combination of options 3 and 2; option 1 is the state until the work lands; option 4 is deferred. The model's self-reported confidence is poorly calibrated (it clusters at 0.85–0.95 and barely separates right from wrong), so it cannot be the only test. The acceptance criterion passed as written while its intent failed, the same pattern as CR-007.
+
+1. **Golden cases first.** Add about 15 invented cases where `needs_human` is the expected label (too short, link only, unclear reference, two requests in one, mixed languages, self-contradicting), plus short-but-triageable counter-examples so the rules do not over-route. Split them between the tuning and hold-out sets.
+2. **Rules (option 3)** as the first test: reason `insufficient_info`, model-independent.
+3. **Per-model threshold (option 2)** as the second test: set from the eval on the tuning set, checked on the hold-out set, re-measured when the model changes, and recorded in STATUS.md.
+4. **Option 4 (two-call agreement)** is deferred: try it on a subset only if 2 and 3 still miss many mistakes, and decide on measured value against the doubled calls.
+
+Applied: PRD S1 v0.6 (US-2 and a §4 `needs_human` routing metric: ≥ 0.5 / ≥ 0.8 / ≤ 20% as starting targets, recalibrated after the first full run).
 
 ## Implementation
 
-—
+Build session S1, in order: golden cases → `insufficient_info` rules → threshold for the current model from the eval → the §4 routing metrics per reason in the eval report. Then set this CR to Implemented with the commit.

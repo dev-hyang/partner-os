@@ -1,6 +1,6 @@
 # Partner OS · Status
 
-> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan now runs the whole pipeline (classify, validate, group into Candidates; ADR-0017, Proposed); duplicate judge passes the dedupe gate (holdout F1 0.889); confidence → needs_human built (US-2), but the model never reports below 0.85 (CR-008, Proposed); next is the review queue UI
+> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan now runs the whole pipeline (classify, validate, group into Candidates; ADR-0017, Proposed); duplicate judge passes the dedupe gate (holdout F1 0.889); confidence → needs_human built (US-2), but the model never reports below 0.85 (CR-008 accepted 2026-12-16: golden cases, rules, then a per-model threshold); next is the review queue UI
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
@@ -52,7 +52,6 @@ Each line gives what is blocked → the ask → who → by when.
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | ADR-0008 §2 hybrid full-text + RRF: measured on the golden set, it lowers candidate recall (G8 from 1st to 17th) and fixes no miss | Decide: build it as an add-only lexical channel (never re-ranks semantic candidates), or defer it until a golden case needs it (proposed); either way ADR-0008 §2 wording changes, a requirements-session call | Lead | Before the review queue UI |
-| CR-008: US-2's "confidence < 0.6" never fires with this model (it reports ≥ 0.85; answers at 0.85 are mostly wrong) | Choose: keep 0.6; a per-model threshold from the eval (0.9 catches about a quarter of mistakes); "too little to triage" rules; or two-call agreement | Requirements session | Before the review queue's needs_human filter is demoed |
 | ADR-0017 classify and group in the scan (Proposed): built, since the PRD fixes the behavior and only the wiring was open | Accept, or say what to change | Requirements session | Before the review queue UI |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login`; `ant` CLI 2.20.0 is installed | Decide: accept ADR-0016 (OpenAI-compatible provider) and compare its model against Claude later, or set up a personal Console account | Lead | Before the classify gates switch on |
 
@@ -61,6 +60,7 @@ Each line gives what is blocked → the ask → who → by when.
 - **ADR-0015** classifier: Claude API, official C# SDK, schema-constrained output, no tools, `needs_human` on refusal or validation failure.
 - **ADR-0008** weights folder approved: `%USERPROFILE%\.partner-os\models`, plus the `Microsoft.ML.OnnxRuntime` package.
 - **ADR-0002** UI: React + Vite + TypeScript.
+- **CR-008** accepted 2026-12-16: "unsure" = `insufficient_info` rules, or confidence below a per-model threshold from the eval, or validation failure / refusal; about 15 new golden cases first; two-call agreement deferred.
 - **CR-007** accepted: dedupe gate = pairwise F1 ≥ 0.85 (PRD S1 v0.5).
 - Dropped `partneros_verify_w2` and `partneros_verify_w2b` on the demo server (5433).
 
@@ -72,10 +72,10 @@ Each line gives what is blocked → the ask → who → by when.
 
 ## Changes
 
-| Open CRs | CR-008 needs_human from measured signals (Proposed) |
+| Open CRs | none |
 |---|---|
 | Implemented | CR-007 F1 gate (c74cc85: enforced when both models are real) |
-| Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Accepted, not built | CR-008 needs_human from rules + per-model threshold (PRD S1 v0.6) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 

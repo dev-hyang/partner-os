@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft v0.5: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006); v0.5 (2026-12-14) gates dedupe on pairwise F1 (§4, CR-007) and closes open questions 1–2 |
+| Status | Draft v0.6: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006); v0.5 (2026-12-14) gates dedupe on pairwise F1 (§4, CR-007) and closes open questions 1–2; v0.6 (2026-12-16) defines "unsure" in US-2 from measured signals and adds a needs_human metric (§4, CR-008) |
 | Owner | Tech Lead (author) |
 | Slice | S1 of Partner OS |
 | Related | ADR-0001 … ADR-0015, migration plan `docs/migration/legacy-notion-queue.md`, `path101/03_Partner_Scrum_Agent_System.md` |
@@ -48,6 +48,7 @@ A tech lead who works on integrations gets requests through at least five channe
 | Dependency hint recall (expected upstream/downstream items found) | ≥ 0.75 | Golden scenarios |
 | Median tech-lead time per signal in the review queue | ≤ 20 s | UI telemetry in the demo |
 | LLM cost per processed signal | ≤ $0.01 (assumption: small model for classification) | Token accounting |
+| `needs_human` routing on the hold-out set: share of routed items that would have been wrong or are gold `needs_human` / share of gold `needs_human` cases routed / share of kept signals routed | ≥ 0.5 / ≥ 0.8 / ≤ 20% | Golden scenarios (CR-008) |
 | Pipeline latency, from source poll to item in queue (p95) | ≤ 2 min | OTel traces |
 
 These targets are starting points. Recalibrate them after the first full evaluation run.
@@ -137,7 +138,11 @@ Ticket creation in external trackers; outbound messages; email or chat notificat
 
 **US-2: Understand an item quickly**
 - *Given* a Candidate, *then* the detail view shows a summary of at most 280 characters, a type, an urgency, a service, and at least one source link.
-- *Given* the classifier is unsure (confidence < 0.6) or the schema check failed twice, *then* the item is marked `needs_human` and has no auto-generated priority.
+- *Given* the item is unsure, *then* it is marked `needs_human` with a reason and has no auto-generated priority or duplicate link. "Unsure" means any of (CR-008):
+  - a deterministic rule finds too little to triage (for example a body below a minimum length with no reference, or only a link): reason `insufficient_info`;
+  - the classifier's confidence is below the threshold set for that model from the eval (`Triage:Classifier:NeedsHumanBelow`; re-measured whenever the model changes and recorded in STATUS.md): reason `low_confidence`;
+  - the schema check failed twice, or the model refused: reason `validation_failed` or `refused`.
+- *Given* the golden suite runs, *then* it reports the §4 `needs_human` routing metrics for each reason.
 
 **US-3: Spot dependencies**
 - *Given* a signal that mentions a contract owned by another service in the catalog, *then* the item lists that service as an upstream or downstream dependency, with the matched contract name as evidence.
