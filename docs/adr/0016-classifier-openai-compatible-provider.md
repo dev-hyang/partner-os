@@ -1,6 +1,6 @@
 # ADR-0016: Add an OpenAI-compatible classifier provider next to Claude
 
-- Status: Proposed
+- Status: Accepted with conditions (2026-12-16, requirements session): for the work instance, see §6 and ADR-0018.
 - Date: 2026-12-15
 - Deciders: Tech Lead (requirements session)
 - Related: ADR-0015 (classifier, Claude API), ADR-0011 (environments and providers), ADR-0006 (untrusted content), ADR-0007 (eval gates)
@@ -26,7 +26,12 @@ Add a provider `openai-compatible` to `Triage:Classifier`, next to `fake` and `c
    - `Models`: a catalog id, its endpoint, its capabilities (`chat`, `vision`, `speech-to-text`, `text-to-speech`, `embedding`), an optional provider-side model name, `StructuredOutput` (`prompt` by default: the schema is also written into the prompt; `native` when the endpoint is known to honour `response_format`), an optional price, an optional `InputPrefix` for embedding models (`query: ` for e5), an optional `Temperature` (OpenAI-compatible only; 0 makes repeated eval runs comparable, and Claude models, which reject sampling parameters, never get one) and `Enabled`.
    - `Roles`: which model does which job, for example `classifier`. A feature asks for its role and the capability it needs; asking for a model without that capability, a disabled model or an unknown endpoint fails at start-up with a message that names ids only.
    The committed `appsettings.json` lists default models with no gateway URL and no key; the machine-specific part (the base URL, the key source, extra or disabled models) lives in a local file outside the repository (`%USERPROFILE%\.partner-os\ai.json`) that overrides it. Partner OS does not read, parse or depend on any other tool's configuration: another tool's file may only be named as a key file by the operator. Gateways that list their models at `/v1/models` could be checked against the catalog later; the gateway measured here does not, so the catalog is kept up to date by hand, and the eval runner's `models --probe` sends one tiny request to each enabled chat model to show which ones answer.
-6. **Work instance.** Using this provider at work requires that the gateway and account are employer-approved (ADR-0011). That is the owner's call, recorded in the work instance's own config, never here.
+6. **Work instance (conditions, 2026-12-16).** The employer's Claude account cannot get API access today, so the work instance may use this provider only under all of these:
+   - every call goes through the redaction layer of ADR-0018, which fails closed (personal values, credentials and code never leave the device);
+   - the endpoint is listed in the work instance's own `ApprovedEndpoints`; start-up fails for any non-local chat endpoint that is not listed or not wrapped by the redaction layer;
+   - the red-team cases pass on this provider before it holds the `classifier` role with the gates on;
+   - the model has a configured price, so the PRD §4 cost line can be measured.
+   Whether the gateway may receive redacted company content is the owner's call under the employer's policy and the gateway's retention and training terms, recorded in the work instance's own config, never here. The ADR-0015 Claude comparison stays open for when Claude credentials exist.
 
 ## Options considered
 
