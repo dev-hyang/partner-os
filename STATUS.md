@@ -78,7 +78,7 @@ Each line gives what is blocked → the ask → who → by when.
 
 | Open CRs | none |
 |---|---|
-| Implemented | CR-008 needs_human from rules + per-model threshold (targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
+| Implemented | CR-008 needs_human from rules + per-model threshold (9cb0341; targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
 | Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)

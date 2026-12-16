@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Implemented (9cb0341) |
 | Raised | 2026-12-16 by build session S1 |
 | Decided | 2026-12-16, requirements session |
 | Slice | S1 |
@@ -58,3 +58,11 @@ Applied: PRD S1 v0.6 (US-2 and a §4 `needs_human` routing metric: ≥ 0.5 / ≥
 ## Implementation
 
 Build session S1, in order: golden cases → `insufficient_info` rules → threshold for the current model from the eval → the §4 routing metrics per reason in the eval report. Then set this CR to Implemented with the commit.
+
+Done in 9cb0341 (2026-12-16):
+
+- **Golden cases.** 15 `needsHuman` cases and 5 short-but-triageable counter-examples (80 signals, 12 dev / 8 holdout); listed in `eval/README.md`.
+- **Rules.** `insufficient_info:too_short` (under 8 words with no issue or MR key; email counts its subject; tracker items never) and `insufficient_info:link_only`. They run on every kept signal whatever the model answered, because the model called 4 of the 6 short cases noise with 0.95 confidence. The cost is 3 chatter or injection signals routed per run.
+- **Threshold.** `NeedsHumanBelow` lives on the model's catalog entry; `qwen3.8-27b` with prompt `s1-classify-v3` = 0.8, the highest value under 20% routing on dev. Recorded in STATUS.md.
+- **Metrics.** `needs_human_rate`, `needs_human_justified` and `needs_human_caught`, each broken down by reason.
+- **Result on holdout (3 runs).** Justified 0.67–0.71 (target ≥ 0.5). Caught 0.50 (target ≥ 0.8). Rate 23–27% (target ≤ 20%; 23% of holdout is gold `needs_human`). The misses are two or more requests in one, mixed languages and self-contradicting signals that the model answers with 0.85–0.95 confidence. Whether to trial option 4 on those kinds or recalibrate the targets is open in STATUS.md. Details in `docs/benchmarks/classifier-model-comparison.md`.
