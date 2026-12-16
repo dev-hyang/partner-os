@@ -20,5 +20,6 @@
 | [0016](0016-classifier-openai-compatible-provider.md) | Add an OpenAI-compatible classifier provider next to Claude | Accepted with conditions (work: ADR-0018) |
 | [0017](0017-classify-and-group-in-the-scan.md) | Classify and group in the scan: ids through Scheduling, text through an Intake read contract | Accepted |
 | [0018](0018-outbound-redaction-and-local-reidentification.md) | Redact before any third-party model call; re-identify only locally | Accepted |
+| [0019](0019-review-queue-api-actions-and-corrections.md) | Review queue: REST API per module, Candidate actions in Triage, audit via the outbox, corrections as local eval feedback, web app in `web/` | Proposed |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

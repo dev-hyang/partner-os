@@ -57,6 +57,7 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
+| Review queue UI (PRD §5.3, week 3): API, sign-in, Candidate lifecycle (Accept, Dismiss, Snooze, Merge, Split, Reopen), audit with the previous state, corrections as local eval feedback, batch accept, and the `web/` app are costly to reverse | Accept ADR-0019 (Proposed), or say what to change; the build starts with the read-only queue and detail view meanwhile | Lead | Before the queue actions are built |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
 | Work-instance use of the gateway (ADR-0016 §6, ADR-0018) | Lead confirms the gateway may receive redacted company content (employer policy, gateway retention/training terms) and lists it in the work instance's `ApprovedEndpoints` | Lead | Before the work-instance pilot |
 

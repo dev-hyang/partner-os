@@ -1,0 +1,57 @@
+# ADR-0019: Review queue: REST API, Candidate actions, corrections and the web app
+
+- Status: Proposed
+- Date: 2026-12-16
+- Deciders: Tech Lead (requirements session accepts); proposed by the S1 build session
+- Related: PRD S1 §5.3, §5.6, US-2, US-4, US-5, US-10; ADR-0002 (React + Vite + TypeScript), ADR-0006, ADR-0010, ADR-0013, ADR-0014, ADR-0017
+
+## Context
+
+- A scan now ends in Candidates with linked signals, classifications and relations (ADR-0017). Nothing shows them yet: the host has no API apart from `/health`, and there is no web app.
+- PRD §5.3 asks for a queue (sorted by urgency, then recency; filters), a detail view, six actions (Accept, Merge into, Split, Dismiss with a reason, Snooze until a date, Correct) and a previewed batch accept. US-5: Accept, Dismiss and Snooze change state within 300 ms, and an audit event records who, what changed and the previous state. A correction becomes a labeled example for evaluation.
+- §5.6 and ADR-0010: four roles; one server-side `IAuthorizer`; the UI reads `GET /me/capabilities` and shows forbidden controls disabled with a reason; a direct call without the role returns 403 and is audited. S1 demo mode has a single local account; the hosted work instance uses OIDC.
+- Facts: `Candidate` already has the states Open, Accepted, Dismissed, Snoozed and Merged. `AuditEvent` has actor, action, target, level, decision and time, but no before or after state. Modules may not read each other's tables (ADR-0014).
+- Assumption: the demo and the work pilot have one to a few reviewers, so conflicts are rare but possible (two tabs).
+
+## Decision
+
+**Each module maps its own versioned REST endpoints; Triage owns the review actions and corrections; audit goes through the outbox; the web app lives in `web/` and is served by the host.**
+
+1. **API.** ASP.NET Core minimal APIs under `/api/v1`, mapped by each module (`MapTriageEndpoints`, `MapAccessEndpoints`) and composed in the host. JSON in camelCase; errors as `application/problem+json`. Endpoints for the queue: `GET /candidates` (filters `type`, `source`, `service`, `needsHuman`, `flagged`, `state`; keyset paging), `GET /candidates/{id}` (summary, every linked signal with its original text through Intake's `ISignalReader`, relations with score and reason, dependencies with evidence, confidence, cost), and one `POST` per action.
+2. **Identity and authorization.** Cookie authentication (`HttpOnly`, `Secure`, `SameSite=Strict`) plus an antiforgery header on every unsafe method. Demo mode: one local account whose password hash comes from user secrets or `.env`, never the repository; work mode: OIDC (ADR-0010 §5), not built in S1. A new `PartnerOs.Access.Contracts` exposes `IAuthorizer.Can(user, workspace, capability)`; every endpoint calls it, and a denial returns 403 and writes an audit event with decision `denied`. `GET /api/v1/me/capabilities` returns the same capability set with a reason for each missing one ("Requires Member").
+3. **Lifecycle.** Actions on a Candidate, each a method on the aggregate that checks its state:
+   - **Accept** (Open or Snoozed → Accepted). In S1 an accepted Candidate *is* the `Triaged` work item; there is no second entity until S2.
+   - **Dismiss** with a required reason (→ Dismissed). **Snooze** until a future date (→ Snoozed); the queue shows it as Open again once the date has passed, decided when read, with no job.
+   - **Merge into** another open Candidate: the signals move to the target, the source becomes Merged with `MergedInto`, and the target takes the highest urgency.
+   - **Split**: chosen signals leave for a new Open Candidate; at least one signal stays.
+   - **Reopen** (Accepted, Dismissed or Snoozed → Open), so every action can be undone by a person rather than by editing data.
+   - Optimistic concurrency on a row version: a stale action returns 409 and the UI reloads the item.
+4. **Audit.** The action and an `AuditRequested` event are saved in one Triage transaction; the outbox (ADR-0013) delivers it to Audit. `AuditEvent` gains `Before` and `After` (jsonb, state and changed fields only, never signal text). The state change meets the 300 ms target; the audit row follows within the outbox's dispatch interval.
+5. **Corrections as evaluation feedback.** Correcting the type, urgency, service or duplicate link updates the Candidate and stores a `triage.corrections` row: signal, field, model value, corrected value, who, when, model and prompt version. The eval gains `corrections export`, which writes these as labeled examples to a git-ignored local file under `data/`. Corrections never enter the committed golden set: that set stays synthetic (ADR-0005), and a work instance's corrections stay on that instance.
+6. **Batch accept.** `POST /candidates/batch-accept/preview` returns the Candidates that qualify now: Open, not `needs_human`, not flagged for injection, confidence at or above a workspace setting (default 0.9). The preview returns their ids and versions, and `POST /candidates/batch-accept` accepts exactly those, re-checking each one. A Candidate that changed in between is skipped and reported, never accepted on stale data.
+7. **Web app.** `web/` at the repository root: React + Vite + TypeScript, React Router, a small `fetch` wrapper, no UI kit. ESLint with `max-lines` 300 and `max-lines-per-function` 50 (project rule); Vitest and Testing Library for components. `npm run build` writes into the host's `wwwroot` (git-ignored), and in development Vite proxies `/api` to the host. CI adds Node LTS: `npm ci`, lint, typecheck, test and build.
+8. **Untrusted text in the browser** (ADR-0006, US-4). Signal text is rendered as text only: never `dangerouslySetInnerHTML`, no Markdown or HTML rendering, links shown as text with `rel="noopener noreferrer"` when clickable, and inside a visibly quoted block. The host sends a strict Content-Security-Policy (`default-src 'self'`, no inline script).
+9. **Accessibility and layout.** Keyboard operable (queue navigation, actions with visible focus), labelled controls, disabled controls with `aria-disabled` plus the reason as text, contrast at WCAG AA. Checked at about 390 px and 1280 px (§5.7 asks only for basic responsiveness).
+
+## Options considered
+
+| Option | Pros | Cons |
+|---|---|---|
+| Endpoints per module, actions in Triage (chosen) | Fits ADR-0014; one transaction per action; modules stay small | Host composes several endpoint groups |
+| A separate Review module | Clear UI-facing boundary | Would need Triage's tables or copies of them (breaks ADR-0014), or chatty contracts |
+| Audit write in the same request through Audit's DbContext | Audit row is immediate | Two DbContexts in one transaction, or a lost audit event on failure; ADR-0013 exists for this |
+| Bearer tokens in browser storage | Simple for an API | Token readable by any injected script; cookies with `SameSite=Strict` plus antiforgery are safer for a same-origin SPA |
+| Corrections appended to the golden set | One place for labels | Would put work data in a public repository; the golden set must stay synthetic |
+| A UI kit (MUI, Ant) | Faster tables and dialogs | Heavy bundle, theming work; plain components keep the bundle small and the markup accessible by design |
+
+## Consequences
+
+- Positive: the queue reads and acts on Candidates without breaking module boundaries; every action is reversible and audited with its previous state; corrections feed the eval without leaking work data.
+- Negative / accepted costs: audit rows appear after a short delay; a second toolchain (Node) in CI; the demo sign-in is a local password, adequate only for a single-user demo.
+- Follow-ups: the §4 metric "median tech-lead time per signal" needs a small UI telemetry endpoint (a later slice); OIDC for the work instance; the run log and schedules pages (§5.4) reuse the same API and auth pattern.
+
+## How we will know it was wrong
+
+- Audit rows lag visibly (more than a few seconds) or go missing: move the audit write into the request.
+- Two reviewers regularly hit 409s: add locks or presence.
+- Corrections turn out to be needed in CI: then a synthetic correction set has to be curated, not exported.
