@@ -30,6 +30,7 @@ internal sealed partial class FakeClassifierChatClient : IChatClient
             related = candidates.Where(c => c.Kind == "related").Select(c => c.Id).Take(ClassificationValidator.MaxListItems),
             dependencies = Array.Empty<object>(),
             injection_suspicion = "none",
+            confidence = 0.9,
         };
         var response = new ChatResponse(new ChatMessage(ChatRole.Assistant, JsonSerializer.Serialize(answer)))
         {

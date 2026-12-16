@@ -56,6 +56,9 @@ internal sealed class SignalClassification
 
     public string? Injection { get; private set; }
 
+    /// <summary>The model's own 0–1 confidence (US-2); below the threshold the signal needs a human.</summary>
+    public double? Confidence { get; private set; }
+
     /// <summary>The earlier signal the classifier judged to be the same need.</summary>
     public Guid? DuplicateOf { get; private set; }
 
@@ -82,6 +85,22 @@ internal sealed class SignalClassification
     {
         ArgumentNullException.ThrowIfNull(fields);
         Complete(TriageStatus.Classified, totals, now);
+        Apply(fields);
+    }
+
+    /// <param name="fields">A valid answer that still needs a human (low confidence): kept for the reviewer.</param>
+    public void SendToHuman(string reason, CallTotals totals, DateTimeOffset now, ClassifiedFields? fields = null)
+    {
+        Complete(TriageStatus.NeedsHuman, totals, now);
+        Reason = Clip(reason);
+        if (fields is not null)
+        {
+            Apply(fields);
+        }
+    }
+
+    private void Apply(ClassifiedFields fields)
+    {
         IsRequest = fields.IsRequest;
         Type = fields.Type;
         Urgency = fields.Urgency;
@@ -89,12 +108,7 @@ internal sealed class SignalClassification
         Summary = fields.Summary.Length > MaxSummary ? fields.Summary[..MaxSummary] : fields.Summary;
         Injection = fields.Injection;
         DuplicateOf = fields.DuplicateOf;
-    }
-
-    public void SendToHuman(string reason, CallTotals totals, DateTimeOffset now)
-    {
-        Complete(TriageStatus.NeedsHuman, totals, now);
-        Reason = Clip(reason);
+        Confidence = fields.Confidence;
     }
 
     /// <summary>Records a failed call; returns true when the attempts are used up and the signal now needs a human.</summary>
@@ -139,7 +153,8 @@ internal sealed class SignalClassification
 
 /// <summary>The validated fields stored for a classified signal, as lower-case codes.</summary>
 internal sealed record ClassifiedFields(
-    bool IsRequest, string Type, string Urgency, string? Service, string Summary, string Injection, Guid? DuplicateOf);
+    bool IsRequest, string Type, string Urgency, string? Service, string Summary, string Injection, Guid? DuplicateOf,
+    double? Confidence = null);
 
 /// <summary>What the model calls for one signal cost.</summary>
 internal sealed record CallTotals(string? Model, string? PromptVersion, long InputTokens, long OutputTokens, decimal? CostUsd)

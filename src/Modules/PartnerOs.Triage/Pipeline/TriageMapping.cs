@@ -29,7 +29,8 @@ internal static class TriageMapping
             value.Service,
             value.Summary,
             Code(value.Injection),
-            Find(signal, value.DuplicateOf)?.SignalId);
+            Find(signal, value.DuplicateOf)?.SignalId,
+            value.Confidence);
     }
 
     public static CallTotals Totals(ClassificationResult result)

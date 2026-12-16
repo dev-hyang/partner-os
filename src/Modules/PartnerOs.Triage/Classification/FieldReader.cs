@@ -37,6 +37,24 @@ internal sealed class FieldReader(JsonElement element, List<string> errors, stri
         return text;
     }
 
+    /// <summary>A JSON number within [min, max]; anything else records an error and returns <paramref name="min"/>.</summary>
+    public double Number(string name, double min, double max)
+    {
+        if (!TryGet(name, out var value) || value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number))
+        {
+            Fail(name, "not_number");
+            return min;
+        }
+
+        if (double.IsNaN(number) || number < min || number > max)
+        {
+            Fail(name, "out_of_range");
+            return min;
+        }
+
+        return number;
+    }
+
     public TEnum Enum<TEnum>(string name)
         where TEnum : struct, Enum
     {

@@ -50,7 +50,10 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
             var (value, errors) = validator.Validate(response.Text, request);
             if (value is not null)
             {
-                return Finish(activity, new ClassificationResult(ClassificationStatus.Classified, value, null, calls, ClassifierPrompt.Version));
+                activity?.SetTag("partneros.classification.confidence", value.Confidence);
+                return Finish(activity, value.Confidence < options.NeedsHumanBelow
+                    ? new ClassificationResult(ClassificationStatus.NeedsHuman, value, "low_confidence", calls, ClassifierPrompt.Version)
+                    : new ClassificationResult(ClassificationStatus.Classified, value, null, calls, ClassifierPrompt.Version));
             }
 
             reason = "invalid_output";

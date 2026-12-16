@@ -63,6 +63,18 @@ public sealed class TriageRecordTests
     }
 
     [Fact]
+    public void A_low_confidence_answer_needs_a_human_but_keeps_its_fields_for_the_reviewer()
+    {
+        var record = SignalClassification.Queue(Workspaces.Default, Guid.NewGuid(), Now);
+        var fields = new ClassifiedFields(true, "bug", "high", null, "Checkout fails for some users.", "none", null, 0.4);
+
+        record.SendToHuman("low_confidence", new CallTotals("qwen3.8-27b", ClassifierPrompt.Version, 900, 100, 0), Now, fields);
+
+        Assert.Equal((TriageStatus.NeedsHuman, "low_confidence"), (record.Status, record.Reason));
+        Assert.Equal(("bug", "Checkout fails for some users.", (double?)0.4), (record.Type, record.Summary, record.Confidence));
+    }
+
+    [Fact]
     public void Candidates_are_offered_by_key_and_the_answer_maps_back_to_the_matched_signal_id()
     {
         var earlier = Guid.NewGuid();

@@ -24,6 +24,24 @@ public sealed class SignalClassifierTests
         Assert.Equal(("claude-haiku-5-5", ClassifierPrompt.Version), (options.ModelId, result.PromptVersion));
     }
 
+    [Theory]
+    [InlineData(0.59, 0.6, true)]
+    [InlineData(0.6, 0.6, false)]
+    [InlineData(0.75, 0.8, true)]
+    public async Task A_valid_answer_below_the_confidence_threshold_needs_a_human_and_is_not_retried(
+        double confidence, double threshold, bool needsHuman)
+    {
+        var expected = needsHuman ? ClassificationStatus.NeedsHuman : ClassificationStatus.Classified;
+        var chat = new ScriptedChatClient(ScriptedChatClient.Text(Valid(o => o["confidence"] = confidence)));
+
+        var result = await Classifier(chat, new ClassifierOptions { NeedsHumanBelow = threshold }).ClassifyAsync(Request(), Ct);
+
+        Assert.Equal(expected, result.Status);
+        Assert.Single(chat.Calls);
+        Assert.Equal(confidence, result.Classification!.Confidence);
+        Assert.Equal(expected == ClassificationStatus.NeedsHuman ? "low_confidence" : null, result.NeedsHumanReason);
+    }
+
     [Fact]
     public async Task An_invalid_answer_is_retried_once()
     {

@@ -96,7 +96,9 @@ internal sealed class SignalTriage(
         }
         else
         {
-            record.SendToHuman(result.NeedsHumanReason ?? "invalid_output", totals, now);
+            // A low-confidence answer keeps its fields for the reviewer, but sets no urgency and links nothing (US-2).
+            var fields = result.Classification is { } withheld ? TriageMapping.ToFields(withheld, signal) : null;
+            record.SendToHuman(result.NeedsHumanReason ?? "invalid_output", totals, now, fields);
             tally.Group(await grouper.GroupAsync(workspaceId, signal, null, now, ct).ConfigureAwait(false), needsHuman: true);
         }
 

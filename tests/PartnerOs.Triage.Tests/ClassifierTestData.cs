@@ -37,6 +37,7 @@ internal static class ClassifierTestData
                 },
             },
             ["injection_suspicion"] = "none",
+            ["confidence"] = 0.85,
         };
         change?.Invoke(output);
         return JsonSerializer.Serialize(output);

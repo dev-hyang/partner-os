@@ -203,6 +203,10 @@ namespace PartnerOs.Triage.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("classified_at");
 
+                    b.Property<double?>("Confidence")
+                        .HasColumnType("double precision")
+                        .HasColumnName("confidence");
+
                     b.Property<decimal?>("CostUsd")
                         .HasPrecision(12, 6)
                         .HasColumnType("numeric(12,6)")

@@ -28,7 +28,11 @@ public static class TriageModule
         {
             var catalog = new ModelCatalogOptions();
             configuration.GetSection(ModelCatalogOptions.Section).Bind(catalog);
-            return catalog.Roles.ContainsKey(ModelRoles.Classifier) ? ClassifierModel.Options(catalog) : new ClassifierOptions();
+            var options = catalog.Roles.ContainsKey(ModelRoles.Classifier) ? ClassifierModel.Options(catalog) : new ClassifierOptions();
+
+            // The workspace's needs_human threshold (PRD US-2, §5.6 Classification tab); the model comes from the catalog.
+            options.NeedsHumanBelow = configuration.GetValue($"{ClassifierOptions.Section}:NeedsHumanBelow", options.NeedsHumanBelow);
+            return options;
         });
         services.AddSingleton(p =>
         {

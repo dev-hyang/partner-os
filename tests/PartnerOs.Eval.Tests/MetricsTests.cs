@@ -118,6 +118,30 @@ public sealed class MetricsTests
     }
 
     [Fact]
+    public void Low_confidence_answers_count_as_needs_human_and_the_eval_reports_which_would_have_been_wrong()
+    {
+        var gold = new GoldLabel[]
+        {
+            new("email:a", true, null, false, "dev", "bug", "high"),
+            new("chat:b", true, null, false, "dev", "feature", "normal"),
+            new("mr:c", true, null, false, "dev", "question", "low"),
+        };
+        var predictions = Predict(
+            P("email:a", true) with { NeedsHuman = "low_confidence", Withheld = new ClassParts("bug", "normal", "none", []).With(true), Confidence = 0.4 },
+            P("chat:b", true) with { NeedsHuman = "low_confidence", Withheld = new ClassParts("feature", "normal", "none", []).With(true), Confidence = 0.5 },
+            P("mr:c", true) with { Class = new ClassParts("question", "low", "none", []).With(true), Confidence = 0.9 });
+
+        var metrics = Metrics.Score("all", gold, predictions).Metrics.ToDictionary(m => m.Name);
+
+        Assert.Equal(Math.Round(2.0 / 3, 4), metrics["needs_human_rate"].Value);
+        Assert.Equal(Math.Round(1.0 / 3, 4), metrics["type_accuracy"].Value);
+        Assert.Equal(0.5, metrics["low_confidence_catches"].Value);
+        Assert.Equal("would be wrong: email:a; would be right: chat:b", metrics["low_confidence_catches"].Note);
+        Assert.Equal(0.4, metrics["confidence_when_wrong"].Value);
+        Assert.Equal("wrong 1, mean 0.4; right 2, mean 0.7; lowest: email:a=0.4 (wrong), chat:b=0.5, mr:c=0.9", metrics["confidence_when_wrong"].Note);
+    }
+
+    [Fact]
     public void Classifier_metrics_score_type_dependencies_injection_and_cost()
     {
         var gold = new GoldLabel[]

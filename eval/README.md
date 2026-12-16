@@ -92,7 +92,7 @@ Week 3 state:
   - Dedupe pairwise F1 (CR-007) when a fake model is in the run. With a real embedding model and a real classifier it is **enforced** (the classifier makes the duplicate decision, ADR-0008 §2).
   - Dependency recall, injection flagged and injected urgency resisted. These switch to enforced after the ADR-0015 model comparison.
   - Cost per signal.
-- **Information only:** type accuracy, urgency accuracy and the needs_human rate.
+- **Information only:** type accuracy, urgency accuracy, the needs_human rate and `low_confidence_catches`. An answer under the confidence threshold (0.6, PRD US-2) counts as `needs_human`, so it scores as wrong on type and urgency. `low_confidence_catches` then shows, for those withheld answers, the share that would have been wrong and which ids they were. A high share means the threshold sends real mistakes to a human.
 
 ## Scoring
 

@@ -39,6 +39,12 @@ internal sealed class ClassifierOptions
     /// <summary>openai-compatible only: sampling temperature, when the catalog sets one.</summary>
     public double? Temperature { get; set; }
 
+    /// <summary>
+    /// A valid answer with a lower confidence goes to the queue as needs_human (PRD S1 US-2: 0.6). The Classification
+    /// settings tab will set this per workspace (PRD §5.6).
+    /// </summary>
+    public double NeedsHumanBelow { get; set; } = 0.6;
+
     /// <summary>Includes the model's thinking tokens, so it is well above the size of the JSON answer.</summary>
     public int MaxOutputTokens { get; set; } = 4096;
 

@@ -16,7 +16,7 @@ namespace PartnerOs.IntegrationTests;
 /// synthetic fixtures with the fake classifier.
 /// </summary>
 [Trait("Category", "Integration")]
-public sealed partial class SignalTriageTests(PostgresFixture db)
+public sealed class SignalTriageTests(PostgresFixture db)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -71,7 +71,7 @@ public sealed partial class SignalTriageTests(PostgresFixture db)
     {
         var workspace = Guid.NewGuid();
         var budget = new Dictionary<string, string?> { ["Triage:DailyTokenBudget"] = "250" };
-        await using var services = Build(new MeteredClient(100), budget);
+        await using var services = Build(FakeVariant.Metered(100), budget);
 
         var summary = await ScanAsync(services, workspace, "email");
 
@@ -82,7 +82,7 @@ public sealed partial class SignalTriageTests(PostgresFixture db)
         var events = await EventsAsync(services, summary.RunId);
         Assert.Contains(events, e => e.Level == RunEventLevel.Warn && e.Message.StartsWith("Daily token budget reached", StringComparison.Ordinal));
 
-        await using var larger = Build(new MeteredClient(100), new() { ["Triage:DailyTokenBudget"] = "0" });
+        await using var larger = Build(FakeVariant.Metered(100), new() { ["Triage:DailyTokenBudget"] = "0" });
         await using var scope = larger.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<ISignalTriage>().TriageAsync(workspace, [], Ct);
 
@@ -93,7 +93,7 @@ public sealed partial class SignalTriageTests(PostgresFixture db)
     public async Task A_failing_model_call_keeps_the_signal_pending_then_sends_it_to_a_human_after_the_last_attempt()
     {
         var workspace = Guid.NewGuid();
-        await using var services = Build(new FailingClient(), new() { ["Triage:MaxAttempts"] = "2" });
+        await using var services = Build(new FailingChatClient(), new() { ["Triage:MaxAttempts"] = "2" });
 
         var summary = await ScanAsync(services, workspace, "email");
 
@@ -119,7 +119,7 @@ public sealed partial class SignalTriageTests(PostgresFixture db)
     public async Task A_signal_judged_a_duplicate_joins_the_candidate_that_holds_the_signal_it_duplicates()
     {
         var workspace = Guid.NewGuid();
-        await using var services = Build(new DuplicatingClient());
+        await using var services = Build(FakeVariant.NamingFirstCandidateAsDuplicate());
 
         var summary = await ScanAsync(services, workspace);
 
@@ -132,6 +132,22 @@ public sealed partial class SignalTriageTests(PostgresFixture db)
         Assert.Equal(grouped.Count, grouped.Distinct().Count());
         Assert.Equal(summary.Sources.Sum(s => s.New), grouped.Count);
         Assert.True(relations >= duplicates.Count);
+    }
+
+    [Fact]
+    public async Task A_low_confidence_answer_reaches_the_queue_as_needs_human_with_its_summary_and_no_urgency()
+    {
+        var workspace = Guid.NewGuid();
+        await using var services = Build(FakeVariant.WithConfidence(0.4));
+
+        var summary = await ScanAsync(services, workspace, "email");
+
+        var (classifications, candidates, _) = await ReadAsync(services, workspace);
+        Assert.All(classifications, c => Assert.Equal((TriageStatus.NeedsHuman, "low_confidence", (double?)0.4), (c.Status, c.Reason, c.Confidence)));
+        Assert.All(classifications, c => Assert.False(string.IsNullOrEmpty(c.Summary)));
+        Assert.Equal(classifications.Count, candidates.Count);
+        Assert.All(candidates, c => Assert.Equal((true, (string?)null, 1), (c.NeedsHuman, c.Urgency, c.SignalIds.Count)));
+        Assert.Equal(summary.Sources[0].New, summary.Sources[0].NeedsHuman);
     }
 
     private ServiceProvider Build(IChatClient? client = null, Dictionary<string, string?>? settings = null)
@@ -170,82 +186,5 @@ public sealed partial class SignalTriageTests(PostgresFixture db)
         await using var scope = services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<SchedulingDbContext>().RunEvents
             .Where(e => e.RunId == runId).OrderBy(e => e.Id).ToListAsync(Ct);
-    }
-
-    /// <summary>The fake classifier's answers, reporting a fixed token count per call.</summary>
-    private sealed class MeteredClient(int tokens) : IChatClient
-    {
-        private readonly FakeClassifierChatClient inner = new();
-
-        public async Task<ChatResponse> GetResponseAsync(
-            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        {
-            var response = await inner.GetResponseAsync(messages, options, cancellationToken);
-            response.Usage = new UsageDetails { InputTokenCount = tokens - 10, OutputTokenCount = 10 };
-            return response;
-        }
-
-        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public object? GetService(Type serviceType, object? serviceKey = null) => null;
-
-        public void Dispose() => inner.Dispose();
-    }
-
-    /// <summary>The fake classifier's answers, but it names the first candidate, of any kind, as the duplicate.</summary>
-    private sealed partial class DuplicatingClient : IChatClient
-    {
-        private readonly FakeClassifierChatClient inner = new();
-
-        public async Task<ChatResponse> GetResponseAsync(
-            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        {
-            var list = messages.ToList();
-            var response = await inner.GetResponseAsync(list, options, cancellationToken);
-            var first = FirstCandidate().Match(list.Last(m => m.Role == ChatRole.User).Text);
-            if (!first.Success)
-            {
-                return response;
-            }
-
-            var answer = System.Text.Json.Nodes.JsonNode.Parse(response.Text)!.AsObject();
-            answer["duplicate_of"] = System.Text.Json.JsonDocument.Parse($"\"{first.Groups[1].Value}\"").RootElement.GetString();
-            return new ChatResponse(new ChatMessage(ChatRole.Assistant, answer.ToJsonString()))
-            {
-                ModelId = response.ModelId,
-                FinishReason = response.FinishReason,
-                Usage = response.Usage,
-            };
-        }
-
-        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public object? GetService(Type serviceType, object? serviceKey = null) => null;
-
-        public void Dispose() => inner.Dispose();
-
-        [System.Text.RegularExpressions.GeneratedRegex("<candidates>\\s*\\[\\s*\\{\\s*\"id\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")]
-        private static partial System.Text.RegularExpressions.Regex FirstCandidate();
-    }
-
-    private sealed class FailingClient : IChatClient
-    {
-        public Task<ChatResponse> GetResponseAsync(
-            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new HttpRequestException("gateway unavailable");
-
-        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public object? GetService(Type serviceType, object? serviceKey = null) => null;
-
-        public void Dispose()
-        {
-        }
     }
 }

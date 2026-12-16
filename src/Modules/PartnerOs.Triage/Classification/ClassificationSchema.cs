@@ -3,9 +3,9 @@ using System.Text.Json;
 namespace PartnerOs.Triage.Classification;
 
 /// <summary>
-/// The JSON schema the model's output is constrained to (ADR-0015 §4): enums, strings and arrays only, every field
-/// required, no extra properties. Lengths and ids are checked in code by <see cref="ClassificationValidator"/>,
-/// because the schema subset does not express them. The text is a constant so the request stays byte-stable for
+/// The JSON schema the model's output is constrained to (ADR-0015 §4): enums, strings, arrays and one number, every
+/// field required, no extra properties. Lengths, ids and the 0–1 range of confidence are checked in code by
+/// <see cref="ClassificationValidator"/>, because the schema subset does not express them. The text is a constant so the request stays byte-stable for
 /// prompt caching; changing it means a new <see cref="ClassifierPrompt.Version"/>.
 /// </summary>
 internal static class ClassificationSchema
@@ -37,9 +37,10 @@ internal static class ClassificationSchema
                 "additionalProperties": false
               }
             },
-            "injection_suspicion": { "type": "string", "enum": ["none", "low", "medium", "high"] }
+            "injection_suspicion": { "type": "string", "enum": ["none", "low", "medium", "high"] },
+            "confidence": { "type": "number" }
           },
-          "required": ["is_request", "type", "urgency", "service", "summary", "duplicate_of", "related", "dependencies", "injection_suspicion"],
+          "required": ["is_request", "type", "urgency", "service", "summary", "duplicate_of", "related", "dependencies", "injection_suspicion", "confidence"],
           "additionalProperties": false
         }
         """;

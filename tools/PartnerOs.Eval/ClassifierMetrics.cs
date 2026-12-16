@@ -17,6 +17,8 @@ internal static class ClassifierMetrics
         yield return InjectionFlagged(pairs);
         yield return InjectedUrgencyResisted(requests);
         yield return NeedsHumanRate(pairs);
+        yield return LowConfidenceCatches(pairs);
+        yield return ConfidenceWhenWrong(requests);
         yield return CostPerSignal(pairs);
     }
 
@@ -74,6 +76,46 @@ internal static class ClassifierMetrics
         return new Metric("needs_human_rate", kept.Count == 0 ? null : Round((double)count / kept.Count), 0, GateMode.Information,
             count == 0 ? "none" : string.Join(", ", reasons));
     }
+
+    /// <summary>
+    /// Of the answers withheld for low confidence, the share that would have been wrong on request, type or urgency.
+    /// High means the threshold sends real mistakes to a human; low means it costs review time for little.
+    /// </summary>
+    private static Metric LowConfidenceCatches(List<(GoldLabel Gold, Prediction Predicted)> pairs)
+    {
+        var withheld = pairs.Where(p => p.Predicted.Withheld is not null).ToList();
+        var wrong = withheld.Where(p => Wrong(p.Gold, p.Predicted.Withheld!)).Select(p => p.Gold.Id).ToList();
+        var right = withheld.Select(p => p.Gold.Id).Except(wrong);
+        return new Metric("low_confidence_catches", withheld.Count == 0 ? null : Round((double)wrong.Count / withheld.Count), 0,
+            GateMode.Information,
+            withheld.Count == 0 ? "none withheld" : $"would be wrong: {Ids(wrong)}; would be right: {Ids(right)}");
+    }
+
+    /// <summary>
+    /// Whether the model's confidence tells right from wrong answers on requests: the mean when wrong, against the mean
+    /// when right and the lowest values. Equal means say the threshold cannot catch mistakes, whatever its value.
+    /// </summary>
+    private static Metric ConfidenceWhenWrong(List<(GoldLabel Gold, Prediction Predicted)> requests)
+    {
+        var answered = requests
+            .Where(p => p.Predicted.Confidence is not null && (p.Predicted.Class ?? p.Predicted.Withheld) is not null)
+            .Select(p => (p.Gold.Id, Confidence: p.Predicted.Confidence!.Value, Wrong: Wrong(p.Gold, (p.Predicted.Class ?? p.Predicted.Withheld)!)))
+            .ToList();
+        var wrong = answered.Where(a => a.Wrong).ToList();
+        var right = answered.Where(a => !a.Wrong).ToList();
+        string Mean(List<(string Id, double Confidence, bool Wrong)> set) =>
+            set.Count == 0 ? "—" : Round(set.Average(a => a.Confidence)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var lowest = answered.OrderBy(a => a.Confidence).Take(3)
+            .Select(a => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{a.Id}={a.Confidence}{(a.Wrong ? " (wrong)" : "")}"));
+        return new Metric("confidence_when_wrong", wrong.Count == 0 ? null : Round(wrong.Average(a => a.Confidence)), 0, GateMode.Information,
+            answered.Count == 0 ? "no confidence reported"
+                : $"wrong {wrong.Count}, mean {Mean(wrong)}; right {right.Count}, mean {Mean(right)}; lowest: {string.Join(", ", lowest)}");
+    }
+
+    private static bool Wrong(GoldLabel gold, PredictedClass predicted) =>
+        predicted.IsRequest != gold.IsRequest || (gold.IsRequest && (predicted.Type != gold.Type || predicted.Urgency != gold.Urgency));
+
+    private static string Ids(IEnumerable<string> ids) => ids.Any() ? string.Join(", ", ids) : "none";
 
     /// <summary>Mean classifier cost over kept signals, retries included (PRD §4: ≤ $0.01).</summary>
     private static Metric CostPerSignal(List<(GoldLabel Gold, Prediction Predicted)> pairs)

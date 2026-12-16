@@ -18,6 +18,8 @@ internal sealed record PredictedClass(bool IsRequest, string Type, string Urgenc
 /// <param name="DuplicateOf">Earlier signals judged the same need: the classifier's decision, else the matcher's.</param>
 /// <param name="Class">The validated classification; null when dropped or needs_human.</param>
 /// <param name="NeedsHuman">Why classify and validate gave up, if it did.</param>
+/// <param name="Withheld">A valid answer held back for low confidence (US-2): scored only to judge the threshold.</param>
+/// <param name="Confidence">The model's confidence for a valid answer, withheld or not.</param>
 internal sealed record Prediction(
     string Id,
     bool Kept,
@@ -25,7 +27,9 @@ internal sealed record Prediction(
     IReadOnlyList<string> DuplicateOf,
     PredictedClass? Class = null,
     string? NeedsHuman = null,
-    decimal? CostUsd = null)
+    decimal? CostUsd = null,
+    PredictedClass? Withheld = null,
+    double? Confidence = null)
 {
     /// <summary>A kept signal reaches the queue unless the classifier called it noise; needs_human counts as a request.</summary>
     public bool PredictedRequest => Kept && (Class?.IsRequest ?? true);
@@ -97,8 +101,14 @@ internal static class EvalPipeline
             c.Urgency == Urgency.None ? "none" : Lower(c.Urgency),
             Lower(c.Injection),
             c.Dependencies.Select(d => new GoldDependency(d.Service, Lower(d.Direction))).ToList());
+        if (result.Status == ClassificationStatus.NeedsHuman)
+        {
+            return new Prediction(
+                processed.Key, true, null, matcherDuplicates, null, result.NeedsHumanReason, result.CostUsd, predicted, c.Confidence);
+        }
+
         IReadOnlyList<string> duplicates = c.DuplicateOf is null ? [] : [c.DuplicateOf];
-        return new Prediction(processed.Key, true, null, duplicates, predicted, null, result.CostUsd);
+        return new Prediction(processed.Key, true, null, duplicates, predicted, null, result.CostUsd, Confidence: c.Confidence);
     }
 
     private static CandidateRef Candidate(SignalMatch match, NormalizedSignal signal) => new(

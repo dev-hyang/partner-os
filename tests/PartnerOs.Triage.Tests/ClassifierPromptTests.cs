@@ -65,7 +65,18 @@ public sealed class ClassifierPromptTests
 
         Assert.Contains("Compare the need, not the wording, the channel or the language.", system, StringComparison.Ordinal);
         Assert.Contains("Judge by the ask, not by the kind of item.", system, StringComparison.Ordinal);
-        Assert.Equal("s1-classify-v2", ClassifierPrompt.Version);
+    }
+
+    [Fact]
+    public void The_prompt_asks_for_a_confidence_and_the_schema_requires_it()
+    {
+        var system = new ClassifierPrompt(Catalog).System;
+        var required = ClassificationSchema.Element.GetProperty("required").EnumerateArray().Select(e => e.GetString());
+
+        Assert.Contains("- confidence: a number from 0 to 1", system, StringComparison.Ordinal);
+        Assert.Contains("confidence", required);
+        Assert.Equal("number", ClassificationSchema.Element.GetProperty("properties").GetProperty("confidence").GetProperty("type").GetString());
+        Assert.Equal("s1-classify-v3", ClassifierPrompt.Version);
     }
 
     private static int Count(string text, string value) => (text.Length - text.Replace(value, "", StringComparison.Ordinal).Length) / value.Length;

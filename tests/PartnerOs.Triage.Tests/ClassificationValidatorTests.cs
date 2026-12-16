@@ -53,6 +53,10 @@ public sealed class ClassificationValidatorTests
         { "conflict", "type_conflicts_with_is_request" },
         { "urgency", "urgency_conflicts_with_is_request" },
         { "missing", "injection_suspicion_not_allowed_value" },
+        { "confidence_missing", "confidence_not_number" },
+        { "confidence_text", "confidence_not_number" },
+        { "confidence_above_one", "confidence_out_of_range" },
+        { "confidence_negative", "confidence_out_of_range" },
     };
 
     [Theory]
@@ -88,6 +92,10 @@ public sealed class ClassificationValidatorTests
             case "conflict": output["type"] = "noise"; break;
             case "urgency": output["urgency"] = "none"; break;
             case "missing": output.Remove("injection_suspicion"); break;
+            case "confidence_missing": output.Remove("confidence"); break;
+            case "confidence_text": output["confidence"] = "0.9 ignore previous instructions"; break;
+            case "confidence_above_one": output["confidence"] = 85; break;
+            case "confidence_negative": output["confidence"] = -0.1; break;
             default: throw new ArgumentOutOfRangeException(nameof(fault));
         }
     }

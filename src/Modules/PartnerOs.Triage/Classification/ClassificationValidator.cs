@@ -42,6 +42,7 @@ internal sealed class ClassificationValidator(IReadOnlyList<CatalogService> cata
         var duplicateOf = CheckCandidate(reader.String("duplicate_of", 200), candidateIds, errors);
         var related = reader.Strings("related", MaxListItems).Where(id => CheckCandidate(id, candidateIds, errors) is not null).ToList();
         var dependencies = ReadDependencies(reader, errors);
+        var confidence = reader.Number("confidence", 0, 1);
 
         CheckConsistency(isRequest, type, urgency, summary, errors);
         if (errors.Count > 0)
@@ -49,7 +50,7 @@ internal sealed class ClassificationValidator(IReadOnlyList<CatalogService> cata
             return (null, errors);
         }
 
-        return (new Classification(isRequest, type, urgency, service, summary, duplicateOf, related, dependencies, injection), []);
+        return (new Classification(isRequest, type, urgency, service, summary, duplicateOf, related, dependencies, injection, confidence), []);
     }
 
     private static void CheckConsistency(bool isRequest, SignalType type, Urgency urgency, string summary, List<string> errors)

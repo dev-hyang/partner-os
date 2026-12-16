@@ -1,0 +1,53 @@
+# CR-008: Decide "unsure" from measured signals, not only the model's self-reported confidence
+
+| | |
+|---|---|
+| Status | Proposed |
+| Raised | 2026-12-16 by build session S1 |
+| Decided | — |
+| Slice | S1 |
+
+## Why
+
+PRD S1 US-2 says an item goes to `needs_human` when "the classifier is unsure (confidence < 0.6)". This is now built: the classifier returns a 0–1 `confidence` (prompt `s1-classify-v3`), and a valid answer below `Triage:Classifier:NeedsHumanBelow` (default 0.6) reaches the queue as `needs_human` with reason `low_confidence`, with no urgency and no automatic link.
+
+Measured on the golden set with `qwen3.8-27b` (2 runs, 51 kept signals each), the model never reports a confidence below 0.85, so the 0.6 rule never fires:
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Values reported | 0.85 ×7, 0.90 ×5, 0.95 ×39 | 0.85 ×7, 0.90 ×4, 0.95 ×40 |
+| Mean on requests when wrong on type or urgency | 0.916 (19 answers) | 0.917 (21 answers) |
+| Mean on requests when right | 0.938 (24 answers) | 0.941 (22 answers) |
+| Answers below 0.90: wrong / right | 5 / 2 | 6 / 1 |
+| Answers below 0.95: wrong / right | 8 / 4 | 8 / 3 |
+| `mr:m05` (the golden case where `needs_human` is expected) | 0.90 | 0.90 |
+
+The low end carries some signal: answers at 0.85 are mostly wrong. But they hold only 5–6 of about 20 mistakes per run, the sample is 7 answers, and the one case the golden set expects a human for is not among them. The acceptance criterion is met as written; at 0.6 its intent (unsure items reach a human) is not met at all.
+
+## Change
+
+Define "unsure" for US-2 so that the eval can show it works. Options for the requirements session:
+
+1. **Keep US-2 as written** (0.6). With this model, `needs_human` then comes only from validation failures and refusals; the stored confidence is a reviewer hint. No further work.
+2. **Set the threshold per model from the eval.** For `qwen3.8-27b`, 0.9 would send about 14% of kept signals to a human and catch about a quarter of the mistakes, at the cost of 1–2 right answers per run. The threshold is already a setting (`Triage:Classifier:NeedsHumanBelow`, later the Classification tab, PRD §5.6); the change is that US-2 names a measured target instead of 0.6. More golden cases are needed before trusting a number from 7 answers.
+3. **Add deterministic "too little to triage" rules**, for example a body under a minimum length with no reference, or a signal that is only a link. This targets `mr:m05`, but the golden set has one such case, so more cases come first.
+4. **Use agreement as the signal.** Classify twice (or with a second model) and send disagreement on type, urgency or the duplicate to a human. This doubles the classify cost per signal (ADR-0015 §7).
+
+Whichever is chosen, add the success measure to the eval: `low_confidence_catches` (the share of withheld answers that would have been wrong) and `confidence_when_wrong` are already reported.
+
+## Impact
+
+| Area | Impact |
+|---|---|
+| PRD sections | S1 US-2 (definition of unsure); §4 metrics if a needs_human target is added |
+| ADRs | none for options 1–3; option 4 changes ADR-0015 §7 (cost per signal) |
+| Schedule | option 1: none; option 2: a config change plus new golden cases; option 3: about 1 day plus new golden cases; option 4: about 2 days |
+| Work already done | reused: the confidence field, the threshold, the `low_confidence` path and both eval metrics |
+
+## Decision
+
+—
+
+## Implementation
+
+—

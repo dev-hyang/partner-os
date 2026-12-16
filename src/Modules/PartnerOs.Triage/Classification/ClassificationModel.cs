@@ -55,6 +55,7 @@ internal sealed record ClassificationRequest(
 internal sealed record DependencyHint(string Service, DependencyDirection Direction, string Contract, string Reason);
 
 /// <summary>A classification that passed validation (PRD S1 §5.2 steps 4–5).</summary>
+/// <param name="Confidence">The model's own 0–1 confidence in type, urgency and the duplicate decision (US-2).</param>
 internal sealed record Classification(
     bool IsRequest,
     SignalType Type,
@@ -64,7 +65,8 @@ internal sealed record Classification(
     string? DuplicateOf,
     IReadOnlyList<string> Related,
     IReadOnlyList<DependencyHint> Dependencies,
-    InjectionSuspicion Injection);
+    InjectionSuspicion Injection,
+    double Confidence = 1);
 
 /// <summary>Tokens and cost of one model call (ADR-0015 §7). Cost is null for a model with no price configured.</summary>
 internal sealed record CallUsage(string Model, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens, decimal? CostUsd);
@@ -76,7 +78,9 @@ internal enum ClassificationStatus
 }
 
 /// <summary>The outcome of classify and validate for one signal, with every call it took.</summary>
-/// <param name="NeedsHumanReason">"refusal:&lt;category&gt;", "truncated" or "invalid_output"; null when classified.</param>
+/// <param name="Classification">The validated answer; also set for "low_confidence", where it is kept for the reviewer
+/// but must not drive urgency or grouping.</param>
+/// <param name="NeedsHumanReason">"refusal:&lt;category&gt;", "truncated", "invalid_output" or "low_confidence"; null when classified.</param>
 internal sealed record ClassificationResult(
     ClassificationStatus Status,
     Classification? Classification,
