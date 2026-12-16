@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft v0.6: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006); v0.5 (2026-12-14) gates dedupe on pairwise F1 (§4, CR-007) and closes open questions 1–2; v0.6 (2026-12-16) defines "unsure" in US-2 from measured signals and adds a needs_human metric (§4, CR-008) |
+| Status | Draft v0.7: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006); v0.5 (2026-12-14) gates dedupe on pairwise F1 (§4, CR-007) and closes open questions 1–2; v0.6 (2026-12-16) defines "unsure" in US-2 from measured signals and adds a needs_human metric (§4, CR-008); v0.7 (2026-12-16) makes the routing-rate target relative to the gold needs_human share (§4, CR-009) |
 | Owner | Tech Lead (author) |
 | Slice | S1 of Partner OS |
 | Related | ADR-0001 … ADR-0015, migration plan `docs/migration/legacy-notion-queue.md`, `path101/03_Partner_Scrum_Agent_System.md` |
@@ -48,7 +48,7 @@ A tech lead who works on integrations gets requests through at least five channe
 | Dependency hint recall (expected upstream/downstream items found) | ≥ 0.75 | Golden scenarios |
 | Median tech-lead time per signal in the review queue | ≤ 20 s | UI telemetry in the demo |
 | LLM cost per processed signal | ≤ $0.01 (assumption: small model for classification) | Token accounting |
-| `needs_human` routing on the hold-out set: share of routed items that would have been wrong or are gold `needs_human` / share of gold `needs_human` cases routed / share of kept signals routed | ≥ 0.5 / ≥ 0.8 / ≤ 20% | Golden scenarios (CR-008) |
+| `needs_human` routing on the hold-out set: share of routed items that would have been wrong or are gold `needs_human` / share of gold `needs_human` cases routed / share of kept signals routed | ≥ 0.5 / ≥ 0.8 / ≤ the set's gold `needs_human` share + 10 points | Golden scenarios (CR-008, CR-009) |
 | Pipeline latency, from source poll to item in queue (p95) | ≤ 2 min | OTel traces |
 
 These targets are starting points. Recalibrate them after the first full evaluation run.

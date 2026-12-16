@@ -54,7 +54,7 @@ Each line gives what is blocked → the ask → who → by when.
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | ADR-0008 §2 hybrid full-text + RRF: measured on the golden set, it lowers candidate recall (G8 from 1st to 17th) and fixes no miss | Decide: build it as an add-only lexical channel (never re-ranks semantic candidates), or defer it until a golden case needs it (proposed); either way ADR-0008 §2 wording changes, a requirements-session call | Lead | Before the review queue UI |
-| CR-008 targets not met on holdout with `qwen3.8-27b`: caught 0.50 (≥ 0.8), rate 23–27% (≤ 20%). The 7 misses (two-in-one, mixed language, self-contradicting) get 0.85–0.95 confidence | Decide: trial option 4 (two-call agreement) on those kinds; or recalibrate the starting targets (the holdout is 23% gold needs_human, so ≤ 20% cannot hold there); or accept for S1 | Requirements session | Before the needs_human filter is demoed |
+| CR-008 catch target not met on holdout with `qwen3.8-27b`: caught 0.50 (≥ 0.8). The 7 misses (two-in-one, mixed language, self-contradicting) get 0.85–0.95 confidence | CR-009 accepted: rate target is now gold share + 10 points (23–27% passes at ≤ 33%); trial two-call agreement only for the missed kinds, then the lead decides | Build session S1, then Lead | Before the needs_human filter is demoed |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
 | Work-instance use of the gateway (ADR-0016 §6, ADR-0018) | Lead confirms the gateway may receive redacted company content (employer policy, gateway retention/training terms) and lists it in the work instance's `ApprovedEndpoints` | Lead | Before the work-instance pilot |
 
@@ -64,6 +64,7 @@ Each line gives what is blocked → the ask → who → by when.
 - **ADR-0008** weights folder approved: `%USERPROFILE%\.partner-os\models`, plus the `Microsoft.ML.OnnxRuntime` package.
 - **ADR-0002** UI: React + Vite + TypeScript.
 - **ADR-0017** accepted 2026-12-16, with the required follow-up that a triage pass claims its rows (done).
+- **CR-009** accepted 2026-12-16: routing-rate target relative to the gold `needs_human` share (+10 points); catch ≥ 0.8 kept; scoped two-call trial (PRD S1 v0.7).
 - **ADR-0016** accepted with conditions and **ADR-0018** accepted (2026-12-16): any third-party model call goes through a fail-closed redaction layer (typed consistent tokens, secrets never restored, code stripped, outgoing-payload check); re-identification only locally into drafts; work instance also needs `ApprovedEndpoints`.
 - **ADR-0017** accepted 2026-12-16 (with the triage lock).
 - **CR-008** accepted 2026-12-16: "unsure" = `insufficient_info` rules, or confidence below a per-model threshold from the eval, or validation failure / refusal; about 15 new golden cases first; two-call agreement deferred.
@@ -82,7 +83,7 @@ Each line gives what is blocked → the ask → who → by when.
 | Open CRs | none |
 |---|---|
 | Implemented | CR-008 needs_human from rules + per-model threshold (9cb0341; targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
-| Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Accepted, not built | CR-009 relative rate target + scoped two-call trial · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 
