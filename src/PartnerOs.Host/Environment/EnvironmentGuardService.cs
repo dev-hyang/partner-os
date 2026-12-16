@@ -1,4 +1,5 @@
 using PartnerOs.Intake.Contracts;
+using PartnerOs.Triage.Contracts;
 
 namespace PartnerOs.Host.Environment;
 
@@ -19,7 +20,14 @@ internal sealed class EnvironmentGuardService(
         var seedFound = EnvironmentGuard.TryParse(environment, out var kind) && kind == InstanceKind.Work
             && await ProbeFixtureSeedAsync(cancellationToken);
 
-        var violations = EnvironmentGuard.Violations(new GuardInput(environment, sources, seedFound));
+        IReadOnlyList<OutboundModel> models;
+        using (var scope = scopes.CreateScope())
+        {
+            models = scope.ServiceProvider.GetService<IOutboundModels>()?.List() ?? [];
+        }
+
+        var approved = configuration.GetSection("Ai:ApprovedEndpoints").Get<string[]>() ?? [];
+        var violations = EnvironmentGuard.Violations(new GuardInput(environment, sources, seedFound, models, approved));
         if (violations.Count > 0)
         {
             throw new EnvironmentGuardException(string.Join(" ", violations));

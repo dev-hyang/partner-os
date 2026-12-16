@@ -49,8 +49,10 @@ internal sealed record CandidateRef(
     string Id, string Source, string Title, string Excerpt, double Similarity, string Kind, string? Evidence = null);
 
 /// <summary>What the classify step sees of one kept signal. Title and body are untrusted text (ADR-0006).</summary>
+/// <param name="WorkspaceId">Whose redaction map tokens come from (ADR-0018 §2).</param>
 internal sealed record ClassificationRequest(
-    string SignalKey, string Source, string Author, string Title, string Body, IReadOnlyList<CandidateRef> Candidates);
+    string SignalKey, string Source, string Author, string Title, string Body, IReadOnlyList<CandidateRef> Candidates,
+    Guid WorkspaceId = default);
 
 internal sealed record DependencyHint(string Service, DependencyDirection Direction, string Contract, string Reason);
 
@@ -86,9 +88,19 @@ internal sealed record ClassificationResult(
     Classification? Classification,
     string? NeedsHumanReason,
     IReadOnlyList<CallUsage> Calls,
-    string PromptVersion)
+    string PromptVersion,
+    RedactionSummary? Redaction = null)
 {
     public decimal? CostUsd => Calls.Any(c => c.CostUsd is null) ? null : Calls.Sum(c => c.CostUsd ?? 0);
+}
+
+/// <summary>
+/// What the redaction layer replaced for one signal (ADR-0018 §8): counts per kind and the number of credentials.
+/// Never values. Null when the call did not go through the layer.
+/// </summary>
+internal sealed record RedactionSummary(IReadOnlyDictionary<string, int> Counts, int Secrets)
+{
+    public static RedactionSummary None { get; } = new(new Dictionary<string, int>(), 0);
 }
 
 /// <summary>Why a signal needs a human (PRD S1 US-2, CR-008). The run log and the eval group by these codes.</summary>
@@ -102,6 +114,12 @@ internal static class Reasons
 
     /// <summary>Followed by ":&lt;category&gt;".</summary>
     public const string Refused = "refused";
+
+    /// <summary>A value was still in the outgoing payload, or redaction failed: nothing was sent (ADR-0018 §5).</summary>
+    public const string RedactionBlocked = "redaction_blocked";
+
+    /// <summary>More than half of the signal is code: not sent (ADR-0018 §5).</summary>
+    public const string CodeHeavy = "code_heavy";
 
     /// <summary>The code before any ":detail".</summary>
     public static string Code(string reason)

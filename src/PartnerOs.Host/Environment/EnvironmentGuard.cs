@@ -1,4 +1,5 @@
 using PartnerOs.Intake.Contracts;
+using PartnerOs.Triage.Contracts;
 
 namespace PartnerOs.Host.Environment;
 
@@ -10,10 +11,17 @@ internal enum InstanceKind
 
 internal sealed record ConfiguredSource(string Name, string Kind);
 
-internal sealed record GuardInput(string? Environment, IReadOnlyList<ConfiguredSource> Sources, bool FixtureSeedFound);
+internal sealed record GuardInput(
+    string? Environment,
+    IReadOnlyList<ConfiguredSource> Sources,
+    bool FixtureSeedFound,
+    IReadOnlyList<OutboundModel>? Models = null,
+    IReadOnlyList<string>? ApprovedEndpoints = null);
 
 /// <summary>
-/// The PARTNEROS_ENV guard (ADR-0011 §5): demo runs on fixtures only, and work never sees the fixture seed.
+/// The PARTNEROS_ENV guard (ADR-0011 §5): demo runs on fixtures only, and work never sees the fixture seed. In work,
+/// every model endpoint off the device must be behind the redaction layer and on the instance's approved list
+/// (ADR-0016, ADR-0018 §1).
 /// Pure function so every rule is unit-tested; <see cref="EnvironmentGuardService"/> feeds it at startup.
 /// </summary>
 internal static class EnvironmentGuard
@@ -58,7 +66,25 @@ internal static class EnvironmentGuard
             violations.Add("work database contains fixture (demo seed) signals.");
         }
 
+        violations.AddRange(OutboundViolations(input));
         return violations;
+    }
+
+    private static IEnumerable<string> OutboundViolations(GuardInput input)
+    {
+        var approved = input.ApprovedEndpoints ?? [];
+        foreach (var model in (input.Models ?? []).Where(m => !m.Local))
+        {
+            if (!model.Redacted)
+            {
+                yield return $"work requires the redaction layer for '{model.Role}' (endpoint '{model.Endpoint}'); set Redaction:Enabled.";
+            }
+
+            if (!approved.Contains(model.Endpoint, StringComparer.OrdinalIgnoreCase))
+            {
+                yield return $"endpoint '{model.Endpoint}' ({model.Role}) is not in Ai:ApprovedEndpoints of this instance.";
+            }
+        }
     }
 
     private static bool Assign(InstanceKind value, out InstanceKind kind)

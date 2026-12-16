@@ -12,13 +12,16 @@ internal sealed record EvalOptions(
     /// <summary>A catalog id for the embedding role (ADR-0008), for example multilingual-e5-small.</summary>
     public string? EmbeddingModel { get; init; }
 
+    /// <summary>s1 only: false runs without the redaction layer, for the on/off comparison (ADR-0018 §9).</summary>
+    public bool Redaction { get; init; } = true;
+
     /// <summary>models only: send one tiny request to each enabled chat model.</summary>
     public bool Probe { get; init; }
 
     public const string Usage =
         "Usage: PartnerOs.Eval s1 [--out <dir>] [--baseline <report.json>] [--duplicate-threshold <0..1>]\n" +
         "                         [--model <catalog id>] [--effort low|medium|high|xhigh|max] [--embedding-model <catalog id>]\n" +
-        "                         [--settings <ai.json>]\n" +
+        "                         [--settings <ai.json>] [--redaction on|off]\n" +
         "       PartnerOs.Eval models [--probe] [--settings <ai.json>]\n" +
         "  Models come from the catalog (Ai section of src/PartnerOs.Host/appsettings.json, overridden by\n" +
         "  %USERPROFILE%\\.partner-os\\ai.json). Without --model the classifier role's model is used (fake by default).\n" +
@@ -51,11 +54,18 @@ internal sealed record EvalOptions(
             return (null, "--effort must be one of " + string.Join(", ", Efforts) + ".");
         }
 
+        var redaction = Option(args, "--redaction") ?? "on";
+        if (redaction is not ("on" or "off"))
+        {
+            return (null, "--redaction must be on or off.");
+        }
+
         var options = new EvalOptions(args[0], Option(args, "--out"), Option(args, "--baseline"), threshold, Option(args, "--model"), effort)
         {
             Settings = Option(args, "--settings"),
             EmbeddingModel = Option(args, "--embedding-model"),
             Probe = args.Contains("--probe"),
+            Redaction = redaction == "on",
         };
         return (options, null);
     }

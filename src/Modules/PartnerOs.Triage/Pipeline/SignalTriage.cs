@@ -82,7 +82,7 @@ internal sealed class SignalTriage(
         ClassificationResult result;
         try
         {
-            result = await classifier.ClassifyAsync(TriageMapping.ToRequest(signal), ct).ConfigureAwait(false);
+            result = await classifier.ClassifyAsync(TriageMapping.ToRequest(signal, workspaceId), ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -91,7 +91,8 @@ internal sealed class SignalTriage(
         }
 
         var totals = TriageMapping.Totals(result);
-        tally.Add(totals);
+        tally.Add(totals, result.Redaction);
+        record.FlagSecrets(result.Redaction?.Secrets ?? 0);
         if (result is { Status: ClassificationStatus.Classified, Classification: { } value })
         {
             record.Classify(TriageMapping.ToFields(value, signal), totals, now);

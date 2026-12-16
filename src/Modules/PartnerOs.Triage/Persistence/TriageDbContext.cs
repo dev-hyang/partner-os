@@ -15,6 +15,10 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
 
     public DbSet<Relation> Relations => Set<Relation>();
 
+    public DbSet<RedactionMapRecord> RedactionMap => Set<RedactionMapRecord>();
+
+    public DbSet<SecretFingerprintRecord> SecretFingerprints => Set<SecretFingerprintRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -57,6 +61,23 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
             entity.HasOne<Candidate>().WithMany().HasForeignKey(r => r.CandidateId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(r => new { r.CandidateId, r.Kind, r.RelatedRef }).IsUnique();
             entity.HasIndex(r => r.WorkspaceId);
+        });
+        modelBuilder.Entity<RedactionMapRecord>(entity =>
+        {
+            entity.ToTable("redaction_map");
+            entity.HasKey(r => new { r.WorkspaceId, r.Token });
+            entity.Property(r => r.Token).HasMaxLength(40);
+            entity.Property(r => r.Kind).HasMaxLength(20);
+            entity.Property(r => r.Value).HasMaxLength(RedactionMapRecord.MaxValue);
+        });
+        modelBuilder.Entity<SecretFingerprintRecord>(entity =>
+        {
+            entity.ToTable("secret_fingerprints");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.SignalKey).HasMaxLength(200);
+            entity.Property(r => r.Kind).HasMaxLength(40);
+            entity.Property(r => r.Fingerprint).HasMaxLength(80);
+            entity.HasIndex(r => new { r.WorkspaceId, r.SignalKey, r.Fingerprint }).IsUnique();
         });
     }
 }

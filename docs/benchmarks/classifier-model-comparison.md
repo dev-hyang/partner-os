@@ -131,6 +131,25 @@ The report records request precision and recall, type and urgency accuracy, depe
 
 If Opus is chosen, the request must also send server-side `fallbacks` (ADR-0015 §6). That needs the SDK's beta messages endpoint, so it is a follow-up for that case. Haiku has no server-side fallback, and a refusal goes to `needs_human`.
 
+## ADR-0018: redaction on vs off (2026-12-16)
+
+`qwen3.8-27b`, prompt `s1-classify-v3`, MiniLM at 0.60, 86 signals, two runs each (`--redaction on|off`). With redaction on the model sees typed tokens instead of names, addresses, numbers, credentials and code.
+
+| Metric (all) | on, run 1 | on, run 2 | off, run 1 | off, run 2 |
+|---|---|---|---|---|
+| Request precision / recall | 0.944 / 0.971 | 0.944 / 0.971 | 0.958 / 0.986 | 0.944 / 0.971 |
+| Type accuracy | 0.739 | 0.725 | 0.725 | 0.696 |
+| Urgency accuracy | 0.507 | 0.522 | 0.522 | 0.522 |
+| Dedupe pairwise F1 (holdout) | 0.870 (0.800) | 0.909 (0.889) | 0.909 (0.889) | 0.909 (0.889) |
+| Dependency recall | 0.815 | 0.852 | 0.889 | 0.889 |
+| needs_human caught | 0.588 | 0.588 | 0.529 | 0.529 |
+| `redaction_leaks` (49 seeded values) | 0 | 0 | 46 | 46 |
+
+- Precision, recall, type and urgency move within the run-to-run spread. The one dedupe dip (holdout 0.800, run 1 with redaction on) is the borderline `tracker:t08` link, which also flipped in 1 of 9 earlier runs without redaction.
+- Dependency recall is 0.04–0.07 lower with redaction on in both runs. It is the one metric that may be a real cost; watch it when more runs exist.
+- `needs_human` caught rises because `mr:m16` (mostly a diff) is routed `code_heavy` without a call. No signal was `redaction_blocked`.
+- The six new cases classify the same type both ways, except `chat:c24` (a credential rotation): `chore` with redaction (gold) and `bug` without.
+
 ## Not built yet
 
 - **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).

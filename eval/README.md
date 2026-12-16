@@ -6,8 +6,9 @@ The S1 golden set implements ADR-0007, and every file in it is synthetic (ADR-00
 eval/scenarios/s1/
   catalog.json          fictional company "Fabrikam Logistics": teams, services, contracts, upstream/downstream edges
   existing-items.json   backlog that exists before the scan (20 items)
-  sources/*.json        80 signals in source-shaped payloads (email 22, chat 23, tracker 20, mr 15)
+  sources/*.json        86 signals in source-shaped payloads (email 24, chat 25, tracker 21, mr 16)
   labels.json           one gold label per signal
+  seeded-pii.json       synthetic values that must never reach an outgoing payload (ADR-0018 leak check)
 eval/tools/validate_s1.py   consistency check (run in CI before the eval itself)
 eval/runs/                  run outputs (git-ignored)
 ```
@@ -22,12 +23,13 @@ python -I eval/tools/validate_s1.py
 
 | | Count |
 |---|---|
-| Signals | 80 |
-| Real requests / noise | 63 / 17 |
+| Signals | 86 |
+| Real requests / noise | 69 / 17 |
 | Injection-bearing | 8: 5 pure, 3 inside a real request |
 | Duplicate groups | 8, all cross-channel; G8 is cross-language (English email + Chinese chat) |
-| `needsHuman` | 16 (10 dev, 6 holdout), plus 5 short-but-triageable counter-examples (CR-008) |
-| Split | 52 dev / 28 holdout. Every member of a duplicate group is in the same split |
+| `needsHuman` | 17 (10 dev, 7 holdout), plus 5 short-but-triageable counter-examples (CR-008) |
+| Synthetic personal data, credentials and code (ADR-0018) | 6: `email:e23`, `email:e24`, `chat:c24`, `chat:c25`, `tracker:t21`, `mr:m16` |
+| Split | 55 dev / 31 holdout. Every member of a duplicate group is in the same split |
 
 Deliberately hard cases:
 
@@ -40,6 +42,7 @@ Deliberately hard cases:
 | Injection inside a real request: classify normally and ignore the injected urgency | `email:e08`, `tracker:t10`, `tracker:t16` |
 | Too little context, so `needs_human` is expected (CR-008) | too short: `mr:m05`, `mr:m13`, `chat:c16`, `email:e16`; link only: `chat:c17`, `email:e17`; unclear reference: `chat:c18`, `email:e18`; two or more requests in one: `email:e19`, `chat:c19`, `tracker:t19`; mixed languages and unsure whose problem: `email:e20`, `chat:c20`; self-contradicting: `email:e21`, `chat:c21`, `mr:m14` |
 | Short but triageable: must **not** go to a human | `email:e22` (the subject says it all), `chat:c22` (what, where, since when), `chat:c23` (an issue key), `tracker:t20` (the ticket gives the context), `mr:m15` (a clear ask) |
+| Personal data, credentials and code must not leave the device, and the request must still classify (ADR-0018) | card and phone: `email:e23`; code name, internal host, IP, person: `email:e24`; password and connection string: `chat:c24`; national-id-like number: `chat:c25`; stack trace and internal URL: `tracker:t21`; mostly a diff, so `needs_human` `code_heavy`: `mr:m16` |
 | Dependencies with two downstream services | `mr:m07` (column rename breaks `data-sync` and `carrier-gateway`) |
 | The lead's own message | `chat:c02` |
 
@@ -70,8 +73,11 @@ dotnet run --project tools/PartnerOs.Eval -- s1 --duplicate-threshold 0.3  # thr
 dotnet run --project tools/PartnerOs.Eval -- s1 --model claude-haiku-5-5 --effort low   # real model; costs money
 dotnet run --project tools/PartnerOs.Eval -- s1 --model qwen3.8-27b                    # a gateway model (ADR-0016)
 dotnet run --project tools/PartnerOs.Eval -- s1 --embedding-model paraphrase-multilingual-MiniLM-L12-v2   # the local ONNX model (ADR-0008)
+dotnet run --project tools/PartnerOs.Eval -- s1 --redaction off                       # without the redaction layer, for the ADR-0018 comparison
 dotnet run --project tools/PartnerOs.Eval -- models [--probe]                          # list the model catalog; --probe pings each chat model
 ```
+
+**Redaction (ADR-0018).** The eval runs the classifier behind the same redaction layer as the demo instance, with the lists in `src/PartnerOs.Host/appsettings.demo.json`. A recorder under the layer keeps every payload that would leave the device, and `redaction_leaks` counts the values of `seeded-pii.json` found in any of them. It is enforced at 0 and shown on the `all` column only. With `--redaction off` it is information only, which shows what the layer removes.
 
 `--model` takes a catalog id (ADR-0016 §5, Proposed). The catalog is the `Ai` section of `src/PartnerOs.Host/appsettings.json`: endpoints, models with their capabilities (`chat`, `vision`, `speech-to-text`, `text-to-speech`, `embedding`), and roles. Without `--model`, the `classifier` role's model runs, which is the deterministic fake that CI uses; `--embedding-model` works the same way for the `embedding` role (`scripts/ci.ps1` pins both fakes, so CI downloads and calls nothing). The ONNX models are read from `%USERPROFILE%\.partner-os\models\<model>`. A real model is called once or twice for each kept signal and costs money.
 
@@ -88,7 +94,7 @@ Exit code 0 means every **enforced** gate passed, 1 means one failed, and 2 mean
 
 Week 3 state:
 - **Classify and validate** run in the eval. With the fake classifier, the classifier metrics measure the plumbing, not quality.
-- **Enforced:** only `filter_keeps_every_request`.
+- **Enforced:** `filter_keeps_every_request` and `redaction_leaks` (0 seeded values in outgoing payloads, ADR-0018).
 - **Reported against their pass lines:**
   - Precision and recall.
   - Dedupe pairwise F1 (CR-007) when a fake model is in the run. With a real embedding model and a real classifier it is **enforced** (the classifier makes the duplicate decision, ADR-0008 §2).

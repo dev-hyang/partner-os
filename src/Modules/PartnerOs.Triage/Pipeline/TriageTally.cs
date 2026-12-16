@@ -1,3 +1,4 @@
+using PartnerOs.Triage.Classification;
 using PartnerOs.Triage.Contracts;
 using PartnerOs.Triage.Domain;
 
@@ -7,6 +8,7 @@ namespace PartnerOs.Triage.Pipeline;
 internal sealed class TriageTally(long usedToday)
 {
     private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> redacted = new(StringComparer.Ordinal);
     private decimal? cost = 0;
 
     public long UsedToday { get; private set; } = usedToday;
@@ -27,9 +29,15 @@ internal sealed class TriageTally(long usedToday)
 
     public long Tokens { get; private set; }
 
-    public void Add(CallTotals totals)
+    /// <param name="redaction">What the redaction layer replaced (ADR-0018 §8): counts only, summed per kind.</param>
+    public void Add(CallTotals totals, RedactionSummary? redaction = null)
     {
         ArgumentNullException.ThrowIfNull(totals);
+        foreach (var (kind, count) in redaction?.Counts ?? new Dictionary<string, int>())
+        {
+            redacted[kind] = redacted.GetValueOrDefault(kind) + count;
+        }
+
         Sent++;
         Tokens += totals.Tokens;
         UsedToday += totals.Tokens;
@@ -65,5 +73,5 @@ internal sealed class TriageTally(long usedToday)
 
     /// <param name="pending">Signals of the workspace still pending after the call.</param>
     public TriageResult ToResult(int pending) => new(
-        Sent, Classified, NeedsHuman, pending, BudgetReached, Tokens, cost ?? 0, Opened, Linked, NotRequests, failures);
+        Sent, Classified, NeedsHuman, pending, BudgetReached, Tokens, cost ?? 0, Opened, Linked, NotRequests, failures, redacted);
 }

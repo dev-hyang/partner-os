@@ -74,9 +74,10 @@ internal sealed record EvalReport(
         md.AppendLine();
         md.AppendLine("| Metric | Pass line | Gate | " + string.Join(" | ", Splits.Select(s => $"{s.Split} (n={s.Scenarios})")) + " | Note |");
         md.AppendLine("|---|---|---|" + string.Concat(Splits.Select(_ => "---|")) + "---|");
-        foreach (var metric in Splits[0].Metrics)
+        // A metric over the whole run (redaction_leaks) is only on "all"; the other splits show a dash.
+        foreach (var metric in Splits[^1].Metrics)
         {
-            var values = Splits.Select(s => Cell(s.Metrics.Single(m => m.Name == metric.Name)));
+            var values = Splits.Select(s => s.Metrics.SingleOrDefault(m => m.Name == metric.Name) is { } m ? Cell(m) : "—");
             md.AppendLine(CultureInfo.InvariantCulture,
                 $"| {metric.Name} | {Line(metric)} | {Mode(metric.Mode)} | {string.Join(" | ", values)} | {Splits[^1].Metrics.Single(m => m.Name == metric.Name).Note} |");
         }

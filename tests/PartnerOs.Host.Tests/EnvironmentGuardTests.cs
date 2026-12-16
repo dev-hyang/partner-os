@@ -1,4 +1,5 @@
 using PartnerOs.Host.Environment;
+using PartnerOs.Triage.Contracts;
 
 namespace PartnerOs.Host.Tests;
 
@@ -52,5 +53,28 @@ public sealed class EnvironmentGuardTests
     public void Work_with_real_sources_and_no_seed_starts()
     {
         Assert.Empty(EnvironmentGuard.Violations(new GuardInput("work", [Mcp], false)));
+    }
+
+    [Theory]
+    [InlineData(true, true, 0)]
+    [InlineData(false, true, 1)]
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 2)]
+    public void Work_sends_off_the_device_only_redacted_and_to_an_approved_endpoint(bool redacted, bool approved, int expected)
+    {
+        var model = new OutboundModel("classifier", "gateway", "openai-compatible", Local: false, Redacted: redacted);
+        var input = new GuardInput("work", [Mcp], false, [model], approved ? ["Gateway"] : []);
+
+        Assert.Equal(expected, EnvironmentGuard.Violations(input).Count);
+    }
+
+    [Fact]
+    public void Local_models_and_the_demo_instance_need_no_approval()
+    {
+        var fake = new OutboundModel("classifier", "fake", "fake", Local: true, Redacted: false);
+        var remote = new OutboundModel("classifier", "gateway", "openai-compatible", Local: false, Redacted: false);
+
+        Assert.Empty(EnvironmentGuard.Violations(new GuardInput("work", [Mcp], false, [fake], [])));
+        Assert.Empty(EnvironmentGuard.Violations(new GuardInput("demo", [Fixture], false, [remote], [])));
     }
 }

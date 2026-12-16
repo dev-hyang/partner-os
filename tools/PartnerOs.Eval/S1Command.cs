@@ -24,8 +24,9 @@ internal static class S1Command
         var gold = GoldLabels.Load(Path.Combine(scenario, "labels.json"));
         var services = ServiceCatalog.Load(Path.Combine(scenario, "catalog.json"));
         var settings = ClassifierModel.Options(catalog, options.Model, options.Effort);
-        using var chat = ClassifierModel.Client(settings);
-        var classifier = new SignalClassifier(chat, new ClassifierPrompt(services), new ClassificationValidator(services), settings);
+        using var provider = ClassifierModel.Client(settings);
+        var redaction = RedactionRun.Wrap(root, provider, options.Redaction);
+        var classifier = new SignalClassifier(redaction.Client, new ClassifierPrompt(services), new ClassificationValidator(services), settings);
 
         using var embedder = EmbeddingModel.Generator(catalog, options.EmbeddingModel);
         var run = await EvalPipeline.RunAsync(Path.Combine(scenario, "sources"), matching, embedder, classifier, Name(settings), ct);
@@ -39,10 +40,15 @@ internal static class S1Command
 
         var realModels = run.EmbeddingModel != HashingEmbeddingGenerator.ModelId && settings.Provider != "fake";
         var splits = Metrics.Splits.Select(s => Metrics.Score(s, gold, byId, realModels)).ToList();
+
+        // The leak check covers every payload of the run, so it is reported once, on "all" (ADR-0018 §9).
+        var leaks = redaction.Leaks(Path.Combine(scenario, "seeded-pii.json"));
+        splits[^1] = splits[^1] with { Metrics = [.. splits[^1].Metrics, leaks] };
         var baseline = options.Baseline is null
             ? null
             : JsonSerializer.Deserialize<EvalReport>(await File.ReadAllTextAsync(options.Baseline, ct), EvalReport.Json)?.Predictions;
-        var report = new EvalReport("s1", ranAt, run.EmbeddingModel, run.ClassifierModel, splits, run.Predictions, EvalReport.Diff(run.Predictions, baseline));
+        var classifierName = run.ClassifierModel + (redaction.Enabled ? string.Empty : ", redaction off");
+        var report = new EvalReport("s1", ranAt, run.EmbeddingModel, classifierName, splits, run.Predictions, EvalReport.Diff(run.Predictions, baseline));
 
         Directory.CreateDirectory(output);
         await File.WriteAllTextAsync(Path.Combine(output, "report.json"), JsonSerializer.Serialize(report, EvalReport.Json), ct);

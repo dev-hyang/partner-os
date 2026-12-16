@@ -68,6 +68,13 @@ internal sealed partial class RunEventWriter(SchedulingDbContext db, IClock cloc
         StepCompleted(run, source, new ScanStepReport(ScanSteps.Classify, result.Sent, classify));
         StepCompleted(run, source, new ScanStepReport(ScanSteps.Group, result.CandidatesOpened + result.SignalsLinked,
             new Dictionary<string, int>(StringComparer.Ordinal) { ["opened"] = result.CandidatesOpened, ["linked"] = result.SignalsLinked }));
+        if (result.Redacted is { Count: > 0 } redacted)
+        {
+            // Counts per kind only (ADR-0018 §8); the values never reach the run log.
+            var counts = string.Join(", ", redacted.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => Invariant($"{r.Key}={r.Value}")));
+            Add(run, RunEventLevel.Info, RunStep.Classify, source, "redacted: " + counts);
+        }
+
         if (result.BudgetReached)
         {
             Add(run, RunEventLevel.Warn, RunStep.Classify, source,

@@ -59,3 +59,21 @@ Every call to a model endpoint outside the device goes through a redaction layer
 - The leak check finds a seeded value in an outgoing payload, or a real value is found in the gateway request log during a manual audit.
 - Classification accuracy with redaction on drops by more than the eval's run-to-run spread.
 - Most work signals end as `redaction_blocked` or `code_heavy`, so the layer blocks more than it protects.
+
+## Implementation (S1 build, 2026-12-16)
+
+Built in `src/Modules/PartnerOs.Triage/Redaction/`. What the code does where the decision leaves room, and where it narrows the decision:
+
+- **Where redaction happens.** The classifier redacts the structured request (author, title, body, each candidate's title, excerpt and evidence) with one session per call, before the prompt is built, so the signal and its candidates share tokens. Signal ids, sources and matcher scores are not personal data and stay. `RedactingChatClient` then rescans the final payload (system prompt and messages) with the pattern detectors. A caller that does not redact first has its user messages redacted by the decorator itself. Streaming is refused through the layer.
+- **Wrapped in the demo too.** With `Redaction:Enabled` (default true) every classifier client is wrapped, the in-process fake included, so CI and the eval measure the same path a real endpoint takes. The work instance refuses to start when a non-local endpoint is unwrapped or missing from `Ai:ApprovedEndpoints` (`EnvironmentGuard`, through Triage's `IOutboundModels` contract).
+- **Token kinds.** The seven kinds of §2, plus `[PROJECT_n]` for code names, which §3 lists as a list detector but §2 gives no kind. IP addresses become `[HOST_n]`. A URL with an issue or MR key renders as `[URL_2: INT-104]` or `[URL_3: !17]`. Numbers continue per workspace and kind from `triage.redaction_map`; the triage lock (ADR-0017) serializes writers, and the primary key (workspace, token) backs it up.
+- **People.** The author becomes a person token. A handle of two or more parts (`sam.ortiz`, or the local part of an address) also yields "Sam Ortiz" and "Sam" as aliases, so signatures and mentions get the same token, and later signals reuse it from the map. A one-word handle (`ops`, `support`) gets a token but no aliases: it is usually a role mailbox, and its words must stay words. One-word aliases match case-sensitively. Configured lists live in `Redaction:Lists` (People, Customers, Projects, Hosts, Domains); the demo lists of the synthetic names are in `appsettings.demo.json`.
+- **Secrets.** `[SECRET]`, no map entry; `triage.secret_fingerprints` keeps (workspace, signal key, kind, truncated SHA-256) and `classifications.secrets_shared` flags the signal. Migration `RedactionMap`.
+- **Fail closed.** A redactor error → `needs_human` `redaction_blocked:error`; something left in the payload → `redaction_blocked:<kinds>` (kinds only); more than `Redaction:CodeHeavyRatio` (0.5) of the body replaced by `[CODE…]` → `code_heavy`. None of them calls the model.
+- **Audit.** Per-kind counts on the classify span (`partneros.redaction.<kind>`) and summed per source in the run log (`redacted: email=2, person=5, secret=1`). Values never.
+- **Eval.** Six golden cases carry synthetic card, phone, national-id, credential, host, code-name and code content (`email:e23`, `e24`, `chat:c24`, `c25`, `tracker:t21`, `mr:m16`, the last one expected `code_heavy`). `eval/scenarios/s1/seeded-pii.json` lists the seeded values; `redaction_leaks` counts those found in any recorded outgoing payload and is enforced at 0. `--redaction off` gives the comparison run (`docs/benchmarks/classifier-model-comparison.md`).
+- **Not built yet.**
+  - The focus flag of §2: there is no focus-people list yet.
+  - Row-level security on `triage.redaction_map`: no table has RLS policies yet (ADR-0014 puts them in week 4, with auth); the table carries `workspace_id` for it.
+  - Re-identification (§7): with the review UI and S4.
+- **Known limits.** Names in free text that are on no list and are no author pass through, as the residual-risk consequence says. As §5 says, the rescan uses the pattern detectors; list values (people, customers, hosts, code names) are replaced in the first pass only, and the eval's leak check covers them.

@@ -8,6 +8,7 @@ using PartnerOs.Triage.Classification;
 using PartnerOs.Triage.Contracts;
 using PartnerOs.Triage.Persistence;
 using PartnerOs.Triage.Pipeline;
+using PartnerOs.Triage.Redaction;
 
 namespace PartnerOs.Triage;
 
@@ -35,16 +36,39 @@ public static class TriageModule
             options.InsufficientInfoMinWords = configuration.GetValue($"{ClassifierOptions.Section}:InsufficientInfoMinWords", options.InsufficientInfoMinWords);
             return options;
         });
+        AddRedaction(services, configuration);
         services.AddSingleton(p =>
         {
             var settings = p.GetRequiredService<ClassifierOptions>();
             var services = LoadCatalog(p.GetRequiredService<IOptions<TriageOptions>>().Value, p.GetRequiredService<IHostEnvironment>());
-            return new SignalClassifier(
-                ClassifierModel.Client(settings), new ClassifierPrompt(services), new ClassificationValidator(services), settings);
+            var client = ClassifierModel.Client(settings);
+            var redaction = p.GetRequiredService<RedactionOptions>();
+
+            // ADR-0018 §1: when on, every chat client is wrapped, the in-process fake included, so the eval and CI
+            // measure the same path a real endpoint takes. The work instance refuses to start with it off.
+            if (redaction.Enabled)
+            {
+                client = new RedactingChatClient(client, p.GetRequiredService<OutboundRedactor>(), settings.EndpointName ?? settings.Provider);
+            }
+
+            return new SignalClassifier(client, new ClassifierPrompt(services), new ClassificationValidator(services), settings);
         });
+        services.AddSingleton<IOutboundModels, OutboundModels>();
         services.AddScoped<ITriageLock, PostgresTriageLock>();
         services.AddScoped<ISignalTriage, SignalTriage>();
         return services;
+    }
+
+    private static void AddRedaction(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(_ =>
+        {
+            var options = new RedactionOptions();
+            configuration.GetSection(RedactionOptions.Section).Bind(options);
+            return options;
+        });
+        services.AddSingleton<IRedactionMapStore, DatabaseRedactionMapStore>();
+        services.AddSingleton<OutboundRedactor>();
     }
 
     private static IReadOnlyList<CatalogService> LoadCatalog(TriageOptions options, IHostEnvironment host) =>

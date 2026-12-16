@@ -59,6 +59,12 @@ internal sealed class SignalClassification
     /// <summary>The model's own 0–1 confidence (US-2); below the threshold the signal needs a human.</summary>
     public double? Confidence { get; private set; }
 
+    /// <summary>
+    /// Credentials found in what this signal sent (ADR-0018 §4): they went out as [SECRET], and only their fingerprints
+    /// are kept. Above 0 the reviewer sees that a credential was shared in a message.
+    /// </summary>
+    public int SecretsShared { get; private set; }
+
     /// <summary>The earlier signal the classifier judged to be the same need.</summary>
     public Guid? DuplicateOf { get; private set; }
 
@@ -80,6 +86,8 @@ internal sealed class SignalClassification
         QueuedAt = now,
         CostUsd = 0,
     };
+
+    public void FlagSecrets(int count) => SecretsShared = Math.Max(SecretsShared, count);
 
     public void Classify(ClassifiedFields fields, CallTotals totals, DateTimeOffset now)
     {

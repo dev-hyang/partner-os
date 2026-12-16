@@ -9,13 +9,13 @@ namespace PartnerOs.Triage.Pipeline;
 internal static class TriageMapping
 {
     /// <summary>Candidates are named to the model by their "source:sourceId" key; only those keys are valid answers.</summary>
-    public static ClassificationRequest ToRequest(SignalForTriage signal)
+    public static ClassificationRequest ToRequest(SignalForTriage signal, Guid workspaceId)
     {
         ArgumentNullException.ThrowIfNull(signal);
         var candidates = signal.Candidates
             .Select(c => new CandidateRef(c.Key, c.Source, c.Title, c.Excerpt, c.Score, c.Kind, c.Evidence))
             .ToList();
-        return new ClassificationRequest(signal.Key, signal.Source, signal.Author, signal.Title, signal.Body, candidates);
+        return new ClassificationRequest(signal.Key, signal.Source, signal.Author, signal.Title, signal.Body, candidates, workspaceId);
     }
 
     public static ClassifiedFields ToFields(ClassificationValue value, SignalForTriage signal)

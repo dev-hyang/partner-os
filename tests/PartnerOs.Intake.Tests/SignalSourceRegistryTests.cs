@@ -25,7 +25,7 @@ public sealed class SignalSourceRegistryTests
         var page = await source.PollAsync(null, TestContext.Current.CancellationToken);
 
         Assert.Equal("email", source.Source);
-        Assert.Equal(22, page.Signals.Count);
+        Assert.Equal(24, page.Signals.Count);
     }
 
     private sealed class TestHost(string root) : IHostEnvironment

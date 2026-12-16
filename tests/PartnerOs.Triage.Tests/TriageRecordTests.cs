@@ -83,7 +83,7 @@ public sealed class TriageRecordTests
         ]);
         var value = new Classification.Classification(true, SignalType.Bug, Urgency.High, null, "Summary", "email:e-3", [], [], InjectionSuspicion.None);
 
-        var request = TriageMapping.ToRequest(signal);
+        var request = TriageMapping.ToRequest(signal, Guid.Empty);
         var fields = TriageMapping.ToFields(value, signal);
 
         var candidate = Assert.Single(request.Candidates);

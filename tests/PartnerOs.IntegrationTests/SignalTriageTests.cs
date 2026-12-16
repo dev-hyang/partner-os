@@ -32,10 +32,13 @@ public sealed class SignalTriageTests(PostgresFixture db)
         var (classifications, candidates, _) = await ReadAsync(services, workspace);
         var kept = summary.Sources.Sum(s => s.New);
         Assert.Equal(kept, classifications.Count);
-        // The fake answers "request" for everything, so the short golden signals are routed by the CR-008 rules.
+        // The fake answers "request" for everything, so the short golden signals are routed by the CR-008 rules, and
+        // the one mostly-diff note is not sent at all (ADR-0018 §5).
         var tooLittle = classifications.Where(c => c.Status == TriageStatus.NeedsHuman).ToList();
         Assert.NotEmpty(tooLittle);
-        Assert.All(tooLittle, c => Assert.StartsWith("insufficient_info:", c.Reason, StringComparison.Ordinal));
+        Assert.All(tooLittle, c => Assert.True(c.Reason!.StartsWith("insufficient_info:", StringComparison.Ordinal) || c.Reason == "code_heavy", c.Reason));
+        Assert.Single(tooLittle, c => c.Reason == "code_heavy");
+        Assert.Equal(1, classifications.Count(c => c.SecretsShared > 0));
         Assert.All(classifications.Except(tooLittle), c => Assert.Equal(TriageStatus.Classified, c.Status));
         Assert.All(classifications, c => Assert.Equal(ClassifierPrompt.Version, c.PromptVersion));
 
@@ -48,6 +51,14 @@ public sealed class SignalTriageTests(PostgresFixture db)
         var events = await EventsAsync(services, summary.RunId);
         Assert.Contains(events, e => e.Step == RunStep.Classify && e.Message.StartsWith("classify:", StringComparison.Ordinal));
         Assert.Contains(events, e => e.Step == RunStep.Group && e.Message.Contains("opened=", StringComparison.Ordinal));
+
+        // ADR-0018 §6, §8: counts in the run log, values only in the workspace's map, never in the log.
+        var redacted = string.Join("\n", events.Where(e => e.Message.StartsWith("redacted:", StringComparison.Ordinal)).Select(e => e.Message));
+        Assert.Contains("person=", redacted, StringComparison.Ordinal);
+        Assert.Contains("secret=", redacted, StringComparison.Ordinal);
+        var mapped = await Db.ScalarAsync(db.ConnectionString, "SELECT count(*) FROM triage.redaction_map WHERE workspace_id = @w", ("w", workspace));
+        Assert.True((long)mapped! > 10);
+        Assert.DoesNotContain(events, e => e.Message.Contains("Northwind", StringComparison.Ordinal) || e.Message.Contains("10.42.7.19", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -81,7 +92,7 @@ public sealed class SignalTriageTests(PostgresFixture db)
         var summary = await ScanAsync(services, workspace, "email");
 
         var classifications = (await ReadAsync(services, workspace)).Classifications;
-        Assert.Equal(3, classifications.Count(c => c.Status == TriageStatus.Classified));
+        Assert.Equal(3, classifications.Count(c => c.Status != TriageStatus.Pending));
         Assert.Equal(summary.Sources[0].New - 3, classifications.Count(c => c.Status == TriageStatus.Pending));
         Assert.Equal(300, summary.Tokens);
         var events = await EventsAsync(services, summary.RunId);

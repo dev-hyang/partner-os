@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using PartnerOs.SharedKernel;
+using PartnerOs.Triage.Redaction;
 
 namespace PartnerOs.Triage.Classification;
 
@@ -19,6 +20,9 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
 
     private const int MaxAttempts = 2;
 
+    /// <summary>The client calls go through, for the start-up check of ADR-0018 §1.</summary>
+    public IChatClient Client => chat;
+
     public async Task<ClassificationResult> ClassifyAsync(ClassificationRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -26,24 +30,77 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
         activity?.SetTag("gen_ai.operation.name", "chat");
         activity?.SetTag("partneros.prompt_version", ClassifierPrompt.Version);
 
-        var messages = new List<ChatMessage> { new(ChatRole.User, ClassifierPrompt.User(request)) };
+        var redacting = chat.GetService<RedactingChatClient>();
+        if (redacting is null)
+        {
+            return Finish(activity, await CallAsync(request, request, null, activity, cancellationToken).ConfigureAwait(false));
+        }
+
+        // ADR-0018: redact before anything is built; the map is saved even when the call is blocked or fails.
+        var session = await redacting.Redactor.BeginAsync(request.WorkspaceId, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var result = await RedactedCallAsync(redacting.Redactor, session, request, activity, cancellationToken).ConfigureAwait(false);
+            return Finish(activity, result with { Redaction = Summary(session, activity) });
+        }
+        finally
+        {
+            await redacting.Redactor.CompleteAsync(session, request.SignalKey, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ClassificationResult> RedactedCallAsync(
+        OutboundRedactor redactor, RedactionSession session, ClassificationRequest request, System.Diagnostics.Activity? activity, CancellationToken ct)
+    {
+        ClassificationRequest outbound;
+        double codeShare;
+        try
+        {
+            (outbound, codeShare) = RequestRedaction.Apply(session, request);
+        }
+#pragma warning disable CA1031 // Fail closed: any redactor fault means nothing is sent.
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            return NeedsHuman($"{Reasons.RedactionBlocked}:error", []);
+        }
+
+        if (codeShare > redactor.Options.CodeHeavyRatio)
+        {
+            return NeedsHuman(Reasons.CodeHeavy, []);
+        }
+
+        try
+        {
+            return await CallAsync(request, outbound, session, activity, ct).ConfigureAwait(false);
+        }
+        catch (RedactionBlockedException blocked)
+        {
+            return NeedsHuman($"{Reasons.RedactionBlocked}:{string.Join("+", blocked.Kinds)}", []);
+        }
+    }
+
+    /// <param name="request">The original request: the rules and the validator read it.</param>
+    /// <param name="outbound">What the model sees (redacted when a session is given).</param>
+    private async Task<ClassificationResult> CallAsync(
+        ClassificationRequest request, ClassificationRequest outbound, RedactionSession? session, System.Diagnostics.Activity? activity, CancellationToken cancellationToken)
+    {
+        var messages = new List<ChatMessage> { new(ChatRole.User, ClassifierPrompt.User(outbound)) };
         var calls = new List<CallUsage>();
-        string reason = Reasons.ValidationFailed;
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
-            var response = await chat.GetResponseAsync(messages, ChatOptions(), cancellationToken).ConfigureAwait(false);
+            var response = await chat.GetResponseAsync(messages, ChatOptions(session), cancellationToken).ConfigureAwait(false);
             calls.Add(Usage(response));
             activity?.SetTag("gen_ai.response.model", response.ModelId);
 
             if (response.FinishReason == ChatFinishReason.ContentFilter)
             {
                 var category = response.AdditionalProperties?.GetValueOrDefault(RefusalCategoryKey)?.ToString() ?? "unknown";
-                return Finish(activity, NeedsHuman($"{Reasons.Refused}:{category}", calls));
+                return NeedsHuman($"{Reasons.Refused}:{category}", calls);
             }
 
             if (response.FinishReason == ChatFinishReason.Length)
             {
-                reason = Reasons.ValidationFailed;
                 continue;
             }
 
@@ -51,14 +108,24 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
             if (value is not null)
             {
                 activity?.SetTag("partneros.classification.confidence", value.Confidence);
-                return Finish(activity, Route(request, value, calls));
+                return Route(request, value, calls);
             }
 
-            reason = Reasons.ValidationFailed;
             activity?.AddEvent(new("validation_failed", tags: new() { ["errors"] = string.Join(",", errors) }));
         }
 
-        return Finish(activity, NeedsHuman(reason, calls));
+        return NeedsHuman(Reasons.ValidationFailed, calls);
+    }
+
+    /// <summary>Counts per kind on the trace (ADR-0018 §8); never values.</summary>
+    private static RedactionSummary Summary(RedactionSession session, System.Diagnostics.Activity? activity)
+    {
+        foreach (var (kind, count) in session.Counts)
+        {
+            activity?.SetTag($"partneros.redaction.{kind}", count);
+        }
+
+        return new RedactionSummary(new Dictionary<string, int>(session.Counts), session.Secrets.Count);
     }
 
     /// <summary>
@@ -75,13 +142,22 @@ internal sealed class SignalClassifier(IChatClient chat, ClassifierPrompt prompt
             : new ClassificationResult(ClassificationStatus.NeedsHuman, value, reason, calls, ClassifierPrompt.Version);
     }
 
-    private ChatOptions ChatOptions() => new()
+    private ChatOptions ChatOptions(RedactionSession? session)
     {
-        ModelId = options.Model,
-        Instructions = prompt.System,
-        MaxOutputTokens = options.MaxOutputTokens,
-        ResponseFormat = ChatResponseFormat.ForJsonSchema(ClassificationSchema.Element, ClassificationSchema.Name),
-    };
+        var chatOptions = new ChatOptions
+        {
+            ModelId = options.Model,
+            Instructions = prompt.System,
+            MaxOutputTokens = options.MaxOutputTokens,
+            ResponseFormat = ChatResponseFormat.ForJsonSchema(ClassificationSchema.Element, ClassificationSchema.Name),
+        };
+        if (session is not null)
+        {
+            chatOptions.AdditionalProperties = new() { [RedactingChatClient.SessionKey] = session };
+        }
+
+        return chatOptions;
+    }
 
     private CallUsage Usage(ChatResponse response)
     {

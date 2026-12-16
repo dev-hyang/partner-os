@@ -135,6 +135,39 @@ namespace PartnerOs.Triage.Persistence.Migrations
                     b.ToTable("candidates", "triage");
                 });
 
+            modelBuilder.Entity("PartnerOs.Triage.Domain.RedactionMapRecord", b =>
+                {
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.Property<string>("Token")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("token");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("value");
+
+                    b.HasKey("WorkspaceId", "Token")
+                        .HasName("pk_redaction_map");
+
+                    b.ToTable("redaction_map", "triage");
+                });
+
             modelBuilder.Entity("PartnerOs.Triage.Domain.Relation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -186,6 +219,49 @@ namespace PartnerOs.Triage.Persistence.Migrations
                         .HasDatabaseName("ix_relations_candidate_id_kind_related_ref");
 
                     b.ToTable("relations", "triage");
+                });
+
+            modelBuilder.Entity("PartnerOs.Triage.Domain.SecretFingerprintRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<string>("SignalKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("signal_key");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_secret_fingerprints");
+
+                    b.HasIndex("WorkspaceId", "SignalKey", "Fingerprint")
+                        .IsUnique()
+                        .HasDatabaseName("ix_secret_fingerprints_workspace_id_signal_key_fingerprint");
+
+                    b.ToTable("secret_fingerprints", "triage");
                 });
 
             modelBuilder.Entity("PartnerOs.Triage.Domain.SignalClassification", b =>
@@ -256,6 +332,10 @@ namespace PartnerOs.Triage.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("reason");
+
+                    b.Property<int>("SecretsShared")
+                        .HasColumnType("integer")
+                        .HasColumnName("secrets_shared");
 
                     b.Property<string>("Service")
                         .HasMaxLength(100)

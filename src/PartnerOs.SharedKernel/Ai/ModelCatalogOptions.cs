@@ -12,6 +12,12 @@ public sealed class ModelCatalogOptions
 
     public Dictionary<string, AiModel> Models { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Endpoint names this instance may send (redacted) content to. Required for every non-local endpoint in the work
+    /// instance, and set only in that instance's own config, never in this repository (ADR-0016, ADR-0018 §1).
+    /// </summary>
+    public List<string> ApprovedEndpoints { get; set; } = [];
+
     /// <summary>Job name (for example <see cref="ModelRoles.Classifier"/>) to catalog model id.</summary>
     public Dictionary<string, string> Roles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
