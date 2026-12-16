@@ -1,0 +1,150 @@
+namespace PartnerOs.Triage.Domain;
+
+internal enum TriageStatus
+{
+    /// <summary>Waiting for classify: new, over the daily budget, or after a failed call.</summary>
+    Pending,
+    Classified,
+    NeedsHuman,
+
+    /// <summary>The signal could not be read (for example no longer kept); never sent to the model.</summary>
+    Skipped,
+}
+
+/// <summary>
+/// The classify outcome for one signal (PRD S1 §7 <c>Classification</c>, ADR-0017 §5). The row exists from the moment the
+/// signal is queued, so a budget stop or a failed call never loses a signal. The signal id is a value from Intake.
+/// </summary>
+internal sealed class SignalClassification
+{
+    public const int MaxSummary = 280;
+    public const int MaxReason = 100;
+
+    private SignalClassification()
+    {
+    }
+
+    public Guid SignalId { get; private set; }
+
+    public Guid WorkspaceId { get; private set; }
+
+    public TriageStatus Status { get; private set; }
+
+    public DateTimeOffset QueuedAt { get; private set; }
+
+    public DateTimeOffset? ClassifiedAt { get; private set; }
+
+    /// <summary>Failed calls so far; at the limit the signal goes to the queue as needs_human.</summary>
+    public int Attempts { get; private set; }
+
+    /// <summary>Exception type of the last failed call; never message text (ADR-0009 §6).</summary>
+    public string? LastError { get; private set; }
+
+    public string? Model { get; private set; }
+
+    public string? PromptVersion { get; private set; }
+
+    public bool? IsRequest { get; private set; }
+
+    public string? Type { get; private set; }
+
+    public string? Urgency { get; private set; }
+
+    public string? Service { get; private set; }
+
+    public string? Summary { get; private set; }
+
+    public string? Injection { get; private set; }
+
+    /// <summary>The earlier signal the classifier judged to be the same need.</summary>
+    public Guid? DuplicateOf { get; private set; }
+
+    /// <summary>"refusal:&lt;category&gt;", "truncated", "invalid_output", "error:&lt;type&gt;" or "signal_unavailable".</summary>
+    public string? Reason { get; private set; }
+
+    public long InputTokens { get; private set; }
+
+    public long OutputTokens { get; private set; }
+
+    /// <summary>Null when a model in the call has no configured price.</summary>
+    public decimal? CostUsd { get; private set; }
+
+    public static SignalClassification Queue(Guid workspaceId, Guid signalId, DateTimeOffset now) => new()
+    {
+        SignalId = signalId,
+        WorkspaceId = workspaceId,
+        Status = TriageStatus.Pending,
+        QueuedAt = now,
+        CostUsd = 0,
+    };
+
+    public void Classify(ClassifiedFields fields, CallTotals totals, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        Complete(TriageStatus.Classified, totals, now);
+        IsRequest = fields.IsRequest;
+        Type = fields.Type;
+        Urgency = fields.Urgency;
+        Service = fields.Service;
+        Summary = fields.Summary.Length > MaxSummary ? fields.Summary[..MaxSummary] : fields.Summary;
+        Injection = fields.Injection;
+        DuplicateOf = fields.DuplicateOf;
+    }
+
+    public void SendToHuman(string reason, CallTotals totals, DateTimeOffset now)
+    {
+        Complete(TriageStatus.NeedsHuman, totals, now);
+        Reason = Clip(reason);
+    }
+
+    /// <summary>Records a failed call; returns true when the attempts are used up and the signal now needs a human.</summary>
+    public bool Fail(string errorType, int maxAttempts, DateTimeOffset now)
+    {
+        Attempts++;
+        LastError = Clip(errorType);
+        if (Attempts < maxAttempts)
+        {
+            return false;
+        }
+
+        SendToHuman($"error:{errorType}", CallTotals.None, now);
+        return true;
+    }
+
+    public void Skip(string reason, DateTimeOffset now)
+    {
+        Status = TriageStatus.Skipped;
+        Reason = Clip(reason);
+        ClassifiedAt = now;
+    }
+
+    private void Complete(TriageStatus status, CallTotals totals, DateTimeOffset now)
+    {
+        if (Status != TriageStatus.Pending)
+        {
+            throw new InvalidOperationException($"Signal {SignalId} is {Status}, not pending.");
+        }
+
+        Status = status;
+        ClassifiedAt = now;
+        Model = totals.Model;
+        PromptVersion = totals.PromptVersion;
+        InputTokens += totals.InputTokens;
+        OutputTokens += totals.OutputTokens;
+        CostUsd = CostUsd is null || totals.CostUsd is null ? null : CostUsd + totals.CostUsd;
+    }
+
+    private static string Clip(string value) => value.Length > MaxReason ? value[..MaxReason] : value;
+}
+
+/// <summary>The validated fields stored for a classified signal, as lower-case codes.</summary>
+internal sealed record ClassifiedFields(
+    bool IsRequest, string Type, string Urgency, string? Service, string Summary, string Injection, Guid? DuplicateOf);
+
+/// <summary>What the model calls for one signal cost.</summary>
+internal sealed record CallTotals(string? Model, string? PromptVersion, long InputTokens, long OutputTokens, decimal? CostUsd)
+{
+    public static readonly CallTotals None = new(null, null, 0, 0, 0);
+
+    public long Tokens => InputTokens + OutputTokens;
+}

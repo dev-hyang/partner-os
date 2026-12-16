@@ -28,7 +28,12 @@ public sealed record SourceScanResult(
     int New,
     int Unchanged,
     int Duplicates,
-    IReadOnlyList<ScanStepReport> Steps);
+    IReadOnlyList<ScanStepReport> Steps,
+    IReadOnlyList<Guid>? KeptSignalIds = null)
+{
+    /// <summary>New signals that passed the filter, in arrival order: what the classify step gets (ADR-0017).</summary>
+    public IReadOnlyList<Guid> Kept => KeptSignalIds ?? [];
+}
 
 /// <summary>One pipeline step of a source scan.</summary>
 /// <param name="Step">One of <see cref="ScanSteps"/>.</param>
@@ -44,4 +49,10 @@ public static class ScanSteps
 
     /// <summary>Embed and match (PRD S1 §5.2 step 3): the breakdown carries duplicate and related counts.</summary>
     public const string Embed = "embed";
+
+    /// <summary>Classify and validate (steps 4–5): classified, needs_human, pending, tokens.</summary>
+    public const string Classify = "classify";
+
+    /// <summary>Group (step 6): candidates opened and signals linked.</summary>
+    public const string Group = "group";
 }

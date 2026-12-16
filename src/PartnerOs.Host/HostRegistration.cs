@@ -23,7 +23,7 @@ internal static class HostRegistration
 
         services.AddPartnerOsPersistence(configuration);
         services.AddIntakeModule(configuration);
-        services.AddTriageModule();
+        services.AddTriageModule(configuration);
         services.AddSchedulingModule(configuration);
         services.AddAccessModule();
         services.AddAuditModule();

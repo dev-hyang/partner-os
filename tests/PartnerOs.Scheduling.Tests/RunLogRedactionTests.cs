@@ -5,6 +5,7 @@ using PartnerOs.Scheduling.Domain;
 using PartnerOs.Scheduling.Persistence;
 using PartnerOs.Scheduling.RunLog;
 using PartnerOs.SharedKernel;
+using PartnerOs.Triage.Contracts;
 
 namespace PartnerOs.Scheduling.Tests;
 
@@ -98,6 +99,41 @@ public sealed class RunLogRedactionTests
 
         var stored = Assert.Single(db.RunEvents.Local);
         Assert.Equal(("other", RunEventLevel.Warn, "Source skipped: already running."), (stored.Source, stored.Level, stored.Message));
+    }
+
+    [Fact]
+    public void Classify_and_group_are_logged_as_counts_with_a_warning_when_the_budget_stops_classification()
+    {
+        var (writer, db, run) = NewWriter();
+        var failures = new Dictionary<string, int> { ["HttpRequestException"] = 1, [Body] = 1 };
+        var result = new TriageResult(5, 3, 1, 7, true, 1200, 0.01m, 2, 1, 1, failures);
+
+        writer.TriageCompleted(run, "email", result);
+
+        var events = db.RunEvents.Local.ToList();
+        Assert.Equal(
+            [
+                (RunStep.Classify, RunEventLevel.Info,
+                    "classify: 5 item(s) (classified=3, error:httprequestexception=1, needs_human=1, not_request=1, other=1, pending=7, tokens=1200)."),
+                (RunStep.Group, RunEventLevel.Info, "group: 3 item(s) (linked=1, opened=2)."),
+                (RunStep.Classify, RunEventLevel.Warn, "Daily token budget reached: 7 signal(s) wait as pending."),
+            ],
+            events.Select(e => (e.Step, e.Level, e.Message)));
+    }
+
+    [Theory]
+    [MemberData(nameof(SecretInputs))]
+    public void A_failed_classify_step_logs_the_exception_type_and_never_a_secret_or_body(string exceptionMessage, string secret)
+    {
+        var (writer, db, run) = NewWriter();
+
+        var described = writer.TriageFailed(run, "email", new HttpRequestException(exceptionMessage));
+
+        var stored = Assert.Single(db.RunEvents.Local);
+        Assert.Equal((RunStep.Classify, RunEventLevel.Error), (stored.Step, stored.Level));
+        Assert.StartsWith("Classify failed: HttpRequestException", stored.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, stored.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, described, StringComparison.Ordinal);
     }
 
     [Fact]

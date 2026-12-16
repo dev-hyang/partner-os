@@ -8,6 +8,7 @@ using PartnerOs.Scheduling;
 using PartnerOs.Scheduling.Contracts;
 using PartnerOs.SharedKernel;
 using PartnerOs.Triage;
+using PartnerOs.Triage.Contracts;
 
 namespace PartnerOs.Architecture.Tests;
 
@@ -23,7 +24,8 @@ internal static class Modules
         typeof(AuditModule).Assembly,
     ];
 
-    public static readonly Assembly[] ContractAssemblies = [typeof(ISignalSource).Assembly, typeof(IScanService).Assembly];
+    public static readonly Assembly[] ContractAssemblies =
+        [typeof(ISignalSource).Assembly, typeof(IScanService).Assembly, typeof(ISignalTriage).Assembly];
 
     public static readonly Assembly SharedKernel = typeof(IClock).Assembly;
 

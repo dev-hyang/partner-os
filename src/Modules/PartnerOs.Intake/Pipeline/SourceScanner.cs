@@ -112,6 +112,14 @@ internal sealed class SourceScanner(
                 db.SignalEmbeddings.Add(
                     SignalEmbedding.Create(workspaceId, processed.SignalId, batch.EmbeddingModel, processed.Vector, clock.UtcNow));
             }
+
+            var rank = 0;
+            foreach (var match in processed.Matches)
+            {
+                var kind = match.Kind == MatchKind.Duplicate ? "duplicate" : "related";
+                db.SignalMatches.Add(SignalMatchRecord.Create(
+                    workspaceId, processed.SignalId, match.SignalId, match.Score, kind, match.Evidence, rank++));
+            }
         }
     }
 
@@ -137,6 +145,7 @@ internal sealed class SourceScanner(
             New: batch.Signals.Count - batch.Dropped,
             Unchanged: poll.Signals.Count - fresh,
             Duplicates: batch.Duplicates,
-            Steps: steps);
+            Steps: steps,
+            KeptSignalIds: batch.Signals.Where(s => s.Filter.Keep).Select(s => s.SignalId).ToList());
     }
 }

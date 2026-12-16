@@ -24,11 +24,11 @@ internal static class ScanCommand
         var scans = scope.ServiceProvider.GetRequiredService<IScanService>();
         var summary = await scans.RunAsync(new ScanNowRequest(Workspaces.Default, sources), CancellationToken.None);
 
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"run {summary.RunId} {summary.Status}"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"run {summary.RunId} {summary.Status} tokens={summary.Tokens} cost_usd={summary.CostUsd:0.######}"));
         foreach (var s in summary.Sources)
         {
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"  {s.Source,-8} {s.Status,-9} fetched={s.Fetched} filtered={s.Filtered} new={s.New} duplicates={s.Duplicates} retries={s.Retries} {s.Error}"));
+                $"  {s.Source,-8} {s.Status,-9} fetched={s.Fetched} filtered={s.Filtered} new={s.New} duplicates={s.Duplicates} needs_human={s.NeedsHuman} retries={s.Retries} {s.Error}"));
         }
 
         tracing?.ForceFlush();

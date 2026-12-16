@@ -190,6 +190,48 @@ namespace PartnerOs.Intake.Persistence.Migrations
                     b.ToTable("signal_embeddings", "intake");
                 });
 
+            modelBuilder.Entity("PartnerOs.Intake.Domain.SignalMatchRecord", b =>
+                {
+                    b.Property<Guid>("SignalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signal_id");
+
+                    b.Property<Guid>("MatchedSignalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("matched_signal_id");
+
+                    b.Property<string>("Evidence")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("evidence");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("double precision")
+                        .HasColumnName("score");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("SignalId", "MatchedSignalId")
+                        .HasName("pk_signal_matches");
+
+                    b.HasIndex("WorkspaceId", "SignalId")
+                        .HasDatabaseName("ix_signal_matches_workspace_id_signal_id");
+
+                    b.ToTable("signal_matches", "intake");
+                });
+
             modelBuilder.Entity("PartnerOs.Intake.Domain.SourceCursor", b =>
                 {
                     b.Property<Guid>("WorkspaceId")
@@ -273,6 +315,16 @@ namespace PartnerOs.Intake.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_signal_embeddings_signals_signal_id");
+                });
+
+            modelBuilder.Entity("PartnerOs.Intake.Domain.SignalMatchRecord", b =>
+                {
+                    b.HasOne("PartnerOs.Intake.Domain.Signal", null)
+                        .WithMany()
+                        .HasForeignKey("SignalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_signal_matches_signals_signal_id");
                 });
 #pragma warning restore 612, 618
         }

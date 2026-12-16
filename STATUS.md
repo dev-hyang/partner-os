@@ -1,13 +1,13 @@
 # Partner OS · Status
 
-> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: classify and validate built; model catalog; real classifier run through a gateway (ADR-0016, Proposed); ONNX embedding model chosen (MiniLM, holdout F1 0.750, below the 0.85 gate); ADR-0008 §3 reference links built, §2 measured; duplicate judge (prompt v2) passes the dedupe gate, holdout F1 0.889
+> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan now runs the whole pipeline (classify, validate, group into Candidates; ADR-0017, Proposed); duplicate judge passes the dedupe gate (holdout F1 0.889); next is the review queue UI
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
 
 | Slice | Progress | State |
 |---|---|---|
-| **S1** Intake & Triage | ▓▓▓▓▓░░░░░ ~45% | Weeks 1–2 ✔. Week 3: classify and validate ✔ (not yet wired into the scan); UI not started |
+| **S1** Intake & Triage | ▓▓▓▓▓▓░░░░ ~55% | Weeks 1–2 ✔. Week 3: pipeline complete in the scan ✔; UI not started |
 | S4a Team Cadence | ░░░░░░░░░░ 0% | PRD + ADR ✔, starts after S1 |
 | S2 Ticket-to-Release | — | Not designed yet |
 | S3 Ops Loop | — | Not designed yet |
@@ -18,7 +18,7 @@
 | Week | Deliverable | State |
 |---|---|---|
 | 1 | ADRs accepted; synthetic fixtures (60 signals + catalog); golden labels; solution skeleton with CI | ✔ (GitHub Actions green) |
-| 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ◐ classify and validate built and in the eval; wiring into the scan is next |
+| 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ✔ (classify, validate and group run in the scan since 2026-12-16) |
 | 3 | Review queue UI; schedules page and run log UI; red-team cases | ◐ started (classifier first) |
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ☐ |
 | 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ☐ |
@@ -34,16 +34,14 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 254 tests):
-- **Classify and validate (ADR-0015):** `SignalClassifier` makes one schema-constrained call with no tools. Validation checks enums, lengths, catalog ids, and that every duplicate id was actually sent. An invalid or cut-off answer is retried once, then becomes `needs_human`; a refusal becomes `needs_human` with its category. Each call records tokens and cost on its trace.
-  - **Spike result:** the SDK's `IChatClient` passes the JSON schema through to `output_config.format`. Effort is set with `RawRepresentationFactory`. Details in `docs/benchmarks/classifier-model-comparison.md`.
-  - The Claude adapter is tested against a stub HTTP handler. No real call has been made yet.
-- **Eval:** now includes the classifier: type and urgency accuracy, dependency recall, injection flagged, injected urgency resisted, needs_human rate and cost per signal. `--model <catalog id> --effort <level>` is ready for the model comparison. The dedupe metric is now pairwise F1 (CR-007), reported until the ONNX model is in.
-- **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, Proposed). All 60 signals: request precision 1.00, recall 0.954, type accuracy 0.744, dependency recall 0.778, injection flagged 1.00, injected urgency resisted 0.667, needs_human 0. Cost not priced yet. Details in `docs/benchmarks/classifier-model-comparison.md`. The key is read at run time from a local file outside the repository and is never stored or printed.
+Week 3 so far (local CI green, 274 tests):
+- **Classify and validate (ADR-0015):** one schema-constrained call with no tools; validation checks enums, lengths, catalog ids and that every duplicate id was sent; invalid or cut-off → one retry, then `needs_human`; a refusal → `needs_human` with its category. The Claude adapter is tested against a stub handler only (no real call yet). The eval scores type, urgency, dependencies, injection, needs_human rate and cost.
+- **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, Proposed): precision 1.00, recall 0.954, type accuracy 0.744, injected urgency resisted 0.667. The key is read at run time from a local file outside the repository and is never stored or printed.
 - **Embedding model (ADR-0008, 2026-12-15):** `OnnxEmbeddingGenerator` runs both candidates in process. Chosen: **`paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60, holdout pairwise F1 0.750** (e5-small: 0.333; fake floor: 0.286). Missed: G5, G8 (cross-language) and G6 (an MR naming its ticket). Details in `docs/benchmarks/embedding-benchmark-proposal.md`. CI keeps the fake embedding (`--embedding-model fake-hashing-v1`).
 - **Reference links (ADR-0008 §3, 2026-12-15):** same thread, issue or MR → duplicate; one signal naming another's key → related, never upgraded by similarity; evidence stored on the match. Stored signals are found by reference through GIN-indexed `text[]` columns (migration `SignalReferences`). Dedupe F1 with MiniLM 0.60: all 0.600 → 0.643, dev and holdout unchanged. §2 hybrid full-text measured, not built: MiniLM already ranks every true partner first, and equal-weight RRF would push G8 to 17th. Details in `docs/benchmarks/embedding-benchmark-proposal.md`.
 - **Duplicate judge (prompt `s1-classify-v2`, 2026-12-16):** candidates now reach the classifier with source, a 400-character excerpt and reference evidence (v1 sent titles only, and a chat title is just its channel); general duplicate-vs-related rules in the system prompt; temperature 0 for the gateway model. `qwen3.8-27b` over the MiniLM candidates: **dedupe F1 dev 0.923, holdout 0.889, all 0.909** in 8 of 9 runs (one run: holdout 0.800, the borderline t08 link). Type accuracy 0.814, dependency recall 0.852, no regressions. The dedupe gate is now enforced when both models are real (CR-007); CI runs both fakes, so it stays reported there.
-- **Model catalog (ADR-0016 §5, 2026-12-15):** endpoints, models (capabilities chat, vision, speech-to-text, text-to-speech, embedding) and roles are configuration (`Ai` section), with a local override in `%USERPROFILE%\.partner-os\ai.json`. `eval models --probe` shows which chat models answer. The classifier takes the `classifier` role; the ONNX generator will take the `embedding` role.
+- **Model catalog (ADR-0016 §5, 2026-12-15):** endpoints, models and roles are configuration (`Ai` section), with a local override in `%USERPROFILE%\.partner-os\ai.json` for the eval. `eval models --probe` shows which chat models answer.
+- **Classify and group in the scan (ADR-0017, Proposed, 2026-12-16):** after each source's scan, Scheduling hands the new signal ids to Triage (`ISignalTriage`, ids in, counts out; text comes from Intake's `ISignalReader`, so no body reaches Scheduling). Each signal is queued `pending`, then classified and grouped in one transaction: a duplicate joins the Candidate of the signal it duplicates, related signals and dependency hints become `Relation`s, `needs_human` opens its own Candidate with no urgency. Daily token budget (`Triage:DailyTokenBudget`, UTC day): over it, signals wait as `pending` and the run log warns. A failed model call keeps the signal pending and ends that call; after 3 attempts it goes to `needs_human`. The run log shows classify and group counts, tokens, cost and `needs_human`. Matcher proposals are now stored (`intake.signal_matches`). Migrations `SignalMatches` (intake) and `ClassifyAndGroup` (triage).
 
 ## Blocked / needs a decision
 
@@ -53,6 +51,7 @@ Each line gives what is blocked → the ask → who → by when.
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | ADR-0008 §2 hybrid full-text + RRF: measured on the golden set, it lowers candidate recall (G8 from 1st to 17th) and fixes no miss | Decide: build it as an add-only lexical channel (never re-ranks semantic candidates), or defer it until a golden case needs it (proposed); either way ADR-0008 §2 wording changes, a requirements-session call | Lead | Before the review queue UI |
+| ADR-0017 classify and group in the scan (Proposed): built, since the PRD fixes the behavior and only the wiring was open | Accept, or say what to change | Requirements session | Before the review queue UI |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login`; `ant` CLI 2.20.0 is installed | Decide: accept ADR-0016 (OpenAI-compatible provider) and compare its model against Claude later, or set up a personal Console account | Lead | Before the classify gates switch on |
 
 ## Decided 2026-12-14 (requirements session)
@@ -65,8 +64,9 @@ Each line gives what is blocked → the ask → who → by when.
 
 ## Next
 
-- Wire classify into the scan: persist the classification on the signal (prompt version, tokens, cost), add a run-log line, enforce the daily token budget, and group into Candidates (step 6).
-- Then the review queue UI (React + Vite, Node 26.15.0 via fnm). After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
+- The review queue UI (React + Vite, Node 26.15.0 via fnm) over Candidates and Relations, with the read API it needs.
+- Gaps found while wiring (build items, no requirement change): US-2 "confidence < 0.6 → needs_human" needs a confidence field in the classifier schema (prompt change, measured with the eval); the Host does not read the local `ai.json` yet, so a scan uses the committed catalog (fake models) unless an instance's `appsettings.<instance>.local.json` sets the `Ai` roles.
+- After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
 
 ## Changes
 

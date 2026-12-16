@@ -5,6 +5,7 @@ using PartnerOs.Intake.Contracts;
 using PartnerOs.Scheduling.Domain;
 using PartnerOs.Scheduling.Persistence;
 using PartnerOs.SharedKernel;
+using PartnerOs.Triage.Contracts;
 
 namespace PartnerOs.Scheduling.RunLog;
 
@@ -45,6 +46,46 @@ internal sealed partial class RunEventWriter(SchedulingDbContext db, IClock cloc
         }
 
         Add(run, RunEventLevel.Info, ToStep(report.Step), source, message.Append('.').ToString());
+    }
+
+    /// <summary>The classify and group steps of one source (ADR-0017 §4): counts, error types and the budget stop.</summary>
+    public void TriageCompleted(ScanRun run, string source, TriageResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var classify = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["classified"] = result.Classified,
+            ["needs_human"] = result.NeedsHuman,
+            ["not_request"] = result.NotRequests,
+            ["pending"] = result.Pending,
+            ["tokens"] = (int)Math.Min(result.Tokens, int.MaxValue),
+        };
+        foreach (var (type, count) in result.Failures)
+        {
+            classify[$"error:{type}"] = count;
+        }
+
+        StepCompleted(run, source, new ScanStepReport(ScanSteps.Classify, result.Sent, classify));
+        StepCompleted(run, source, new ScanStepReport(ScanSteps.Group, result.CandidatesOpened + result.SignalsLinked,
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["opened"] = result.CandidatesOpened, ["linked"] = result.SignalsLinked }));
+        if (result.BudgetReached)
+        {
+            Add(run, RunEventLevel.Warn, RunStep.Classify, source,
+                Invariant($"Daily token budget reached: {result.Pending} signal(s) wait as pending."));
+        }
+        else if (result.Failures.Count > 0)
+        {
+            Add(run, RunEventLevel.Warn, RunStep.Classify, source,
+                Invariant($"A classify call failed: {result.Pending} signal(s) wait as pending for the next run."));
+        }
+    }
+
+    /// <returns>The redacted error, for <see cref="ScanRunSource.Fail"/>.</returns>
+    public string TriageFailed(ScanRun run, string source, Exception error)
+    {
+        var described = DescribeError(error);
+        Add(run, RunEventLevel.Error, RunStep.Classify, source, Invariant($"Classify failed: {described}"));
+        return described;
     }
 
     public void SourceRetrying(ScanRun run, string source, Exception error, int attempt) =>
@@ -92,6 +133,7 @@ internal sealed partial class RunEventWriter(SchedulingDbContext db, IClock cloc
         ScanSteps.Poll => RunStep.Poll,
         ScanSteps.Filter => RunStep.Filter,
         ScanSteps.Embed => RunStep.Embed,
+        ScanSteps.Classify => RunStep.Classify,
         _ => RunStep.Group,
     };
 

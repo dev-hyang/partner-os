@@ -11,6 +11,10 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
 
     public DbSet<Candidate> Candidates => Set<Candidate>();
 
+    public DbSet<SignalClassification> Classifications => Set<SignalClassification>();
+
+    public DbSet<Relation> Relations => Set<Relation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -23,6 +27,36 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
             entity.Property(c => c.PrimaryType).HasMaxLength(20);
             entity.Property(c => c.Urgency).HasMaxLength(20);
             entity.HasIndex(c => new { c.WorkspaceId, c.State });
+            entity.HasIndex(c => c.SignalIds).HasMethod("gin");
+        });
+        modelBuilder.Entity<SignalClassification>(entity =>
+        {
+            entity.ToTable("classifications");
+            entity.HasKey(c => c.SignalId);
+            entity.Property(c => c.Status).HasConversion(new SnakeCaseEnumConverter<TriageStatus>()).HasMaxLength(20);
+            entity.Property(c => c.LastError).HasMaxLength(SignalClassification.MaxReason);
+            entity.Property(c => c.Reason).HasMaxLength(SignalClassification.MaxReason);
+            entity.Property(c => c.Model).HasMaxLength(100);
+            entity.Property(c => c.PromptVersion).HasMaxLength(40);
+            entity.Property(c => c.Type).HasMaxLength(20);
+            entity.Property(c => c.Urgency).HasMaxLength(20);
+            entity.Property(c => c.Service).HasMaxLength(100);
+            entity.Property(c => c.Summary).HasMaxLength(SignalClassification.MaxSummary);
+            entity.Property(c => c.Injection).HasMaxLength(20);
+            entity.Property(c => c.CostUsd).HasPrecision(12, 6);
+            entity.HasIndex(c => new { c.WorkspaceId, c.Status, c.QueuedAt });
+            entity.HasIndex(c => new { c.WorkspaceId, c.ClassifiedAt });
+        });
+        modelBuilder.Entity<Relation>(entity =>
+        {
+            entity.ToTable("relations");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.RelatedRef).HasMaxLength(Relation.MaxRef);
+            entity.Property(r => r.Kind).HasConversion(new SnakeCaseEnumConverter<RelationKind>()).HasMaxLength(20);
+            entity.Property(r => r.Evidence).HasMaxLength(Relation.MaxEvidence);
+            entity.HasOne<Candidate>().WithMany().HasForeignKey(r => r.CandidateId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(r => new { r.CandidateId, r.Kind, r.RelatedRef }).IsUnique();
+            entity.HasIndex(r => r.WorkspaceId);
         });
     }
 }

@@ -10,6 +10,7 @@ using PartnerOs.Intake.Fixtures;
 using PartnerOs.Intake.Matching;
 using PartnerOs.Intake.Persistence;
 using PartnerOs.Intake.Pipeline;
+using PartnerOs.Intake.Reading;
 using PartnerOs.Persistence;
 using PartnerOs.SharedKernel.Ai;
 
@@ -42,6 +43,7 @@ public static class IntakeModule
         });
         services.AddSingleton<SignalBatchProcessor>();
         services.AddScoped<ISourceScanner, SourceScanner>();
+        services.AddScoped<ISignalReader, SignalReader>();
 
         return services;
     }

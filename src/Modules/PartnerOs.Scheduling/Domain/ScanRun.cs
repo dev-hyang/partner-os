@@ -94,6 +94,13 @@ internal sealed class ScanRun
         return run;
     }
 
+    /// <summary>Adds the classify calls of one source to the run's totals (PRD §5.4).</summary>
+    public void AddUsage(long tokens, decimal costUsd)
+    {
+        Tokens = (int)Math.Min((long)Tokens + tokens, int.MaxValue);
+        CostUsd += costUsd;
+    }
+
     public void Finish(ScanRunStatus status, DateTimeOffset now)
     {
         if (Status != ScanRunStatus.Running)

@@ -14,6 +14,7 @@
     <Project Path="src/Modules/PartnerOs.Scheduling.Contracts/PartnerOs.Scheduling.Contracts.csproj" />
     <Project Path="src/Modules/PartnerOs.Intake/PartnerOs.Intake.csproj" />
     <Project Path="src/Modules/PartnerOs.Scheduling/PartnerOs.Scheduling.csproj" />
+    <Project Path="src/Modules/PartnerOs.Triage.Contracts/PartnerOs.Triage.Contracts.csproj" />
     <Project Path="src/Modules/PartnerOs.Triage/PartnerOs.Triage.csproj" />
   </Folder>
   <Folder Name="/tests/">

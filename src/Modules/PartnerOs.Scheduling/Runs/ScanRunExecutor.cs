@@ -5,6 +5,7 @@ using PartnerOs.Scheduling.Domain;
 using PartnerOs.Scheduling.Persistence;
 using PartnerOs.Scheduling.RunLog;
 using PartnerOs.SharedKernel;
+using PartnerOs.Triage.Contracts;
 
 namespace PartnerOs.Scheduling.Runs;
 
@@ -109,11 +110,20 @@ internal sealed class ScanRunExecutor(
         try
         {
             var result = await retry.ExecuteAsync(ct => ScanOnceAsync(request, ct), cancellationToken).ConfigureAwait(false);
-            row.Succeed(new SourceCounts(result.Fetched, result.Filtered, result.New, result.Duplicates, NeedsHuman: 0),
-                result.CursorBefore, result.CursorAfter, retry.Retries);
             foreach (var step in result.Steps)
             {
                 events.StepCompleted(run, source, step);
+            }
+
+            var (triage, error) = await TriageAsync(run, source, result.Kept, cancellationToken).ConfigureAwait(false);
+            if (triage is null)
+            {
+                row.Fail(error ?? "classify failed", retry.Retries);
+            }
+            else
+            {
+                row.Succeed(new SourceCounts(result.Fetched, result.Filtered, result.New, result.Duplicates, triage.NeedsHuman),
+                    result.CursorBefore, result.CursorAfter, retry.Retries);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -129,6 +139,32 @@ internal sealed class ScanRunExecutor(
 
         await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
         return row.Status;
+    }
+
+    /// <summary>
+    /// Classify and group the source's new signals (ADR-0017 §4). Not retried: the scan already stored them, and Triage
+    /// keeps them pending on its side. A null result (with the redacted error) means Triage itself failed, which fails the source.
+    /// </summary>
+    private async Task<(TriageResult? Result, string? Error)> TriageAsync(ScanRun run, string source, IReadOnlyList<Guid> kept, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var triage = scope.ServiceProvider.GetService<ISignalTriage>();
+        if (triage is null)
+        {
+            return (TriageResult.Empty, null);
+        }
+
+        try
+        {
+            var result = await triage.TriageAsync(run.WorkspaceId, kept, cancellationToken).ConfigureAwait(false);
+            run.AddUsage(result.Tokens, result.CostUsd);
+            events.TriageCompleted(run, source, result);
+            return (result, null);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            return (null, events.TriageFailed(run, source, ex));
+        }
     }
 
     /// <summary>Each attempt gets its own scope, so a failed attempt's tracked entities never leak into a retry.</summary>

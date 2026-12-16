@@ -13,6 +13,7 @@
     <ProjectReference Include="..\PartnerOs.Scheduling.Contracts\PartnerOs.Scheduling.Contracts.csproj" />
     <!-- A run calls Intake through its contract only (ADR-0014 §2). -->
     <ProjectReference Include="..\PartnerOs.Intake.Contracts\PartnerOs.Intake.Contracts.csproj" />
+    <ProjectReference Include="..\PartnerOs.Triage.Contracts\PartnerOs.Triage.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Scheduling.Tests" />

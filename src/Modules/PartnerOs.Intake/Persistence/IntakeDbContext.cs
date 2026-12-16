@@ -15,6 +15,8 @@ internal sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options)
 
     public DbSet<SignalEmbedding> SignalEmbeddings => Set<SignalEmbedding>();
 
+    public DbSet<SignalMatchRecord> SignalMatches => Set<SignalMatchRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -60,6 +62,15 @@ internal sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options)
             entity.HasOne<Signal>().WithOne().HasForeignKey<SignalEmbedding>(e => e.SignalId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(e => new { e.WorkspaceId, e.Model });
             entity.HasIndex(e => e.Embedding).HasMethod("hnsw").HasOperators("vector_cosine_ops");
+        });
+        modelBuilder.Entity<SignalMatchRecord>(entity =>
+        {
+            entity.ToTable("signal_matches");
+            entity.HasKey(m => new { m.SignalId, m.MatchedSignalId });
+            entity.Property(m => m.Kind).HasMaxLength(20);
+            entity.Property(m => m.Evidence).HasMaxLength(SignalMatchRecord.MaxEvidenceLength);
+            entity.HasOne<Signal>().WithMany().HasForeignKey(m => m.SignalId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(m => new { m.WorkspaceId, m.SignalId });
         });
     }
 }

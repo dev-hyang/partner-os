@@ -23,7 +23,8 @@ internal sealed class ScanService(ScanQueue queue, ScanRunExecutor executor, Sch
             run.Id, run.Trigger, Snake(run.Status),
             sources.Select(s => new ScanSourceSummary(
                 s.Source, Snake(s.Status),
-                s.Fetched, s.Filtered, s.New, s.Duplicates, s.Retries, s.Error)).ToList());
+                s.Fetched, s.Filtered, s.New, s.Duplicates, s.Retries, s.Error, s.NeedsHuman)).ToList(),
+            run.Tokens, run.CostUsd);
     }
 
     private static string Snake<TEnum>(TEnum value)

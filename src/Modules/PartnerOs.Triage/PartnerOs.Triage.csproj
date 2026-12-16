@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Triage module (schema "triage"): candidates grouped from signals, review state. -->
+  <!-- Triage module (schema "triage"): classifications, candidates grouped from signals, relations, review state. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
@@ -11,6 +11,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
+    <ProjectReference Include="..\PartnerOs.Triage.Contracts\PartnerOs.Triage.Contracts.csproj" />
+    <ProjectReference Include="..\PartnerOs.Intake.Contracts\PartnerOs.Intake.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Triage.Tests" />

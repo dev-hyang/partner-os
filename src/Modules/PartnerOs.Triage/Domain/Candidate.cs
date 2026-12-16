@@ -58,6 +58,28 @@ internal sealed class Candidate
         };
     }
 
+    /// <summary>
+    /// Takes in one member signal's outcome. The first classified signal sets the type; the highest urgency wins. The
+    /// Candidate needs a human only while none of its signals is classified, and then has no urgency (US-2).
+    /// </summary>
+    /// <param name="type">Null when the signal went to needs_human.</param>
+    public void Absorb(string? type, string? urgency, DateTimeOffset now)
+    {
+        if (type is not null)
+        {
+            PrimaryType ??= type;
+            Urgency = Rank(urgency) > Rank(Urgency) ? urgency : Urgency;
+            NeedsHuman = false;
+        }
+        else if (PrimaryType is null)
+        {
+            NeedsHuman = true;
+            Urgency = null;
+        }
+
+        UpdatedAt = now;
+    }
+
     /// <summary>Adds a signal judged to be the same need; adding one twice changes nothing (idempotent).</summary>
     public void LinkSignal(Guid signalId, DateTimeOffset now)
     {
@@ -69,4 +91,13 @@ internal sealed class Candidate
         SignalIds.Add(signalId);
         UpdatedAt = now;
     }
+
+    private static int Rank(string? urgency) => urgency switch
+    {
+        "low" => 1,
+        "normal" => 2,
+        "high" => 3,
+        "critical" => 4,
+        _ => 0,
+    };
 }

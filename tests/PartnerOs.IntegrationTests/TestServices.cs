@@ -65,7 +65,7 @@ internal static class TestServices
             .AddSingleton<IHostEnvironment>(new TestHostEnvironment())
             .AddPartnerOsPersistence(configuration)
             .AddIntakeModule(configuration)
-            .AddTriageModule()
+            .AddTriageModule(configuration)
             .AddSchedulingModule(configuration)
             .AddAccessModule()
             .AddAuditModule();
