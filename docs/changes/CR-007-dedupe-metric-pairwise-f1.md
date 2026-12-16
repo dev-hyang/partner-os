@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Implemented (c74cc85, 2026-12-16) |
 | Raised | 2026-12-14 by build session S1 (week 2) |
 | Decided | 2026-12-14, requirements session |
 | Slice | S1 |
@@ -45,3 +45,7 @@ Applied: PRD S1 v0.5 §4, ADR-0007 §4, `eval/README.md` (Scoring).
 ## Implementation
 
 Build session S1: switch the dedupe gate in `tools/PartnerOs.Eval` from accuracy to F1. Enforce it once the real embedding model (ADR-0008) is installed; until then F1 is reported only. Then set this CR to Implemented with the commit.
+
+Done:
+- The gate is pairwise F1 (week 3). It is **enforced when the run uses a real embedding model and a real classifier**, because the classifier makes the final duplicate decision (ADR-0008 §2); with either fake model in the run it is reported. CI runs both fakes, so CI reports it; a local real-model run below 0.85 fails (exit 1).
+- First enforced result (c74cc85): `qwen3.8-27b` judging MiniLM candidates, holdout F1 0.889 in 8 of 9 runs and 0.800 in one (the gateway is not fully deterministic at temperature 0). Details in `docs/benchmarks/embedding-benchmark-proposal.md` ("Duplicate judge").
