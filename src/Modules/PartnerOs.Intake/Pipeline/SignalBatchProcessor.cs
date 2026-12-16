@@ -69,9 +69,12 @@ internal sealed class SignalBatchProcessor(
             }
 
             var vector = vectors[next++];
-            var candidates = await index.NearestAsync(vector, matcher.ShortlistSize, cancellationToken).ConfigureAwait(false);
-            var processed = new ProcessedSignal(id, signal, decision, vector, matcher.FindMatches(vector, candidates));
-            index.Add(new IndexedVector(id, processed.Key, vector));
+            var references = SignalReferences.Of(signal);
+            var nearest = await index.NearestAsync(vector, matcher.ShortlistSize, cancellationToken).ConfigureAwait(false);
+            var referencing = await index.ReferencingAsync(references, cancellationToken).ConfigureAwait(false);
+            var matches = matcher.FindMatches(vector, references, referencing.Concat(nearest));
+            var processed = new ProcessedSignal(id, signal, decision, vector, matches);
+            index.Add(new IndexedVector(id, processed.Key, vector, references));
             results.Add(processed);
         }
 

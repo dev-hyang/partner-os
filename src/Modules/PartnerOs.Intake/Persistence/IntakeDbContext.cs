@@ -38,6 +38,11 @@ internal sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options)
                 .HasConversion(JsonColumnConverter.StringMap, JsonColumnConverter.StringMapComparer);
             entity.HasIndex(s => new { s.WorkspaceId, s.Source, s.SourceId, s.Version }).IsUnique();
             entity.HasIndex(s => s.Origin);
+            // Signals stored before references existed get none; they still match by similarity.
+            entity.Property(s => s.OwnReferences).HasDefaultValueSql("'{}'::text[]");
+            entity.Property(s => s.MentionedReferences).HasDefaultValueSql("'{}'::text[]");
+            entity.HasIndex(s => s.OwnReferences).HasMethod("gin");
+            entity.HasIndex(s => s.MentionedReferences).HasMethod("gin");
         });
         modelBuilder.Entity<SourceCursor>(entity =>
         {

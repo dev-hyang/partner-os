@@ -2,7 +2,10 @@ namespace PartnerOs.Intake.Matching;
 
 /// <summary>A stored or in-batch embedding that a new signal can be compared with.</summary>
 /// <param name="Key">"&lt;source&gt;:&lt;sourceId&gt;", used by the eval runner and in events.</param>
-internal sealed record IndexedVector(Guid SignalId, string Key, float[] Vector);
+internal sealed record IndexedVector(Guid SignalId, string Key, float[] Vector, ReferenceSet? References = null)
+{
+    public ReferenceSet Refs => References ?? ReferenceSet.None;
+}
 
 internal enum MatchKind
 {
@@ -10,7 +13,8 @@ internal enum MatchKind
     Related,
 }
 
-internal sealed record SignalMatch(Guid SignalId, string Key, double Score, MatchKind Kind);
+/// <param name="Evidence">Why the link exists when references prove it (ADR-0008 §3); null for similarity alone.</param>
+internal sealed record SignalMatch(Guid SignalId, string Key, double Score, MatchKind Kind, string? Evidence = null);
 
 /// <summary>Thresholds for the embed-and-match step (section "Intake:Matching").</summary>
 internal sealed class MatchingOptions
@@ -25,28 +29,52 @@ internal sealed class MatchingOptions
 }
 
 /// <summary>
-/// Scores a shortlist of candidates by cosine similarity and labels each as duplicate or related. The shortlist
-/// comes from an <see cref="ICandidateIndex"/> (pgvector in a scan, memory in the eval), so both score the same
-/// way. The classifier makes the final duplicate decision in a later step; this only proposes candidates.
+/// Labels a shortlist of candidates as duplicate or related. Links proven by explicit references come first and
+/// always count (ADR-0008 §3); the rest are scored by cosine similarity. The shortlist comes from an
+/// <see cref="ICandidateIndex"/> (pgvector in a scan, memory in the eval), so both label the same way. The
+/// classifier makes the final duplicate decision in a later step; this only proposes candidates.
 /// </summary>
 internal sealed class SimilarityMatcher(MatchingOptions options)
 {
     /// <summary>How many nearest candidates an index returns for scoring: a margin over <see cref="MatchingOptions.TopK"/>.</summary>
     public int ShortlistSize => Math.Max(1, options.TopK) * 4;
 
-    public IReadOnlyList<SignalMatch> FindMatches(float[] vector, IEnumerable<IndexedVector> candidates)
+    public IReadOnlyList<SignalMatch> FindMatches(float[] vector, IEnumerable<IndexedVector> candidates) =>
+        FindMatches(vector, ReferenceSet.None, candidates);
+
+    public IReadOnlyList<SignalMatch> FindMatches(float[] vector, ReferenceSet references, IEnumerable<IndexedVector> candidates)
     {
         ArgumentNullException.ThrowIfNull(vector);
+        ArgumentNullException.ThrowIfNull(references);
         ArgumentNullException.ThrowIfNull(candidates);
-        return candidates
-            .Select(c => (Candidate: c, Score: Cosine(vector, c.Vector)))
-            .Where(x => x.Score >= options.RelatedThreshold)
-            .OrderByDescending(x => x.Score)
-            .ThenBy(x => x.Candidate.Key, StringComparer.Ordinal)
-            .Take(options.TopK)
-            .Select(x => new SignalMatch(x.Candidate.SignalId, x.Candidate.Key, Math.Round(x.Score, 4), Kind(x.Score)))
+        var scored = candidates
+            .DistinctBy(c => c.SignalId)
+            .Select(c => Score(vector, references, c))
+            .OfType<SignalMatch>()
             .ToList();
+        var linked = scored.Where(m => m.Evidence is not null).OrderByDescending(m => m.Score).ThenBy(m => m.Key, StringComparer.Ordinal);
+        var similar = scored.Where(m => m.Evidence is null).OrderByDescending(m => m.Score).ThenBy(m => m.Key, StringComparer.Ordinal);
+        var linkedList = linked.ToList();
+        return linkedList.Concat(similar.Take(Math.Max(0, options.TopK - linkedList.Count))).ToList();
     }
+
+    private SignalMatch? Score(float[] vector, ReferenceSet references, IndexedVector candidate)
+    {
+        var raw = Cosine(vector, candidate.Vector);
+        var score = Math.Round(raw, 4);
+        var similarityKind = raw >= options.DuplicateThreshold ? MatchKind.Duplicate : MatchKind.Related;
+        var link = SignalReferences.Link(references, candidate.Refs);
+        if (link is not null)
+        {
+            var kind = link.Overrides ? link.Kind : Stronger(link.Kind, similarityKind);
+            return new SignalMatch(candidate.SignalId, candidate.Key, score, kind, link.Evidence);
+        }
+
+        return raw >= options.RelatedThreshold ? new SignalMatch(candidate.SignalId, candidate.Key, score, similarityKind) : null;
+    }
+
+    private static MatchKind Stronger(MatchKind a, MatchKind b) =>
+        a == MatchKind.Duplicate || b == MatchKind.Duplicate ? MatchKind.Duplicate : MatchKind.Related;
 
     internal static double Cosine(float[] a, float[] b)
     {
@@ -65,6 +93,4 @@ internal sealed class SimilarityMatcher(MatchingOptions options)
 
         return normA == 0 || normB == 0 ? 0 : dot / (Math.Sqrt(normA) * Math.Sqrt(normB));
     }
-
-    private MatchKind Kind(double score) => score >= options.DuplicateThreshold ? MatchKind.Duplicate : MatchKind.Related;
 }

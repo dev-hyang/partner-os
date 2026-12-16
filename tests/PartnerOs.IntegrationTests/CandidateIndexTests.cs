@@ -37,12 +37,37 @@ public sealed class CandidateIndexTests(PostgresFixture db)
         Assert.Equal(near, shortlist[0].SignalId);
     }
 
-    private static Guid Store(IntakeDbContext context, Guid workspace, string id, string text, string model)
+    [Fact]
+    public async Task Signals_sharing_a_reference_are_found_however_far_apart_and_only_in_this_workspace()
+    {
+        var workspace = Guid.NewGuid();
+        await using var services = TestServices.Build(db.ConnectionString);
+        await using var scope = services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<IntakeDbContext>();
+
+        var ticket = Store(context, workspace, "ticket", "quarterly database access review", "m1", new() { ["threadId"] = "th-301" });
+        Store(context, workspace, "mentions-it", "a note about BILL-301 rounding", "m1");
+        Store(context, Guid.NewGuid(), "other-workspace", "same thread elsewhere", "m1", new() { ["threadId"] = "th-301" });
+        Store(context, workspace, "unrelated", "webhook retry policy per merchant", "m1");
+        await context.SaveChangesAsync(Ct);
+
+        var index = new PgvectorCandidateIndex(context, workspace, "m1");
+        var references = new ReferenceSet(["thread:email:th-301"], ["key:BILL-301"]);
+
+        var linked = await index.ReferencingAsync(references, Ct);
+
+        Assert.Equal(["email:mentions-it", "email:ticket"], linked.Select(c => c.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(["thread:email:th-301"], linked.Single(c => c.SignalId == ticket).Refs.Own);
+        Assert.Empty(await index.ReferencingAsync(ReferenceSet.None, Ct));
+    }
+
+    private static Guid Store(
+        IntakeDbContext context, Guid workspace, string id, string text, string model, Dictionary<string, string>? attributes = null)
     {
         var at = DateTimeOffset.UtcNow;
         var normalized = new NormalizedSignal(
             new SourceProvenance("email", id, "1", new Uri($"fixture://email/{id}"), at, SignalOrigins.Fixture),
-            "a@example.com", at, id, text, new Dictionary<string, string>());
+            "a@example.com", at, id, text, attributes ?? new Dictionary<string, string>());
         var signal = Signal.From(normalized, workspace);
         context.Signals.Add(signal);
         context.SignalEmbeddings.Add(SignalEmbedding.Create(workspace, signal.Id, model, HashingEmbeddingGenerator.Embed(text), at));

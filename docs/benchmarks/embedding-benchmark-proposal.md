@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Run 2026-12-15: MiniLM chosen (holdout F1 0.750); the 0.85 gate is not reached yet, see Results |
+| Status | Run 2026-12-15: MiniLM chosen (holdout F1 0.750); ADR-0008 §3 built, §2 measured and not built; the 0.85 gate is not reached yet, see Results |
 | Raised | 2026-12-14 by build session S1 (week 2) |
 | Decides | Which of the two ADR-0008 candidates runs in-process, and its starting thresholds |
 | Effort | about 3 h of build-session time once the folder is approved |
@@ -55,10 +55,30 @@ What the sweep shows:
 - **e5 is fragile here.** Its cosine scores sit in a narrow high band (unrelated text about 0.78, a paraphrase 0.94), so every threshold from 0.50 to 0.85 links almost everything (891 wrong pairs) and its best dev threshold, 0.92, does not carry over to holdout. MiniLM spreads scores widely (unrelated about 0.02, paraphrase 0.79) and holds up on holdout.
 - **Choice: `paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60**, by the protocol's rule (higher holdout F1: 0.750 vs 0.333). 0.60 is already the default `Intake:Matching:DuplicateThreshold`.
 - **Neither reaches the CR-007 bar of 0.85**, and the LLM judge does not close the gap: it removes most wrong links but also drops true ones.
-- Missed pairs (MiniLM, 0.60): G5 (email ↔ chat), G8 (English email ↔ Chinese chat) and G6 (a tracker item ↔ the merge request that names it). G6 is exactly what ADR-0008 §3 (deterministic links on explicit references) is for; that part and the hybrid full-text search (§2) are not built yet. Most wrong links join a merge request to the ticket it implements, which is "related", not a duplicate.
+- Missed pairs (MiniLM, 0.60): G5 (email ↔ chat), G8 (English email ↔ Chinese chat) and G6 (a tracker item ↔ a merge request about the same field). Correction: G6 shares no explicit reference (the MR names CORE-201, the ticket is INT-112), so ADR-0008 §3 cannot link it; see the next section. Most wrong links join a merge request to the ticket it implements, which is "related", not a duplicate.
 - Cost and speed: about 2 s more per eval run than the fake (model load plus 51 signals) on the laptop CPU, about 470 MB of weights per model. p50/p95 per signal, peak memory and related-item recall@5 are not measured yet.
 
-Next step and the decision it needs are in STATUS.md: build ADR-0008 §2–3 before the gate is enforced, then re-run this table.
+## ADR-0008 §2–3 (2026-12-15, later the same day)
+
+**§3, deterministic links (built).** `SignalReferences` reads what a signal belongs to (its mail or chat thread, tracker issue key, or merge request) and the keys its text names (`INT-102`, `BILL-301`, `!482` in the same project). Two rules, with the reason stored as evidence:
+- Same thread, issue or merge request → **duplicate**, whatever the similarity.
+- One signal names the other's own key → **related**, and similarity cannot turn it into a duplicate: an item that cites another by key is about that item, not a second copy of it (for example a merge request asking about BILL-301, or a ticket saying "different from INT-102"). Both naming the same third key (an invoice number) only adds the candidate.
+
+Reference links always reach the candidate list, ahead of the similarity top-K. The scan finds stored signals by reference through two GIN-indexed `text[]` columns (migration `SignalReferences`).
+
+| Model, threshold | Dev F1 | Holdout F1 | All F1 | All TP / FP / FN |
+|---|---|---|---|---|
+| MiniLM 0.60, before §3 | 0.706 | 0.750 | 0.600 | 9 / 9 / 3 |
+| MiniLM 0.60, with §3 | 0.706 | 0.750 | **0.643** | 9 / 7 / 3 |
+| e5-small 0.92, with §3 | 0.833 | 0.333 | 0.667 | 6 / 0 / 6 |
+
+The one fixed link (m12 → t09, 2 wrong pairs) spans the two splits, so only "all" moves. No golden pair shares a thread, issue or merge request.
+
+**§2, hybrid full-text + RRF (measured, not built).** A prototype over the stored MiniLM vectors gave two findings:
+1. **Ranking is already solved.** For every duplicate pair the earlier partner is the **first** cosine candidate (10 of 10). Equal-weight RRF with a lexical ranking keeps 8 first and 1 second, and pushes G8 (English ↔ Chinese, no shared words) to **17th**, out of the top 5 the classifier sees. Hybrid matching as written would lower candidate recall here.
+2. **The gap is the decision, not the ranking.** The missed pairs score 0.54 (G5), 0.56 (G8), 0.59 (G6); the remaining wrong links score 0.62–0.77 (MR ↔ the ticket it implements, two different incidents at the same carrier, two notes on `label.created`). No cosine threshold separates them, and lexical overlap does not either (wrong pairs share as many identifiers as true ones). Only a judge that reads both texts can.
+
+So §2 needs a decision before it is built (STATUS.md): build it as a lexical channel that only adds candidates, never re-ranks or removes semantic ones, or defer it until a golden case needs it. The way to close the F1 gap is the classifier's duplicate decision over the top candidates: the first `qwen3.8-27b` judge run lost true pairs, so the next step is a better judge prompt measured on the same protocol.
 
 ## Not in scope
 

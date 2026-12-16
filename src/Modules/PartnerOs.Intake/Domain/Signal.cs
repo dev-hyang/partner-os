@@ -1,4 +1,5 @@
 using PartnerOs.Intake.Contracts;
+using PartnerOs.Intake.Matching;
 
 namespace PartnerOs.Intake.Domain;
 
@@ -48,25 +49,37 @@ internal sealed class Signal
     /// <summary>Source-specific fields mapped without interpretation (thread, channel, bot flag, headers).</summary>
     public Dictionary<string, string> Attributes { get; private set; } = [];
 
+    /// <summary>What the signal belongs to: its thread, issue or merge request (ADR-0008 §3).</summary>
+    public List<string> OwnReferences { get; private set; } = [];
+
+    /// <summary>Keys its text names, such as ticket keys; matched to other signals without a model (ADR-0008 §3).</summary>
+    public List<string> MentionedReferences { get; private set; } = [];
+
     public static Signal From(NormalizedSignal normalized, Guid workspaceId) => From(normalized, workspaceId, Guid.CreateVersion7());
 
-    public static Signal From(NormalizedSignal normalized, Guid workspaceId, Guid id) => new()
+    public static Signal From(NormalizedSignal normalized, Guid workspaceId, Guid id)
     {
-        Id = id,
-        WorkspaceId = workspaceId,
-        Source = normalized.Provenance.Source,
-        SourceId = normalized.Provenance.SourceId,
-        Version = normalized.Provenance.Version,
-        Origin = normalized.Provenance.Origin,
-        Url = normalized.Provenance.Url.ToString(),
-        Author = normalized.Author,
-        ReceivedAt = normalized.ReceivedAt,
-        FetchedAt = normalized.Provenance.FetchedAt,
-        Title = normalized.Title.Length > MaxTitleLength ? normalized.Title[..MaxTitleLength] : normalized.Title,
-        Body = normalized.Body,
-        Untrusted = normalized.Untrusted,
-        Attributes = new Dictionary<string, string>(normalized.Attributes),
-    };
+        var references = SignalReferences.Of(normalized);
+        return new Signal
+        {
+            Id = id,
+            WorkspaceId = workspaceId,
+            Source = normalized.Provenance.Source,
+            SourceId = normalized.Provenance.SourceId,
+            Version = normalized.Provenance.Version,
+            Origin = normalized.Provenance.Origin,
+            Url = normalized.Provenance.Url.ToString(),
+            Author = normalized.Author,
+            ReceivedAt = normalized.ReceivedAt,
+            FetchedAt = normalized.Provenance.FetchedAt,
+            Title = normalized.Title.Length > MaxTitleLength ? normalized.Title[..MaxTitleLength] : normalized.Title,
+            Body = normalized.Body,
+            Untrusted = normalized.Untrusted,
+            Attributes = new Dictionary<string, string>(normalized.Attributes),
+            OwnReferences = [.. references.Own],
+            MentionedReferences = [.. references.Mentions],
+        };
+    }
 
     public void RecordFilter(string decision, string? reason)
     {
