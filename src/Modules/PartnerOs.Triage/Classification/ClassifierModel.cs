@@ -34,6 +34,7 @@ internal static class ClassifierModel
         };
         options.Effort = effort ?? resolved.Model.Effort ?? options.Effort;
         options.NeedsHumanBelow = resolved.Model.NeedsHumanBelow ?? options.NeedsHumanBelow;
+        options.SecondOpinion = resolved.Model.SecondOpinion ?? options.SecondOpinion;
         if (endpoint.Kind == "fake")
         {
             options.Prices[options.Model] = new ModelPrice();

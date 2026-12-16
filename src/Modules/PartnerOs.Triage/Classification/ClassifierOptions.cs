@@ -49,8 +49,9 @@ internal sealed class ClassifierOptions
     public int InsufficientInfoMinWords { get; set; } = 8;
 
     /// <summary>
-    /// CR-009 trial: "off" (default), "resample" or "check". A second call for signals that
-    /// <see cref="SecondOpinionSelector"/> picks; a disagreement routes them to a human.
+    /// ADR-0015 §7 (CR-009): "off" (default), "resample" or "check", set per model in the catalog. A second call
+    /// for signals that <see cref="SecondOpinionSelector"/> picks; a disagreement routes them to a human. Its
+    /// tokens and cost are counted with the signal.
     /// </summary>
     public string SecondOpinion { get; set; } = "off";
 

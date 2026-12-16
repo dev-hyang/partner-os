@@ -7,12 +7,16 @@ namespace PartnerOs.Intake.Matching;
 /// The explicit references of a signal (ADR-0008 §3). <see cref="Own"/> names the thing the signal belongs to: its
 /// mail or chat thread, its tracker issue, its merge request. <see cref="Mentions"/> are keys the text names, such
 /// as a ticket key or "!482". Values look like "key:INT-102", "mr:core/order-api!1190", "thread:email:th-1".
+/// <see cref="Identifiers"/> are identifier-like tokens for the lexical channel of ADR-0008 §2; they never prove a
+/// link the way references do.
 /// </summary>
-internal sealed record ReferenceSet(IReadOnlyList<string> Own, IReadOnlyList<string> Mentions)
+internal sealed record ReferenceSet(IReadOnlyList<string> Own, IReadOnlyList<string> Mentions, IReadOnlyList<string>? Identifiers = null)
 {
     public static readonly ReferenceSet None = new([], []);
 
     public IEnumerable<string> All => Own.Concat(Mentions);
+
+    public IReadOnlyList<string> Ids => Identifiers ?? [];
 }
 
 /// <summary>A link that explicit references prove, with no model involved.</summary>
@@ -44,7 +48,16 @@ internal static partial class SignalReferences
             mentions = mentions.Concat(MergeRequestPattern().Matches(signal.Body).Select(m => $"mr:{project}{m.Value}"));
         }
 
-        return new ReferenceSet(own, mentions.Distinct(StringComparer.Ordinal).Except(own, StringComparer.Ordinal).ToList());
+        return new ReferenceSet(
+            own, mentions.Distinct(StringComparer.Ordinal).Except(own, StringComparer.Ordinal).ToList(), IdentifierTokens.Extract(text));
+    }
+
+    /// <summary>The first identifier token both signals contain, in the incoming signal's spelling, or null.</summary>
+    public static string? SharedIdentifier(ReferenceSet incoming, ReferenceSet earlier)
+    {
+        ArgumentNullException.ThrowIfNull(incoming);
+        ArgumentNullException.ThrowIfNull(earlier);
+        return incoming.Ids.FirstOrDefault(id => earlier.Ids.Contains(id, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>How two signals' references link them, or null when they share none.</summary>

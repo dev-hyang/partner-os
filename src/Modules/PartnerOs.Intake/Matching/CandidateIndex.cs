@@ -13,8 +13,8 @@ internal interface ICandidateIndex
 {
     Task<IReadOnlyList<IndexedVector>> NearestAsync(float[] vector, int count, CancellationToken cancellationToken);
 
-    /// <summary>Earlier signals that share an explicit reference with these (ADR-0008 §3), however far apart their
-    /// embeddings are.</summary>
+    /// <summary>Earlier signals that share an explicit reference (ADR-0008 §3) or an identifier token (§2) with
+    /// these, however far apart their embeddings are.</summary>
     Task<IReadOnlyList<IndexedVector>> ReferencingAsync(ReferenceSet references, CancellationToken cancellationToken);
 
     /// <summary>Makes a signal of the current batch a candidate for the signals after it.</summary>
@@ -34,7 +34,8 @@ internal sealed class InMemoryCandidateIndex : ICandidateIndex
 
     public Task<IReadOnlyList<IndexedVector>> ReferencingAsync(ReferenceSet references, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<IndexedVector>>(
-            vectors.Where(v => SignalReferences.Link(references, v.Refs) is not null).ToList());
+            vectors.Where(v => SignalReferences.Link(references, v.Refs) is not null
+                || SignalReferences.SharedIdentifier(references, v.Refs) is not null).ToList());
 
     public void Add(IndexedVector vector) => vectors.Add(vector);
 }
@@ -58,7 +59,7 @@ internal sealed class PgvectorCandidateIndex(IntakeDbContext db, Guid workspaceI
             .OrderBy(e => e.Embedding.CosineDistance(query))
             .Take(count)
             .Join(db.Signals, e => e.SignalId, s => s.Id, (e, s) => new StoredCandidate(
-                e.SignalId, s.Source, s.SourceId, e.Embedding, s.OwnReferences, s.MentionedReferences))
+                e.SignalId, s.Source, s.SourceId, e.Embedding, s.OwnReferences, s.MentionedReferences, s.IdentifierTokens))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var fromBatch = await pending.NearestAsync(vector, count, cancellationToken).ConfigureAwait(false);
@@ -68,8 +69,9 @@ internal sealed class PgvectorCandidateIndex(IntakeDbContext db, Guid workspaceI
     public async Task<IReadOnlyList<IndexedVector>> ReferencingAsync(ReferenceSet references, CancellationToken cancellationToken)
     {
         var all = references.All.ToList();
+        var ids = references.Ids.Select(IdentifierTokens.Key).ToList();
         var fromBatch = await pending.ReferencingAsync(references, cancellationToken).ConfigureAwait(false);
-        if (all.Count == 0)
+        if (all.Count == 0 && ids.Count == 0)
         {
             return fromBatch;
         }
@@ -78,10 +80,11 @@ internal sealed class PgvectorCandidateIndex(IntakeDbContext db, Guid workspaceI
         var stored = await db.SignalEmbeddings.AsNoTracking()
             .Where(e => e.WorkspaceId == workspaceId && e.Model == model)
             .Join(db.Signals, e => e.SignalId, s => s.Id, (e, s) => new { e, s })
-            .Where(x => x.s.OwnReferences.Any(r => all.Contains(r)) || x.s.MentionedReferences.Any(r => all.Contains(r)))
+            .Where(x => x.s.OwnReferences.Any(r => all.Contains(r)) || x.s.MentionedReferences.Any(r => all.Contains(r))
+                || x.s.IdentifierTokens.Any(r => ids.Contains(r)))
             .Take(MaxReferenced)
             .Select(x => new StoredCandidate(
-                x.e.SignalId, x.s.Source, x.s.SourceId, x.e.Embedding, x.s.OwnReferences, x.s.MentionedReferences))
+                x.e.SignalId, x.s.Source, x.s.SourceId, x.e.Embedding, x.s.OwnReferences, x.s.MentionedReferences, x.s.IdentifierTokens))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return stored.Select(ToIndexed).Concat(fromBatch).ToList();
@@ -90,8 +93,9 @@ internal sealed class PgvectorCandidateIndex(IntakeDbContext db, Guid workspaceI
     public void Add(IndexedVector vector) => pending.Add(vector);
 
     private static IndexedVector ToIndexed(StoredCandidate c) =>
-        new(c.SignalId, $"{c.Source}:{c.SourceId}", c.Embedding.ToArray(), new ReferenceSet(c.Own, c.Mentioned));
+        new(c.SignalId, $"{c.Source}:{c.SourceId}", c.Embedding.ToArray(), new ReferenceSet(c.Own, c.Mentioned, c.Identifiers));
 
     private sealed record StoredCandidate(
-        Guid SignalId, string Source, string SourceId, Vector Embedding, List<string> Own, List<string> Mentioned);
+        Guid SignalId, string Source, string SourceId, Vector Embedding, List<string> Own, List<string> Mentioned,
+        List<string> Identifiers);
 }

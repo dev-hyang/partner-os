@@ -61,6 +61,27 @@ public sealed class CandidateIndexTests(PostgresFixture db)
         Assert.Empty(await index.ReferencingAsync(ReferenceSet.None, Ct));
     }
 
+    [Fact]
+    public async Task Signals_sharing_an_identifier_token_are_found_case_insensitively_and_only_in_this_workspace()
+    {
+        // ADR-0008 §2: the lexical channel reads the GIN-indexed identifier_tokens column.
+        var workspace = Guid.NewGuid();
+        await using var services = TestServices.Build(db.ConnectionString);
+        await using var scope = services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<IntakeDbContext>();
+
+        Store(context, workspace, "code", "converter rejects grams with err_parcel_weight_unit", "m1");
+        Store(context, Guid.NewGuid(), "other-workspace", "labels fail: ERR_PARCEL_WEIGHT_UNIT", "m1");
+        Store(context, workspace, "plain", "labels fail since the morning", "m1");
+        await context.SaveChangesAsync(Ct);
+
+        var index = new PgvectorCandidateIndex(context, workspace, "m1");
+        var found = await index.ReferencingAsync(new ReferenceSet([], [], ["ERR_PARCEL_WEIGHT_UNIT"]), Ct);
+
+        Assert.Equal("email:code", Assert.Single(found).Key);
+        Assert.Equal(["err_parcel_weight_unit"], found[0].Refs.Ids);
+    }
+
     private static Guid Store(
         IntakeDbContext context, Guid workspace, string id, string text, string model, Dictionary<string, string>? attributes = null)
     {

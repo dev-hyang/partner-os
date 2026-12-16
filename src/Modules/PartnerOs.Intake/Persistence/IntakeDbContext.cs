@@ -45,6 +45,8 @@ internal sealed class IntakeDbContext(DbContextOptions<IntakeDbContext> options)
             entity.Property(s => s.MentionedReferences).HasDefaultValueSql("'{}'::text[]");
             entity.HasIndex(s => s.OwnReferences).HasMethod("gin");
             entity.HasIndex(s => s.MentionedReferences).HasMethod("gin");
+            entity.Property(s => s.IdentifierTokens).HasDefaultValueSql("'{}'::text[]");
+            entity.HasIndex(s => s.IdentifierTokens).HasMethod("gin");
         });
         modelBuilder.Entity<SourceCursor>(entity =>
         {

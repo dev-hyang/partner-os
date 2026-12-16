@@ -47,6 +47,31 @@ public sealed class RedactedClassificationTests
     }
 
     [Fact]
+    public async Task Shared_identifier_tokens_reach_the_model_verbatim_in_the_signal_and_the_evidence()
+    {
+        // ADR-0008 §2 through ADR-0018: the model must still see that both signals share one token. No detector
+        // masks identifier shapes, so the token is identical on both sides; a mask would be consistent anyway,
+        // because the signal and its candidates share one redaction session.
+        var (classifier, provider, _) = Build();
+        var request = Request("Labels fail with ERR_PARCEL_WEIGHT_UNIT; we also changed awf.poll.maxBatchSize and E40213.") with
+        {
+            Candidates =
+            [
+                Request().Candidates[0] with { Excerpt = "converter rejects grams: ERR_PARCEL_WEIGHT_UNIT", Evidence = "shares identifier ERR_PARCEL_WEIGHT_UNIT" },
+                Request().Candidates[1] with { Excerpt = "set awf.poll.maxBatchSize to 500", Evidence = "shares identifier awf.poll.maxBatchSize" },
+            ],
+        };
+
+        await classifier.ClassifyAsync(request, Ct);
+
+        var sent = Sent(provider);
+        Assert.Equal(3, sent.Split("ERR_PARCEL_WEIGHT_UNIT").Length - 1);
+        Assert.Equal(3, sent.Split("awf.poll.maxBatchSize").Length - 1);
+        Assert.Contains("E40213", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain("[ID_", sent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_credential_goes_out_as_SECRET_and_is_counted()
     {
         var (classifier, provider, store) = Build();

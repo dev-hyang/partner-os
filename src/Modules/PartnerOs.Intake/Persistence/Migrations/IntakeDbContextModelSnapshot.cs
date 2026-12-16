@@ -63,6 +63,13 @@ namespace PartnerOs.Intake.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("filter_reason");
 
+                    b.PrimitiveCollection<List<string>>("IdentifierTokens")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("identifier_tokens")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.PrimitiveCollection<List<string>>("MentionedReferences")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -129,6 +136,11 @@ namespace PartnerOs.Intake.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_signals");
+
+                    b.HasIndex("IdentifierTokens")
+                        .HasDatabaseName("ix_signals_identifier_tokens");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("IdentifierTokens"), "gin");
 
                     b.HasIndex("MentionedReferences")
                         .HasDatabaseName("ix_signals_mentioned_references");

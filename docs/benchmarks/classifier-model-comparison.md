@@ -179,6 +179,21 @@ Two invented duplicate pairs whose only common ground is an exact string, worded
 
 Today's pipeline finds neither pair. **G9 meets the ADR-0008 §2 reopen condition**: it can be found only through an exact string that §3 misses. G10 reaches the classifier and is a classifier miss. With both pairs in the set, the enforced dedupe gate with real models fails on holdout (F1 0.889 → 0.800; dev 0.923 → 0.857). No lexical channel is built until the lead decides.
 
+## ADR-0008 §2 lexical channel and the kept `check` (2026-12-16)
+
+`qwen3.8-27b`, MiniLM at 0.60, redaction on, `check` second opinion (now the model's catalog setting), 90 signals, two runs per prompt. Identifier tokens are appended after the semantic top 5 (at most 3) with evidence `shares identifier <token>`; across the 90 signals only G9 and G10 share a token.
+
+| Prompt | G9 / G10 linked | dedupe F1 dev / holdout | wrong links | needs_human caught / rate / justified (holdout) |
+|---|---|---|---|---|
+| v3, no channel (CR-009 `check` runs) | no / no | 0.857 / 0.800 | none | 0.86 / 0.26–0.29 / 0.75–0.78 |
+| v4 with "strong evidence of a duplicate" (as ADR-0008 §2 words it) | yes / yes | 0.933 / 0.833 | `tracker:t08` → `email:e08` (both runs) | 0.86 / 0.26 / 0.75 |
+| **v4, definition only (shipped)** | **yes / yes** | **0.933 / 0.909** | **none** | 0.86 / 0.26 / 0.75 |
+| v3 wording with the channel (1 run) | yes / yes | 0.933 / 0.909 | none | 0.86 / 0.29 / 0.78 |
+
+- The evidence text alone is enough for the model to link both pairs; telling it that a shared identifier is strong duplicate evidence also pushes an unrelated borderline pair (two merchants asking for the same feature, gold: related) into a duplicate.
+- Remaining misses are unchanged: `mr:m03` → `tracker:t02` (dev) and `chat:c09` → `email:e10` (holdout).
+- needs_human with `check` is unchanged by the channel: all three PRD §4 targets pass on holdout; `email:e20` is still missed.
+
 ## Not built yet
 
 - **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).

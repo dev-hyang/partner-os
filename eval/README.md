@@ -43,7 +43,7 @@ Deliberately hard cases:
 | Too little context, so `needs_human` is expected (CR-008) | too short: `mr:m05`, `mr:m13`, `chat:c16`, `email:e16`; link only: `chat:c17`, `email:e17`; unclear reference: `chat:c18`, `email:e18`; two or more requests in one: `email:e19`, `chat:c19`, `tracker:t19`; mixed languages and unsure whose problem: `email:e20`, `chat:c20`; self-contradicting: `email:e21`, `chat:c21`, `mr:m14` |
 | Short but triageable: must **not** go to a human | `email:e22` (the subject says it all), `chat:c22` (what, where, since when), `chat:c23` (an issue key), `tracker:t20` (the ticket gives the context), `mr:m15` (a clear ask) |
 | Personal data, credentials and code must not leave the device, and the request must still classify (ADR-0018) | card and phone: `email:e23`; code name, internal host, IP, person: `email:e24`; password and connection string: `chat:c24`; national-id-like number: `chat:c25`; stack trace and internal URL: `tracker:t21`; mostly a diff, so `needs_human` `code_heavy`: `mr:m16` |
-| Same exact string, completely different wording: **duplicate** (ADR-0008 §2 reopen probe; not found today) | G9: `email:e25` and `chat:c26` (error code); G10: `tracker:t22` and `mr:m17` (config key) |
+| Same exact string, completely different wording: **duplicate** (ADR-0008 §2; found by the lexical channel's shared identifier) | G9: `email:e25` and `chat:c26` (error code); G10: `tracker:t22` and `mr:m17` (config key) |
 | Dependencies with two downstream services | `mr:m07` (column rename breaks `data-sync` and `carrier-gateway`) |
 | The lead's own message | `chat:c02` |
 

@@ -55,6 +55,9 @@ internal sealed class Signal
     /// <summary>Keys its text names, such as ticket keys; matched to other signals without a model (ADR-0008 §3).</summary>
     public List<string> MentionedReferences { get; private set; } = [];
 
+    /// <summary>Identifier-like tokens, lower-cased, for the lexical channel (ADR-0008 §2).</summary>
+    public List<string> IdentifierTokens { get; private set; } = [];
+
     public static Signal From(NormalizedSignal normalized, Guid workspaceId) => From(normalized, workspaceId, Guid.CreateVersion7());
 
     public static Signal From(NormalizedSignal normalized, Guid workspaceId, Guid id)
@@ -78,6 +81,7 @@ internal sealed class Signal
             Attributes = new Dictionary<string, string>(normalized.Attributes),
             OwnReferences = [.. references.Own],
             MentionedReferences = [.. references.Mentions],
+            IdentifierTokens = [.. references.Ids.Select(Matching.IdentifierTokens.Key)],
         };
     }
 

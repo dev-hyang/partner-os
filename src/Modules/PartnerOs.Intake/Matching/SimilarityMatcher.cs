@@ -26,6 +26,9 @@ internal sealed class MatchingOptions
     public double RelatedThreshold { get; set; } = 0.35;
 
     public int TopK { get; set; } = 5;
+
+    /// <summary>At most this many candidates found only through a shared identifier token (ADR-0008 §2).</summary>
+    public int IdentifierMatches { get; set; } = 3;
 }
 
 /// <summary>
@@ -55,8 +58,44 @@ internal sealed class SimilarityMatcher(MatchingOptions options)
         var linked = scored.Where(m => m.Evidence is not null).OrderByDescending(m => m.Score).ThenBy(m => m.Key, StringComparer.Ordinal);
         var similar = scored.Where(m => m.Evidence is null).OrderByDescending(m => m.Score).ThenBy(m => m.Key, StringComparer.Ordinal);
         var linkedList = linked.ToList();
-        return linkedList.Concat(similar.Take(Math.Max(0, options.TopK - linkedList.Count))).ToList();
+        var shortlist = linkedList.Concat(similar.Take(Math.Max(0, options.TopK - linkedList.Count))).ToList();
+        return WithIdentifiers(vector, references, shortlist, candidates);
     }
+
+    /// <summary>
+    /// The add-only lexical channel (ADR-0008 §2): a semantic candidate that shares an identifier token gains it as
+    /// evidence, and earlier signals found only through such a token are appended, at most
+    /// <see cref="MatchingOptions.IdentifierMatches"/>. The semantic order is never changed and nothing is removed.
+    /// </summary>
+    private List<SignalMatch> WithIdentifiers(
+        float[] vector, ReferenceSet references, List<SignalMatch> shortlist, IEnumerable<IndexedVector> candidates)
+    {
+        if (references.Ids.Count == 0)
+        {
+            return shortlist;
+        }
+
+        var unique = candidates.DistinctBy(c => c.SignalId).ToList();
+        var byId = unique.ToDictionary(c => c.SignalId);
+        var result = shortlist.Select(m => m.Evidence is null && Shared(references, byId[m.SignalId]) is { } token
+            ? m with { Evidence = Evidence(token) }
+            : m).ToList();
+        var listed = result.Select(m => m.SignalId).ToHashSet();
+        var added = unique
+            .Where(c => !listed.Contains(c.SignalId))
+            .Select(c => (Candidate: c, Token: Shared(references, c), Raw: Cosine(vector, c.Vector)))
+            .Where(x => x.Token is not null)
+            .OrderByDescending(x => x.Raw).ThenBy(x => x.Candidate.Key, StringComparer.Ordinal)
+            .Take(Math.Max(0, options.IdentifierMatches))
+            .Select(x => new SignalMatch(x.Candidate.SignalId, x.Candidate.Key, Math.Round(x.Raw, 4),
+                x.Raw >= options.DuplicateThreshold ? MatchKind.Duplicate : MatchKind.Related, Evidence(x.Token!)));
+        return [.. result, .. added];
+    }
+
+    private static string? Shared(ReferenceSet references, IndexedVector candidate) =>
+        SignalReferences.SharedIdentifier(references, candidate.Refs);
+
+    private static string Evidence(string token) => "shares identifier " + token;
 
     private SignalMatch? Score(float[] vector, ReferenceSet references, IndexedVector candidate)
     {

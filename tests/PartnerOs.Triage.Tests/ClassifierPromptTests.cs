@@ -76,7 +76,17 @@ public sealed class ClassifierPromptTests
         Assert.Contains("- confidence: a number from 0 to 1", system, StringComparison.Ordinal);
         Assert.Contains("confidence", required);
         Assert.Equal("number", ClassificationSchema.Element.GetProperty("properties").GetProperty("confidence").GetProperty("type").GetString());
-        Assert.Equal("s1-classify-v3", ClassifierPrompt.Version);
+        Assert.Equal("s1-classify-v4", ClassifierPrompt.Version);
+    }
+
+    [Fact]
+    public void The_prompt_explains_shared_identifier_evidence_without_pushing_toward_a_duplicate()
+    {
+        // ADR-0008 §2: measured, "strong evidence of a duplicate" added a wrong link; the definition alone found G9 and G10.
+        var system = new ClassifierPrompt(Catalog).System;
+
+        Assert.Contains("\"shares identifier ...\" means both contain the same exact error code", system, StringComparison.Ordinal);
+        Assert.DoesNotContain("strong evidence", system, StringComparison.Ordinal);
     }
 
     private static int Count(string text, string value) => (text.Length - text.Replace(value, "", StringComparison.Ordinal).Length) / value.Length;

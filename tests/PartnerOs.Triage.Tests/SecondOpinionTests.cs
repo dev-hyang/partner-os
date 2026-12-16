@@ -63,6 +63,7 @@ public sealed class SecondOpinionTests
         var result = await Classifier(chat, new ClassifierOptions { SecondOpinion = "resample" }).ClassifyAsync(Request(TwoAsks), Ct);
 
         Assert.Equal((ClassificationStatus.Classified, 2, "enumerated"), (result.Status, result.Calls.Count, result.SecondOpinion));
+        Assert.Equal((2000, 400), (result.Calls.Sum(c => c.InputTokens), result.Calls.Sum(c => c.OutputTokens)));
     }
 
     [Theory]

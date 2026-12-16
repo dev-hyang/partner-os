@@ -68,6 +68,10 @@ public sealed class AiModel
     /// CR-008). Re-measure it when the model or the prompt changes; null keeps the default.</summary>
     public double? NeedsHumanBelow { get; set; }
 
+    /// <summary>Classifier only: the second-opinion mode measured for this model (ADR-0015 §7, CR-009): off, resample
+    /// or check. Re-measure it when the model or the prompt changes; null keeps the default (off).</summary>
+    public string? SecondOpinion { get; set; }
+
     /// <summary>Null records a null cost, shown as "—".</summary>
     public ModelPrice? Price { get; set; }
 

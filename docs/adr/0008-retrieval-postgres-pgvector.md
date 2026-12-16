@@ -41,3 +41,10 @@ Deduplication and finding related items need similarity search across signals an
 ## How we will know it was wrong
 
 Dedupe F1 on the held-out set stays below 0.85 with hybrid matching, or latency exceeds the p95 target at the demo volume.
+
+## Implementation (§2 lexical channel, 2026-12-16)
+
+- `IdentifierTokens` (Intake) extracts identifier-like tokens locally: snake case with an underscore (`ERR_PARCEL_WEIGHT_UNIT`, `carrier_id`), three or more dotted or slashed segments (`awf.poll.maxBatchSize`, `charts/order-api/values-prod.yaml`), and words that mix letters and digits (`E40213`). It skips URLs, e-mail addresses, host names, issue keys (§3) and anything shorter than 6 or longer than 64 characters, and keeps at most 20 per signal.
+- Tokens are stored lower-cased in `intake.signals.identifier_tokens` (GIN) and matched exactly. The candidate index returns signals that share one, like §3 references. The matcher keeps the semantic list as it is, adds the evidence `shares identifier <token>` to a listed candidate that shares one, and appends up to 3 more (`Intake:Matching:IdentifierMatches`).
+- ADR-0018 masks no identifier shape, so the token reaches the model unchanged in the signal, the excerpt and the evidence (unit test).
+- Prompt `s1-classify-v4` defines the evidence: "shares identifier ..." means both contain the same exact error code, constant, configuration key or path. **It does not call it strong duplicate evidence, unlike the decision above.** Measured with `qwen3.8-27b` (2 runs each): with that sentence, G9 and G10 are found but `tracker:t08` is wrongly linked to `email:e08` (holdout F1 0.833); with the definition only, G9 and G10 are found and nothing is wrongly linked (holdout F1 0.909, dev 0.933). The wording is open for the requirements session (STATUS).
