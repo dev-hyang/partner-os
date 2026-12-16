@@ -1,6 +1,6 @@
 # ADR-0008: Duplicate and related-item matching with Postgres + pgvector
 
-- Status: Accepted (2026-12-14, requirements session). Partner OS is an internal tool at small scale, so pgvector in the existing Postgres is enough; no benchmark gate before accepting.
+- Status: Accepted (2026-12-14, requirements session). §2 amended 2026-12-16: full-text + RRF deferred (measured; see §2). Partner OS is an internal tool at small scale, so pgvector in the existing Postgres is enough; no benchmark gate before accepting.
 - Date: 2026-12-13
 - Deciders: Tech Lead
 - Related: PRD S1 §5.2 step 3, US-1, US-3; ADR-0002
@@ -12,13 +12,15 @@ Deduplication and finding related items need similarity search across signals an
 ## Decision
 
 1. Store embeddings in a `vector` column with **pgvector** in the same Postgres database, using an HNSW index.
-2. **Hybrid matching**: vector similarity combined with Postgres full-text search (for ids, contract names and error codes), merged by reciprocal-rank fusion. The top 5 candidates go into the classifier's context; the classifier makes the final duplicate or related decision with a reason.
+2. **Candidates: semantic top 5 plus deterministic references; the classifier decides.** The pgvector top 5, plus any signal linked by an explicit reference (§3), go into the classifier's context, and the classifier makes the final duplicate or related decision with a reason.
+   - **Full-text search + reciprocal-rank fusion is deferred (amended 2026-12-16).** Measured on the golden set: every true pair's partner is already the first semantic candidate (10 of 10); equal-weight RRF pushed the cross-language pair G8 from 1st to 17th, out of the top 5, and fixed no miss. The remaining gap was the duplicate decision, which the classifier's judge closes (hold-out F1 0.889). Details: `docs/benchmarks/embedding-benchmark-proposal.md`.
+   - **Reopen when** a golden case can only be found through an exact string (an error code, a contract name, a configuration key) that §3 references do not cover. Then add a lexical channel that only **adds** candidates: it never re-ranks or removes semantic ones.
 3. **Deterministic links first**: explicit references (ticket keys, MR numbers, thread ids) link items without any model involvement.
 4. **Embedding model: a small local multilingual model, run in-process** (ONNX Runtime) behind `IEmbeddingGenerator` (Microsoft.Extensions.AI). Candidates: `multilingual-e5-small` or `paraphrase-multilingual-MiniLM-L12-v2` (permissive licenses, 384 dimensions).
    - Local, because the work instance keeps real data on the laptop (ADR-0011): embeddings must not need a hosted API.
    - Multilingual, because the golden set has a cross-language duplicate (G8: English email and Chinese chat).
    - Model weights are downloaded once into a git-ignored folder, with the user's approval of the location. Tests and CI use a deterministic fake generator, so CI downloads nothing.
-   - The dedupe numbers on the golden set are measured in the week 2 eval run and used for tuning (thresholds, RRF weights), not as an acceptance gate.
+   - The dedupe numbers on the golden set are measured in the week 2 eval run and used for tuning (thresholds), not as an acceptance gate.
 
 ## Options considered
 
