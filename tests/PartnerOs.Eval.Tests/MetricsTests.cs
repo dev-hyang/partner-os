@@ -52,6 +52,18 @@ public sealed class MetricsTests
     }
 
     [Fact]
+    public void The_dedupe_gate_is_enforced_only_when_both_models_are_real()
+    {
+        var unlinked = Predict(P("email:a", true), P("chat:b", true), P("tracker:c", true), P("mr:d", false));
+
+        var real = Metrics.Score("all", Gold, unlinked, realModels: true).Metrics.Single(m => m.Name == "dedupe_pairwise_f1");
+        var fake = Metrics.Score("all", Gold, unlinked, realModels: false).Metrics.Single(m => m.Name == "dedupe_pairwise_f1");
+
+        Assert.Equal((GateMode.Enforced, true), (real.Mode, real.FailsBuild));
+        Assert.Equal((GateMode.Reported, false), (fake.Mode, fake.FailsBuild));
+    }
+
+    [Fact]
     public void Splits_are_scored_separately()
     {
         var predictions = Predict(P("email:a", true), P("chat:b", true), P("tracker:c", true), P("mr:d", false));

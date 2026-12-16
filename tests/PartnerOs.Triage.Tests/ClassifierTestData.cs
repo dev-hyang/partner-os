@@ -15,7 +15,7 @@ internal static class ClassifierTestData
 
     public static ClassificationRequest Request(string body = "Please add a retry policy setting per merchant.") =>
         new("email:e01", "email", "dana@contoso.example.com", "Webhook retries per merchant", body,
-            [new CandidateRef("chat:c03", "Retry webhooks per merchant?", 0.72, "duplicate"), new CandidateRef("tracker:t02", "Webhook docs", 0.41, "related")]);
+            [new CandidateRef("chat:c03", "chat", "#integrations", "Retry webhooks per merchant?", 0.72, "duplicate"), new CandidateRef("tracker:t02", "tracker", "Webhook docs", "Document the retry schedule", 0.41, "related", "references key:INT-108")]);
 
     public static string Valid(Action<Dictionary<string, object>>? change = null)
     {

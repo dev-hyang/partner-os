@@ -54,6 +54,10 @@ public sealed class AiModel
     /// <summary>Claude only: low | medium | high | xhigh | max.</summary>
     public string? Effort { get; set; }
 
+    /// <summary>openai-compatible only: sampling temperature; 0 makes repeated runs comparable. Current Claude
+    /// models reject sampling parameters, so the Claude client never sends one.</summary>
+    public double? Temperature { get; set; }
+
     /// <summary>Null records a null cost, shown as "—".</summary>
     public ModelPrice? Price { get; set; }
 

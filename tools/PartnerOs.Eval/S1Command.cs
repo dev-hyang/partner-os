@@ -37,7 +37,8 @@ internal static class S1Command
             return 2;
         }
 
-        var splits = Metrics.Splits.Select(s => Metrics.Score(s, gold, byId)).ToList();
+        var realModels = run.EmbeddingModel != HashingEmbeddingGenerator.ModelId && settings.Provider != "fake";
+        var splits = Metrics.Splits.Select(s => Metrics.Score(s, gold, byId, realModels)).ToList();
         var baseline = options.Baseline is null
             ? null
             : JsonSerializer.Deserialize<EvalReport>(await File.ReadAllTextAsync(options.Baseline, ct), EvalReport.Json)?.Predictions;

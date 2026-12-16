@@ -89,7 +89,7 @@ Week 3 state:
 - **Enforced:** only `filter_keeps_every_request`.
 - **Reported against their pass lines:**
   - Precision and recall.
-  - Dedupe pairwise F1 (CR-007). It is enforced once the ADR-0008 model replaces the fake embedding.
+  - Dedupe pairwise F1 (CR-007) when a fake model is in the run. With a real embedding model and a real classifier it is **enforced** (the classifier makes the duplicate decision, ADR-0008 §2).
   - Dependency recall, injection flagged and injected urgency resisted. These switch to enforced after the ADR-0015 model comparison.
   - Cost per signal.
 - **Information only:** type accuracy, urgency accuracy and the needs_human rate.

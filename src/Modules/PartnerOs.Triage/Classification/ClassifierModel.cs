@@ -30,6 +30,7 @@ internal static class ClassifierModel
             ApiKeyFile = endpoint.ApiKeyFile,
             ApiKeyField = endpoint.ApiKeyField,
             StructuredOutput = resolved.Model.StructuredOutput,
+            Temperature = resolved.Model.Temperature,
         };
         options.Effort = effort ?? resolved.Model.Effort ?? options.Effort;
         if (endpoint.Kind == "fake")

@@ -36,6 +36,9 @@ internal sealed class ClassifierOptions
     /// <summary>openai-compatible only: the dotted path of the key's field in <see cref="ApiKeyFile"/>.</summary>
     public string? ApiKeyField { get; set; }
 
+    /// <summary>openai-compatible only: sampling temperature, when the catalog sets one.</summary>
+    public double? Temperature { get; set; }
+
     /// <summary>Includes the model's thinking tokens, so it is well above the size of the JSON answer.</summary>
     public int MaxOutputTokens { get; set; } = 4096;
 

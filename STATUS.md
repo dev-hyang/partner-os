@@ -1,6 +1,6 @@
 # Partner OS · Status
 
-> Updated **2026-12-15** by the S1 build session · Current: **S1 week 3**: classify and validate built; model catalog; real classifier run through a gateway (ADR-0016, Proposed); ONNX embedding model chosen (MiniLM, holdout F1 0.750, below the 0.85 gate); ADR-0008 §3 reference links built, §2 measured
+> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: classify and validate built; model catalog; real classifier run through a gateway (ADR-0016, Proposed); ONNX embedding model chosen (MiniLM, holdout F1 0.750, below the 0.85 gate); ADR-0008 §3 reference links built, §2 measured; duplicate judge (prompt v2) passes the dedupe gate, holdout F1 0.889
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
@@ -34,7 +34,7 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 249 tests):
+Week 3 so far (local CI green, 254 tests):
 - **Classify and validate (ADR-0015):** `SignalClassifier` makes one schema-constrained call with no tools. Validation checks enums, lengths, catalog ids, and that every duplicate id was actually sent. An invalid or cut-off answer is retried once, then becomes `needs_human`; a refusal becomes `needs_human` with its category. Each call records tokens and cost on its trace.
   - **Spike result:** the SDK's `IChatClient` passes the JSON schema through to `output_config.format`. Effort is set with `RawRepresentationFactory`. Details in `docs/benchmarks/classifier-model-comparison.md`.
   - The Claude adapter is tested against a stub HTTP handler. No real call has been made yet.
@@ -42,6 +42,7 @@ Week 3 so far (local CI green, 249 tests):
 - **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, Proposed). All 60 signals: request precision 1.00, recall 0.954, type accuracy 0.744, dependency recall 0.778, injection flagged 1.00, injected urgency resisted 0.667, needs_human 0. Cost not priced yet. Details in `docs/benchmarks/classifier-model-comparison.md`. The key is read at run time from a local file outside the repository and is never stored or printed.
 - **Embedding model (ADR-0008, 2026-12-15):** `OnnxEmbeddingGenerator` runs both candidates in process. Chosen: **`paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60, holdout pairwise F1 0.750** (e5-small: 0.333; fake floor: 0.286). Missed: G5, G8 (cross-language) and G6 (an MR naming its ticket). Details in `docs/benchmarks/embedding-benchmark-proposal.md`. CI keeps the fake embedding (`--embedding-model fake-hashing-v1`).
 - **Reference links (ADR-0008 §3, 2026-12-15):** same thread, issue or MR → duplicate; one signal naming another's key → related, never upgraded by similarity; evidence stored on the match. Stored signals are found by reference through GIN-indexed `text[]` columns (migration `SignalReferences`). Dedupe F1 with MiniLM 0.60: all 0.600 → 0.643, dev and holdout unchanged. §2 hybrid full-text measured, not built: MiniLM already ranks every true partner first, and equal-weight RRF would push G8 to 17th. Details in `docs/benchmarks/embedding-benchmark-proposal.md`.
+- **Duplicate judge (prompt `s1-classify-v2`, 2026-12-16):** candidates now reach the classifier with source, a 400-character excerpt and reference evidence (v1 sent titles only, and a chat title is just its channel); general duplicate-vs-related rules in the system prompt; temperature 0 for the gateway model. `qwen3.8-27b` over the MiniLM candidates: **dedupe F1 dev 0.923, holdout 0.889, all 0.909** in 8 of 9 runs (one run: holdout 0.800, the borderline t08 link). Type accuracy 0.814, dependency recall 0.852, no regressions. The dedupe gate is now enforced when both models are real (CR-007); CI runs both fakes, so it stays reported there.
 - **Model catalog (ADR-0016 §5, 2026-12-15):** endpoints, models (capabilities chat, vision, speech-to-text, text-to-speech, embedding) and roles are configuration (`Ai` section), with a local override in `%USERPROFILE%\.partner-os\ai.json`. `eval models --probe` shows which chat models answer. The classifier takes the `classifier` role; the ONNX generator will take the `embedding` role.
 
 ## Blocked / needs a decision
@@ -51,7 +52,6 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
-| CR-007 dedupe gate: holdout F1 0.750 with MiniLM and §3 reference links (all 0.643). The misses (cosine 0.54–0.59) score below the wrong links (0.62–0.77), so no threshold or lexical signal closes the gap | Decide: (a) close it with the classifier's duplicate judgment over the top candidates, measured on the same protocol (proposed); or (b) revisit 0.85 for a 12-pair golden set | Lead | Before the dedupe gate is enforced |
 | ADR-0008 §2 hybrid full-text + RRF: measured on the golden set, it lowers candidate recall (G8 from 1st to 17th) and fixes no miss | Decide: build it as an add-only lexical channel (never re-ranks semantic candidates), or defer it until a golden case needs it (proposed); either way ADR-0008 §2 wording changes, a requirements-session call | Lead | Before the review queue UI |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login`; `ant` CLI 2.20.0 is installed | Decide: accept ADR-0016 (OpenAI-compatible provider) and compare its model against Claude later, or set up a personal Console account | Lead | Before the classify gates switch on |
 
@@ -66,13 +66,14 @@ Each line gives what is blocked → the ask → who → by when.
 ## Next
 
 - Wire classify into the scan: persist the classification on the signal (prompt version, tokens, cost), add a run-log line, enforce the daily token budget, and group into Candidates (step 6).
-- Duplicate judge: a classifier prompt that decides duplicate vs related over the top candidates, measured with the dedupe protocol (if the lead picks (a) above). Then the review queue UI (React + Vite, Node 26.15.0 via fnm). After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
+- Then the review queue UI (React + Vite, Node 26.15.0 via fnm). After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
 
 ## Changes
 
 | Open CRs | none |
 |---|---|
-| Accepted, not built | CR-007 F1 gate (metric switched to F1 ✔; real model in and chosen 2026-12-15; §3 links in; enforcement waits on the decision above) · CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Implemented | CR-007 F1 gate (enforced when both models are real; 2026-12-16) |
+| Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 

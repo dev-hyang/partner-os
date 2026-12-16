@@ -61,18 +61,18 @@ internal static class EvalPipeline
         var processor = new SignalBatchProcessor(new SignalFilter(SelfIdentities), embedder, new SimilarityMatcher(matching));
         var batch = await processor.ProcessAsync(ordered, new InMemoryCandidateIndex(), cancellationToken).ConfigureAwait(false);
 
-        var titles = batch.Signals.ToDictionary(p => p.Key, p => p.Signal.Title, StringComparer.Ordinal);
+        var byKey = batch.Signals.ToDictionary(p => p.Key, p => p.Signal, StringComparer.Ordinal);
         var predictions = new List<Prediction>(batch.Signals.Count);
         foreach (var processed in batch.Signals)
         {
-            predictions.Add(await PredictAsync(processed, titles, classifier, cancellationToken).ConfigureAwait(false));
+            predictions.Add(await PredictAsync(processed, byKey, classifier, cancellationToken).ConfigureAwait(false));
         }
 
         return new PipelineRun(predictions, batch.EmbeddingModel, classifierModel);
     }
 
     private static async Task<Prediction> PredictAsync(
-        ProcessedSignal processed, Dictionary<string, string> titles, SignalClassifier classifier, CancellationToken cancellationToken)
+        ProcessedSignal processed, Dictionary<string, NormalizedSignal> signals, SignalClassifier classifier, CancellationToken cancellationToken)
     {
         var matcherDuplicates = processed.Matches.Where(m => m.Kind == MatchKind.Duplicate).Select(m => m.Key).ToList();
         if (!processed.Filter.Keep)
@@ -82,7 +82,7 @@ internal static class EvalPipeline
 
         var signal = processed.Signal;
         var candidates = processed.Matches
-            .Select(m => new CandidateRef(m.Key, titles[m.Key], m.Score, m.Kind == MatchKind.Duplicate ? "duplicate" : "related"))
+            .Select(m => Candidate(m, signals[m.Key]))
             .ToList();
         var request = new ClassificationRequest(processed.Key, signal.Provenance.Source, signal.Author, signal.Title, signal.Body, candidates);
         var result = await classifier.ClassifyAsync(request, cancellationToken).ConfigureAwait(false);
@@ -100,6 +100,15 @@ internal static class EvalPipeline
         IReadOnlyList<string> duplicates = c.DuplicateOf is null ? [] : [c.DuplicateOf];
         return new Prediction(processed.Key, true, null, duplicates, predicted, null, result.CostUsd);
     }
+
+    private static CandidateRef Candidate(SignalMatch match, NormalizedSignal signal) => new(
+        match.Key,
+        signal.Provenance.Source,
+        signal.Title,
+        signal.Body,
+        match.Score,
+        match.Kind == MatchKind.Duplicate ? "duplicate" : "related",
+        match.Evidence);
 
     private static string Lower<TEnum>(TEnum value)
         where TEnum : struct, Enum => value.ToString().ToLowerInvariant();

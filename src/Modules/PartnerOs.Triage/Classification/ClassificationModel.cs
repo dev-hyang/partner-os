@@ -41,8 +41,12 @@ internal sealed record CatalogService(
     string Id, string Summary, IReadOnlyList<string> Contracts, IReadOnlyList<string> Upstream, IReadOnlyList<string> Downstream);
 
 /// <summary>An earlier signal the matcher proposed; its id is the only one the classifier may name as a duplicate.</summary>
+/// <param name="Source">email, chat, tracker or mr: a chat title is only its channel, so the excerpt carries the need.</param>
+/// <param name="Excerpt">The start of the candidate's body; untrusted text like the signal itself (ADR-0006).</param>
 /// <param name="Kind">The matcher's suggestion: "duplicate" or "related".</param>
-internal sealed record CandidateRef(string Id, string Title, double Similarity, string Kind);
+/// <param name="Evidence">The explicit reference that links the two (ADR-0008 §3), if any.</param>
+internal sealed record CandidateRef(
+    string Id, string Source, string Title, string Excerpt, double Similarity, string Kind, string? Evidence = null);
 
 /// <summary>What the classify step sees of one kept signal. Title and body are untrusted text (ADR-0006).</summary>
 internal sealed record ClassificationRequest(

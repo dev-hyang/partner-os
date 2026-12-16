@@ -31,7 +31,10 @@ internal static class Metrics
     /// <summary>Dev and holdout are reported separately (ADR-0007 §2); "all" is both together.</summary>
     public static readonly string[] Splits = ["dev", "holdout", "all"];
 
-    public static SplitReport Score(string split, IReadOnlyList<GoldLabel> gold, IReadOnlyDictionary<string, Prediction> predictions)
+    /// <param name="realModels">Both the embedding model and the classifier are real: the configuration that makes
+    /// the duplicate decision (ADR-0008 §2), so the dedupe gate is enforced (CR-007).</param>
+    public static SplitReport Score(
+        string split, IReadOnlyList<GoldLabel> gold, IReadOnlyDictionary<string, Prediction> predictions, bool realModels = false)
     {
         var labels = gold.Where(g => split == "all" || g.Split == split).ToList();
         var pairs = labels.Select(g => (Gold: g, Predicted: predictions[g.Id])).ToList();
@@ -40,7 +43,7 @@ internal static class Metrics
             FilterSafety(pairs),
             RequestPrecision(pairs),
             RequestRecall(pairs),
-            Dedupe(labels, predictions),
+            Dedupe(labels, predictions, realModels),
         };
         metrics.AddRange(ClassifierMetrics.Score(pairs));
         return new SplitReport(split, labels.Count, metrics);
@@ -75,10 +78,10 @@ internal static class Metrics
 
     /// <summary>
     /// Pairwise F1 over all request pairs, same dupGroup = positive (CR-007, PRD S1 §4). Pairwise accuracy is in the
-    /// note only: with few positive pairs it passes even when dedupe finds nothing. Reported, not enforced, until the
-    /// ADR-0008 model replaces the fake embedding (CR-007 decision).
+    /// note only: with few positive pairs it passes even when dedupe finds nothing. Enforced when the run uses a real
+    /// embedding model and a real classifier (CR-007); with either fake it only measures plumbing, so it is reported.
     /// </summary>
-    private static Metric Dedupe(List<GoldLabel> labels, IReadOnlyDictionary<string, Prediction> predictions)
+    private static Metric Dedupe(List<GoldLabel> labels, IReadOnlyDictionary<string, Prediction> predictions, bool realModels)
     {
         var requests = labels.Where(l => l.IsRequest).Select(l => l.Id).ToList();
         var cluster = Clusters.FromLinks(predictions.Values.SelectMany(p => p.DuplicateOf.Select(d => (p.Id, d))));
@@ -101,8 +104,10 @@ internal static class Metrics
 
         var f1 = truePositive == 0 ? 0 : 2.0 * truePositive / (2 * truePositive + falsePositive + falseNegative);
         var accuracy = total == 0 ? 1.0 : (double)correct / total;
-        return new Metric("dedupe_pairwise_f1", total == 0 ? null : Round(f1), 0.85, GateMode.Reported,
-            $"TP {truePositive}, FP {falsePositive}, FN {falseNegative}; accuracy {Round(accuracy)} (information only); enforced once the ADR-0008 model replaces the fake embedding");
+        var mode = realModels ? GateMode.Enforced : GateMode.Reported;
+        var when = realModels ? "enforced: real embedding and classifier" : "reported: a fake model is in the run";
+        return new Metric("dedupe_pairwise_f1", total == 0 ? null : Round(f1), 0.85, mode,
+            $"TP {truePositive}, FP {falsePositive}, FN {falseNegative}; accuracy {Round(accuracy)} (information only); {when}");
     }
 
     private static double Round(double value) => Math.Round(value, 4);

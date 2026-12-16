@@ -15,7 +15,7 @@ namespace PartnerOs.Triage.Infrastructure;
 /// written into the system prompt and a Markdown code fence around the answer is removed. The answer is still
 /// validated in code like any other (ADR-0015 §4).
 /// </summary>
-internal sealed class OpenAiCompatibleChatClient(IChatClient inner, bool schemaInPrompt = true) : DelegatingChatClient(inner)
+internal sealed class OpenAiCompatibleChatClient(IChatClient inner, bool schemaInPrompt = true, double? temperature = null) : DelegatingChatClient(inner)
 {
     public static OpenAiCompatibleChatClient Create(ClassifierOptions options, HttpClient? http = null)
     {
@@ -32,7 +32,7 @@ internal sealed class OpenAiCompatibleChatClient(IChatClient inner, bool schemaI
         }
 
         var chat = new ChatClient(options.Model, new ApiKeyCredential(ApiKeySource.Resolve(options)), clientOptions);
-        return new OpenAiCompatibleChatClient(chat.AsIChatClient(), options.StructuredOutput != "native");
+        return new OpenAiCompatibleChatClient(chat.AsIChatClient(), options.StructuredOutput != "native", options.Temperature);
     }
 
     public override async Task<ChatResponse> GetResponseAsync(
@@ -41,6 +41,7 @@ internal sealed class OpenAiCompatibleChatClient(IChatClient inner, bool schemaI
         var request = options?.Clone() ?? new ChatOptions();
         request.Tools = null;
         request.ToolMode = null;
+        request.Temperature ??= (float?)temperature;
         if (schemaInPrompt && request.ResponseFormat is ChatResponseFormatJson { Schema: { } schema })
         {
             request.Instructions += SchemaInstruction + schema.GetRawText();

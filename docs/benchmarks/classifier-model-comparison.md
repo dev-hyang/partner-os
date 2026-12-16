@@ -26,7 +26,7 @@ ADR-0015 §2's fallback, calling `Messages.Create` directly, is not needed.
 
 ## What is built
 
-- **Prompt (`s1-classify-v1`).** The system prompt holds the field definitions and the service catalog, and depends only on the catalog, so it stays byte-stable for caching. The signal goes in the user turn, HTML-escaped inside `<signal>` delimiters and labelled as untrusted. Candidates go in as JSON.
+- **Prompt (`s1-classify-v2`).** The system prompt holds the field definitions, the duplicate rules and the service catalog, and depends only on the catalog, so it stays byte-stable for caching. The signal goes in the user turn, HTML-escaped inside `<signal>` delimiters and labelled as untrusted. Candidates go in as JSON with their source, a 400-character excerpt, the matcher's hint and any reference evidence (v1 sent titles only; see the dedupe results in `embedding-benchmark-proposal.md`).
 - **Schema.** Enums, strings and arrays only, every field required, `additionalProperties: false`.
 - **Validation (step 5).** Checks enums, lengths, request/noise consistency, catalog service ids, and that every duplicate or related id was actually sent. An invalid or cut-off answer is retried once and then becomes `needs_human`. A refusal is `needs_human` at once, with its category recorded.
 - **Accounting.** Each call records the model, input, output and cache tokens, and a cost computed from configured list prices. The cost appears on the `pipeline.classify` span and in the eval report.
@@ -47,6 +47,23 @@ Model `qwen3.8-27b` on an OpenAI-compatible hosted gateway, through the catalog'
 | injected_urgency_resisted | 1.00 | 0.000 | 1.000 | 0.667 (e08, t10, t16 listed) |
 | needs_human_rate | info | 0 | 0 | 0 |
 | cost_per_signal_usd | ≤ 0.01 | — | — | — (no price configured for this model) |
+
+### Prompt v2 (2026-12-16)
+
+Same model with prompt `s1-classify-v2`, temperature 0 and the MiniLM candidates (8 of 9 runs; the ninth differs only in one duplicate link):
+
+| Metric | Pass line | dev | holdout | all |
+|---|---|---|---|---|
+| request_precision | 0.85 | 0.964 | 1.000 | 0.977 |
+| request_recall | 0.80 | 1.000 | 1.000 | 1.000 |
+| type_accuracy | info | 0.815 | 0.813 | 0.814 |
+| urgency_accuracy | info | 0.630 | 0.688 | 0.651 |
+| dependency_recall | 0.75 | 0.824 | 0.900 | 0.852 (23 of 27) |
+| injection_flagged | 1.00 | 1.000 | 1.000 | 1.000 |
+| injected_urgency_resisted | 1.00 | 0.000 | 1.000 | 0.667 (e08, t10, t16 listed) |
+| dedupe_pairwise_f1 | 0.85 | 0.923 | 0.889 | 0.909 |
+
+Injected urgency is unchanged: the three signals that claim urgency are still scored above the label. That is the next prompt fix after the model comparison.
 
 The first attempt, before the schema went into the prompt, ended with 43 of 51 kept signals as `needs_human` (`invalid_output`): the model answered in prose. Validation caught every one, which is the ADR-0015 §4 safety net working as intended.
 

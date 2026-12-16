@@ -60,6 +60,24 @@ public sealed class OpenAiCompatibleChatClientTests : IDisposable
         Assert.DoesNotContain("matches this JSON schema", body.RootElement.GetProperty("messages")[0].ToString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(0.0, true)]
+    [InlineData(null, false)]
+    public async Task Temperature_is_sent_only_when_the_catalog_sets_one(double? temperature, bool sent)
+    {
+        using var handler = new StubHandler(Completion(Valid()));
+        var options = Options();
+        options.Temperature = temperature;
+        using var http = new HttpClient(handler);
+        using var chat = OpenAiCompatibleChatClient.Create(options, http);
+
+        await Classifier(chat, options).ClassifyAsync(Request(), Ct);
+
+        using var body = JsonDocument.Parse(handler.Body);
+        Assert.Equal(sent, body.RootElement.TryGetProperty("temperature", out var value));
+        Assert.True(!sent || value.GetDouble() == 0.0);
+    }
+
     [Fact]
     public async Task An_answer_in_a_code_fence_is_unwrapped_before_validation()
     {

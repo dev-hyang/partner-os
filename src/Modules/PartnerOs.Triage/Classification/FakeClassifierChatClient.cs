@@ -68,7 +68,7 @@ internal sealed partial class FakeClassifierChatClient : IChatClient
 
         using var document = JsonDocument.Parse(match.Groups[1].Value);
         return document.RootElement.EnumerateArray()
-            .Select(c => ((string?)c.GetProperty("id").GetString(), c.GetProperty("suggested").GetString() ?? ""))
+            .Select(c => ((string?)c.GetProperty("id").GetString(), c.GetProperty("matcher").GetString() ?? ""))
             .ToList();
     }
 
