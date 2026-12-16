@@ -1,6 +1,6 @@
 # ADR-0015: Classify and validate with the Claude API behind an `IChatClient` port, with schema-constrained output
 
-- Status: Accepted (2026-12-14, requirements session)
+- Status: Accepted (2026-12-14, requirements session). §7 amended 2026-12-16: second-opinion check (CR-009).
 - Date: 2026-12-14
 - Deciders: Tech Lead
 - Related: PRD S1 §4 (cost line), §5.2 steps 4–5; ADR-0003, ADR-0006, ADR-0007, ADR-0011; CR-007
@@ -40,6 +40,7 @@ Classification and validation call the **Claude API through the official Anthrop
 7. **Accounting.**
    - Each call records the model id, input and output tokens, cache reads and the computed cost on the signal's trace and in the run log.
    - The daily token budget (PRD §8) pauses classification when it is reached.
+   - **Second opinion (amended 2026-12-16, CR-009).** For signals picked by text shape before any call (numbered asks, two or more question marks, mixed scripts, "also … please", hedges), a second short call asks whether the signal is one clear, consistent request. A disagreement routes the signal to `needs_human` with reason `disagreement`. The mode is a per-model setting (`Triage:Classifier:SecondOpinion`: `off`, `resample` or `check`). It is `check` for `qwen3.8-27b`, measured on hold-out at catch 0.86, rate 0.26–0.29 and precision 0.75–0.78, for about 17% more calls per kept signal. Its tokens and cost are counted with the signal like the first call, and the eval re-measures it whenever the model changes.
    - The system prompt and schema stay byte-stable so prompt caching can apply.
 8. **Credentials.**
    - Demo: the developer signs in with `ant auth login`, or keeps `ANTHROPIC_API_KEY` in .NET user-secrets. Neither is ever in the repository, `appsettings*.json` or the run log.
