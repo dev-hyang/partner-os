@@ -47,6 +47,11 @@ try
         return 0;
     }
 
+    if (args.Length > 1 && args[0] == "corrections" && args[1] == "export")
+    {
+        return await app.RunCorrectionsExportAsync(args[2..]);
+    }
+
     if (args.Length > 0 && args[0] == "scan")
     {
         return await app.RunScanCommandAsync(args[1..]);

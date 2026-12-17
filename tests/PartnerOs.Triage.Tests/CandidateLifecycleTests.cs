@@ -119,4 +119,25 @@ public sealed class CandidateLifecycleTests
         candidate.Absorb(type, urgency, Now);
         return candidate;
     }
+
+    [Fact]
+    public void A_correction_sets_type_or_urgency_and_is_refused_on_a_merged_candidate()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var target = Candidate.Open(Guid.Empty, [Guid.NewGuid()], now);
+        var candidate = Candidate.Open(Guid.Empty, [Guid.NewGuid()], now);
+        candidate.Absorb("bug", "low", now);
+
+        candidate.Correct("urgency", "high", now.AddMinutes(1));
+        candidate.Correct("type", "incident", now.AddMinutes(1));
+        var corrected = (candidate.PrimaryType, candidate.Urgency, candidate.UrgencyRank, candidate.UpdatedAt);
+        candidate.MergeInto(target, now.AddMinutes(2));
+
+        Assert.Equal(("incident", "high", 3, now.AddMinutes(1)), corrected);
+        Assert.Throws<CandidateActionException>(() => candidate.Correct("type", "bug", now.AddMinutes(3)));
+        Assert.Null(CorrectionFields.Problem("service", "billing-service"));
+        Assert.NotNull(CorrectionFields.Problem("service", "Billing Service"));
+        Assert.NotNull(CorrectionFields.Problem("urgency", "urgent"));
+        Assert.NotNull(CorrectionFields.Problem("duplicate", "none"));
+    }
 }

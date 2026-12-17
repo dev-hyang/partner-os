@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using PartnerOs.Access.Contracts;
+using PartnerOs.Triage.Domain;
 
 namespace PartnerOs.Triage.Api;
 
@@ -33,6 +34,10 @@ internal static class ActionEndpoints
             body.SignalIds is not { Count: > 0 } chosen
                 ? Task.FromResult(Bad("Choose one or more signals to split off."))
                 : Answer(run.SplitAsync(Context(http), id, body.Version, chosen, http.RequestAborted)));
+        actions.MapPost("/correct", (Guid id, CorrectRequest body, HttpContext http, CandidateActions run) =>
+            CorrectionFields.Problem(body.Field, body.Value) is { } problem
+                ? Task.FromResult(Bad(problem))
+                : Answer(run.CorrectAsync(Context(http), id, body, http.RequestAborted)));
     }
 
     private static ActionContext Context(HttpContext http) =>

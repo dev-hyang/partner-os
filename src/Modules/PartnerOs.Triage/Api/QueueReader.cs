@@ -50,12 +50,18 @@ internal sealed class QueueReader(TriageDbContext db, ISignalReader reader, IRed
             .OrderBy(r => r.Kind).ThenByDescending(r => r.Score).ToListAsync(ct).ConfigureAwait(false);
         var keys = await RelatedKeysAsync(relations, ct).ConfigureAwait(false);
         var names = await Reidentifier.ForWorkspaceAsync(maps, workspaceId, ct).ConfigureAwait(false);
+        var corrections = await db.Corrections.AsNoTracking()
+            .Where(c => c.WorkspaceId == workspaceId && candidate.SignalIds.Contains(c.SignalId) && c.Field != CorrectionFields.Duplicate)
+            .OrderBy(c => c.CorrectedAt)
+            .Select(c => new CorrectionView(c.SignalId, c.Field, c.ModelValue, c.CorrectedValue, c.CorrectedAt))
+            .ToListAsync(ct).ConfigureAwait(false);
 
         return new CandidateDetail(
             QueueProjection.Item(candidate, members, signals, names, clock.UtcNow),
             candidate.SignalIds.Select(id => QueueProjection.Signal(id, members.FirstOrDefault(m => m.SignalId == id), signals.GetValueOrDefault(id), names)).ToList(),
             relations.Select(r => QueueProjection.Relation(r, keys, names)).ToList(),
-            new CostView(members.Sum(m => m.InputTokens), members.Sum(m => m.OutputTokens), members.Any(m => m.CostUsd is not null) ? members.Sum(m => m.CostUsd ?? 0) : null));
+            new CostView(members.Sum(m => m.InputTokens), members.Sum(m => m.OutputTokens), members.Any(m => m.CostUsd is not null) ? members.Sum(m => m.CostUsd ?? 0) : null),
+            corrections);
     }
 
     /// <summary>A snooze whose date has passed is listed as open (ADR-0019 §3: decided when read, no job).</summary>

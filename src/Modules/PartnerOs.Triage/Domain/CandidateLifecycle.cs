@@ -130,6 +130,26 @@ internal sealed partial class Candidate
         }
     }
 
+    /// <summary>
+    /// A person's correction (ADR-0019 §5). Type and urgency replace the Candidate's own; a service correction lives on
+    /// the correction row only. Either way the row is updated, so the version changes and a stale view gets 409.
+    /// </summary>
+    public void Correct(string field, string value, DateTimeOffset now)
+    {
+        Require(now, "correct", CandidateState.Open, CandidateState.Snoozed, CandidateState.Accepted, CandidateState.Dismissed);
+        if (field == CorrectionFields.Type)
+        {
+            PrimaryType = value;
+        }
+        else if (field == CorrectionFields.Urgency)
+        {
+            Urgency = value;
+            UrgencyRank = Rank(value);
+        }
+
+        UpdatedAt = now;
+    }
+
     private void Require(DateTimeOffset now, string action, params CandidateState[] allowed)
     {
         // A snooze that ran out counts as open, but its stored state is still Snoozed: allow both.

@@ -10,7 +10,7 @@ namespace PartnerOs.Triage.Api;
 /// The review actions (ADR-0019 §3–4). Each loads the Candidate, refuses a stale version, applies the domain method,
 /// and saves the change with its audit request in one transaction; the outbox delivers the audit row.
 /// </summary>
-internal sealed class CandidateActions(TriageDbContext db, IntegrationEventRegistry events, IClock clock)
+internal sealed class CandidateActions(TriageDbContext db, IntegrationEventRegistry events, IClock clock, CorrectionLog corrections)
 {
     public Task<ActionOutcome> AcceptAsync(ActionContext context, Guid id, uint version, CancellationToken ct) =>
         ChangeAsync(context, id, version, "accept", (c, now) => c.Accept(now), ct);
@@ -35,6 +35,7 @@ internal sealed class CandidateActions(TriageDbContext db, IntegrationEventRegis
 
         var now = clock.UtcNow;
         var (sourceBefore, targetBefore) = (ActionAudit.Snapshot(source), ActionAudit.Snapshot(target));
+        var moved = source.SignalIds.ToList();
         try
         {
             source.MergeInto(target, now);
@@ -44,9 +45,11 @@ internal sealed class CandidateActions(TriageDbContext db, IntegrationEventRegis
             return ActionOutcome.Refused(ex.Message);
         }
 
+        await corrections.AddDuplicateAsync(target.Id, moved, target.SignalIds[0], context.UserId, now, ct).ConfigureAwait(false);
+
         await MoveRelationsAsync(source, target, ct).ConfigureAwait(false);
         db.AddIntegrationEvent(events, ActionAudit.Request(context, "merge", target.Id, targetBefore, ActionAudit.Snapshot(target), now));
-        return await SaveAsync(context, "merge", source, sourceBefore, null, now, ct).ConfigureAwait(false);
+        return await SaveAsync(context, "merge", source, sourceBefore, null, now, null, ct).ConfigureAwait(false);
     }
 
     public async Task<ActionOutcome> SplitAsync(ActionContext context, Guid id, uint version, IReadOnlyList<Guid> signalIds, CancellationToken ct)
@@ -73,8 +76,49 @@ internal sealed class CandidateActions(TriageDbContext db, IntegrationEventRegis
         }
 
         db.Candidates.Add(split);
+        await corrections.AddDuplicateAsync(split.Id, split.SignalIds, null, context.UserId, now, ct).ConfigureAwait(false);
         db.AddIntegrationEvent(events, ActionAudit.Request(context, "split", split.Id, [], ActionAudit.Snapshot(split), now));
-        return await SaveAsync(context, "split", candidate, before, split.Id, now, ct).ConfigureAwait(false);
+        return await SaveAsync(context, "split", candidate, before, split.Id, now, null, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Corrects one field of one member signal (ADR-0019 §5); the field and value are validated by the endpoint.</summary>
+    public async Task<ActionOutcome> CorrectAsync(ActionContext context, Guid id, CorrectRequest request, CancellationToken ct)
+    {
+        var (candidate, failure) = await LoadAsync(context, id, request.Version, ct).ConfigureAwait(false);
+        if (candidate is null)
+        {
+            return failure!;
+        }
+
+        if (!candidate.SignalIds.Contains(request.SignalId))
+        {
+            return ActionOutcome.Refused("That signal is not part of this candidate.");
+        }
+
+        var now = clock.UtcNow;
+        var before = ActionAudit.Snapshot(candidate);
+        try
+        {
+            candidate.Correct(request.Field, request.Value, now);
+        }
+        catch (CandidateActionException ex)
+        {
+            return ActionOutcome.Refused(ex.Message);
+        }
+
+        var row = await corrections.AddFieldAsync(context.WorkspaceId, id, request.SignalId, request.Field, request.Value, context.UserId, now, ct)
+            .ConfigureAwait(false);
+        if (row is null)
+        {
+            return ActionOutcome.Refused("That signal has no classification to correct.");
+        }
+
+        // The audit names the signal by id and holds codes only (ADR-0019 cond. 3).
+        var key = $"{request.Field}@{request.SignalId}";
+        before[key] = row.ModelValue;
+        var after = ActionAudit.Snapshot(candidate);
+        after[key] = row.CorrectedValue;
+        return await SaveAsync(context, "correct", candidate, before, null, now, after, ct).ConfigureAwait(false);
     }
 
     private async Task<ActionOutcome> ChangeAsync(
@@ -97,7 +141,7 @@ internal sealed class CandidateActions(TriageDbContext db, IntegrationEventRegis
             return ActionOutcome.Refused(ex.Message);
         }
 
-        return await SaveAsync(context, action, candidate, before, null, now, ct).ConfigureAwait(false);
+        return await SaveAsync(context, action, candidate, before, null, now, null, ct).ConfigureAwait(false);
     }
 
     private async Task<(Candidate? Candidate, ActionOutcome? Failure)> LoadAsync(ActionContext context, Guid id, uint version, CancellationToken ct)
@@ -110,9 +154,9 @@ internal sealed class CandidateActions(TriageDbContext db, IntegrationEventRegis
 
     private async Task<ActionOutcome> SaveAsync(
         ActionContext context, string action, Candidate candidate, Dictionary<string, object?> before, Guid? created, DateTimeOffset now,
-        CancellationToken ct)
+        Dictionary<string, object?>? after, CancellationToken ct)
     {
-        db.AddIntegrationEvent(events, ActionAudit.Request(context, action, candidate.Id, before, ActionAudit.Snapshot(candidate), now));
+        db.AddIntegrationEvent(events, ActionAudit.Request(context, action, candidate.Id, before, after ?? ActionAudit.Snapshot(candidate), now));
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);

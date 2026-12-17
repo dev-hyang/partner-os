@@ -13,6 +13,9 @@ internal sealed record MergeRequest(uint Version, Guid TargetId, uint TargetVers
 /// <summary>Move <see cref="SignalIds"/> to a new open Candidate.</summary>
 internal sealed record SplitRequest(uint Version, IReadOnlyList<Guid>? SignalIds);
 
+/// <summary>Correct one classifier field (type, urgency or service) of one member signal.</summary>
+internal sealed record CorrectRequest(uint Version, Guid SignalId, string Field, string Value);
+
 /// <param name="Created">The new Candidate of a split.</param>
 internal sealed record ActionResponse(Guid Id, string State, uint Version, Guid? Created);
 

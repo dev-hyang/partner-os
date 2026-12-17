@@ -63,6 +63,8 @@ public static class TriageModule
         services.AddScoped<ISignalTriage, SignalTriage>();
         services.AddScoped<QueueReader>();
         services.AddScoped<CandidateActions>();
+        services.AddScoped<CorrectionLog>();
+        services.AddScoped<ICorrectionSource, CorrectionSource>();
         services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
         return services;
     }

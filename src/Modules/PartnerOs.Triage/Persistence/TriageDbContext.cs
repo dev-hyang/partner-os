@@ -15,6 +15,8 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
 
     public DbSet<Relation> Relations => Set<Relation>();
 
+    public DbSet<Correction> Corrections => Set<Correction>();
+
     public DbSet<RedactionMapRecord> RedactionMap => Set<RedactionMapRecord>();
 
     public DbSet<SecretFingerprintRecord> SecretFingerprints => Set<SecretFingerprintRecord>();
@@ -35,6 +37,21 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
             entity.HasIndex(c => new { c.WorkspaceId, c.State });
             entity.HasIndex(c => new { c.WorkspaceId, c.UrgencyRank, c.UpdatedAt });
             entity.HasIndex(c => c.SignalIds).HasMethod("gin");
+        });
+        modelBuilder.Entity<Correction>(entity =>
+        {
+            entity.ToTable("corrections");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.SignalKey).HasMaxLength(200);
+            entity.Property(c => c.Source).HasMaxLength(50);
+            entity.Property(c => c.Field).HasMaxLength(20);
+            entity.Property(c => c.ModelValue).HasMaxLength(200);
+            entity.Property(c => c.CorrectedValue).HasMaxLength(200);
+            entity.Property(c => c.CorrectedBy).HasMaxLength(200);
+            entity.Property(c => c.Model).HasMaxLength(100);
+            entity.Property(c => c.PromptVersion).HasMaxLength(50);
+            entity.HasIndex(c => new { c.WorkspaceId, c.CorrectedAt });
+            entity.HasIndex(c => c.CandidateId);
         });
         modelBuilder.Entity<SignalClassification>(entity =>
         {

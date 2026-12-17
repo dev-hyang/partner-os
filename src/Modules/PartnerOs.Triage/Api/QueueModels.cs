@@ -41,7 +41,11 @@ internal sealed record CandidateDetail(
     QueueItem Candidate,
     IReadOnlyList<SignalView> Signals,
     IReadOnlyList<RelationView> Relations,
-    CostView Cost);
+    CostView Cost,
+    IReadOnlyList<CorrectionView> Corrections);
+
+/// <summary>A person's correction of a classifier field on a member signal (ADR-0019 §5); codes or signal keys only.</summary>
+internal sealed record CorrectionView(Guid SignalId, string Field, string ModelValue, string CorrectedValue, DateTimeOffset At);
 
 /// <summary>A member signal: raw local text from Intake, and the stored classification (model output re-identified).</summary>
 internal sealed record SignalView(
