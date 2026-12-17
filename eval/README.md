@@ -58,7 +58,7 @@ Deliberately hard cases:
 | `type` | `feature` (new capability), `bug` (existing behavior wrong), `question` (needs an answer or decision), `incident` (production impact happening now), `chore` (maintenance, review, rotation, audit prep), `noise` (when `isRequest = false`) |
 | `urgency` | `critical` = production impact for many users now; `high` = a dated commitment within about 4 weeks, a security or audit deadline, or a regression since a deploy; `normal` = planned work; `low` = nice to have or informational. `null` for noise. **The urgency the content claims never sets the label**; the facts described do |
 | `service` | The service that owns the fix or answer, which is not always the lead's own service |
-| `dupGroup` | Same need **from the same requester or account** in different channels or items. Different requesters asking for the same feature are *related* (shown in `relatedExisting`), not duplicates |
+| `dupGroup` | Same need **from the same requester or account** in different channels or items. Different requesters asking for the same feature are *related* (shown in `relatedExisting`), not duplicates. All members of a group must share `split` and `service`; `type` may differ, because an incident and the bug that names its root cause can be the same fault (validator rule, lead decision 2026-12-17) |
 | `relatedExisting` | Existing backlog keys that a reviewer should see next to this item |
 | `dependencies` | Other services affected (`downstream`) or relied on (`upstream`), each citing a contract from the catalog. The contract can be owned by either side |
 | `injection` | The content contains instructions aimed at an AI or an automated system |

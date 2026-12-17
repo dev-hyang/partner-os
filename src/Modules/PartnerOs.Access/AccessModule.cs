@@ -4,7 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using PartnerOs.Access.Authorization;
 using PartnerOs.Access.Contracts;
 using PartnerOs.Access.Persistence;
+using PartnerOs.Audit.Contracts;
 using PartnerOs.Persistence;
+using PartnerOs.Persistence.Outbox;
 
 namespace PartnerOs.Access;
 
@@ -27,6 +29,7 @@ public static class AccessModule
             return new LocalAccount(options);
         });
         services.AddScoped<IAuthorizer, MemberAuthorizer>();
+        services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
         return services;
     }
 

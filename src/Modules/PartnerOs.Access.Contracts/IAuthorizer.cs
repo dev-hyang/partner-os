@@ -22,4 +22,11 @@ public interface IAuthorizer
 
     /// <summary>Every capability with its decision, for <c>GET /api/v1/me/capabilities</c>.</summary>
     Task<IReadOnlyList<AccessDecision>> CapabilitiesAsync(string userId, Guid workspaceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records a refused call as an audit event with decision <c>deny</c> (ADR-0019 §2).
+    /// </summary>
+    /// <param name="endpoint">Method and route pattern, for example <c>POST /api/v1/candidates/{id:guid}/accept</c>.
+    /// A pattern, not the path, so no ids or query values reach the audit trail.</param>
+    Task RecordDenialAsync(string userId, Guid workspaceId, AccessDecision decision, string endpoint, CancellationToken cancellationToken);
 }

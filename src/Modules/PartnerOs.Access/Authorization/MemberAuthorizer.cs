@@ -1,12 +1,16 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PartnerOs.Access.Contracts;
 using PartnerOs.Access.Domain;
 using PartnerOs.Access.Persistence;
+using PartnerOs.Audit.Contracts;
+using PartnerOs.Persistence.Outbox;
+using PartnerOs.SharedKernel;
 
 namespace PartnerOs.Access.Authorization;
 
 /// <summary>The capability matrix of PRD S1 §5.6 over the workspace's members (ADR-0010 §1).</summary>
-internal sealed class MemberAuthorizer(AccessDbContext db) : IAuthorizer
+internal sealed class MemberAuthorizer(AccessDbContext db, IntegrationEventRegistry events, IClock clock) : IAuthorizer
 {
     /// <summary>The least role that has each capability. Role order: Owner has the most rights.</summary>
     internal static readonly IReadOnlyDictionary<string, Role> Minimum = new Dictionary<string, Role>(StringComparer.Ordinal)
@@ -26,6 +30,18 @@ internal sealed class MemberAuthorizer(AccessDbContext db) : IAuthorizer
         var role = await RoleOfAsync(userId, workspaceId, cancellationToken).ConfigureAwait(false);
         return Capabilities.All.Select(c => Decide(role, c)).ToList();
     }
+
+    public async Task RecordDenialAsync(string userId, Guid workspaceId, AccessDecision decision, string endpoint, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        var details = JsonSerializer.Serialize(new { capability = decision.Capability, reason = decision.Reason });
+        db.AddIntegrationEvent(events, new AuditRequested(
+            Guid.CreateVersion7(), workspaceId, clock.UtcNow, $"user:{userId}", "access.denied", Clip(endpoint, 500),
+            Level: 0, Decision: "deny", Before: null, After: details, TraceId: System.Diagnostics.Activity.Current?.TraceId.ToString()));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string Clip(string value, int max) => value.Length > max ? value[..max] : value;
 
     internal static AccessDecision Decide(Role? role, string capability)
     {
