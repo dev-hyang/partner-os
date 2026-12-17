@@ -30,7 +30,7 @@ internal sealed record QueueItem(
 /// <summary>What a person decided. <c>Version</c> on the item goes back with every action; a stale one gets 409.</summary>
 internal sealed record ReviewView(DateTimeOffset? SnoozedUntil, string? DismissReason, Guid? MergedInto);
 
-/// <param name="Injection">A member signal's injection suspicion is medium or high.</param>
+/// <param name="Injection">A member signal is flagged: an ADR-0006 §3 rule fired or the model's suspicion is medium or high.</param>
 /// <param name="Disagreement">The second opinion disagreed on a member signal (ADR-0015 §7).</param>
 /// <param name="Secrets">How many secrets were masked before any model saw the text (ADR-0018).</param>
 internal sealed record QueueFlags(bool Injection, bool Disagreement, int Secrets);
@@ -62,6 +62,7 @@ internal sealed record SignalView(
     string? Service,
     string? Summary,
     string? Injection,
+    IReadOnlyList<string> InjectionRules,
     double? Confidence,
     string? Reason,
     string? Model,

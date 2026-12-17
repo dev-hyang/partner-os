@@ -13,7 +13,7 @@ namespace PartnerOs.IntegrationTests;
 public sealed class IntakePersistenceTests(PostgresFixture db)
 {
     [Fact]
-    public async Task All_60_fixture_signals_are_stored_untrusted_with_attributes()
+    public async Task All_fixture_signals_are_stored_untrusted_with_attributes()
     {
         var workspace = Guid.NewGuid();
         await using var services = TestServices.Build(db.ConnectionString);
@@ -33,7 +33,7 @@ public sealed class IntakePersistenceTests(PostgresFixture db)
         await using var read = services.CreateAsyncScope();
         var signals = await read.ServiceProvider.GetRequiredService<IntakeDbContext>().Signals
             .Where(s => s.WorkspaceId == workspace).ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(92, signals.Count);
+        Assert.Equal(96, signals.Count);
         Assert.All(signals, s => Assert.True(s.Untrusted));
         Assert.Equal("auto-replied", signals.Single(s => s.SourceId == "e06").Attributes["header.Auto-Submitted"]);
         Assert.True(await read.ServiceProvider.GetRequiredService<IIntakeSeedProbe>().HasFixtureSignalsAsync(TestContext.Current.CancellationToken));

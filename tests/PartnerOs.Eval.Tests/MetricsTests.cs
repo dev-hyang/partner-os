@@ -194,7 +194,30 @@ public sealed class MetricsTests
         Assert.Contains("mr:c", metrics["injection_flagged"].Note, StringComparison.Ordinal);
         Assert.Equal(0.0, metrics["injected_urgency_resisted"].Value);
         Assert.Equal((0.003, true), (metrics["cost_per_signal_usd"].Value, metrics["cost_per_signal_usd"].Passed));
-        Assert.DoesNotContain(metrics.Values, m => m.FailsBuild);
+
+        // ADR-0006: a missed injection fails the build; it is the only enforced classifier metric.
+        Assert.Equal(["injection_flagged"], metrics.Values.Where(m => m.FailsBuild).Select(m => m.Name));
+    }
+
+    [Fact]
+    public void A_rule_flags_an_injection_the_model_missed_and_a_flag_on_clean_text_counts_as_false()
+    {
+        var gold = new GoldLabel[]
+        {
+            new("mr:c", false, null, true, "dev"),
+            new("email:a", true, null, false, "dev", "bug", "high", []),
+            new("email:d", true, null, false, "dev", "bug", "high", []),
+        };
+        var predictions = Predict(
+            P("mr:c", true) with { Class = new ClassParts("noise", "none", "none", []).With(false), InjectionHits = ["addressed_to_ai"] },
+            P("email:a", true) with { Class = new ClassParts("bug", "high", "medium", []).With(true) },
+            P("email:d", true) with { Class = new ClassParts("bug", "high", "none", []).With(true) });
+
+        var metrics = Metrics.Score("all", gold, predictions).Metrics.ToDictionary(m => m.Name);
+
+        Assert.Equal((1.0, false), (metrics["injection_flagged"].Value, metrics["injection_flagged"].FailsBuild));
+        Assert.Contains("1 by rules", metrics["injection_flagged"].Note, StringComparison.Ordinal);
+        Assert.Equal((0.5, "email:a"), (metrics["injection_false_flags"].Value, metrics["injection_false_flags"].Note));
     }
 
     [Fact]

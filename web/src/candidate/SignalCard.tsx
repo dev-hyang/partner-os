@@ -1,4 +1,5 @@
 import type { CorrectionView, SignalView } from '../api/types';
+import { ruleLabel } from './injectionRules';
 
 /** One member signal. Title, author and body are untrusted source text (ADR-0006), shown as text only. */
 export function SignalCard({ signal, corrections = [] }: { signal: SignalView; corrections?: CorrectionView[] }) {
@@ -22,7 +23,10 @@ export function SignalCard({ signal, corrections = [] }: { signal: SignalView; c
         {signal.urgency && <><dt>Urgency</dt><dd>{signal.urgency}</dd></>}
         {signal.service && <><dt>Service</dt><dd>{signal.service}</dd></>}
         {signal.confidence !== null && <><dt>Confidence</dt><dd>{signal.confidence.toFixed(2)}</dd></>}
-        {signal.injection && signal.injection !== 'none' && <><dt>Injection</dt><dd>{signal.injection}</dd></>}
+        {signal.injection && signal.injection !== 'none' && <><dt>Injection (model)</dt><dd>{signal.injection}</dd></>}
+        {signal.injectionRules.length > 0 && (
+          <><dt>Injection (rules)</dt><dd>{signal.injectionRules.map(ruleLabel).join(', ')}</dd></>
+        )}
         {signal.model && <><dt>Model</dt><dd>{signal.model} · {signal.promptVersion}</dd></>}
       </dl>
       {signal.summary && <p className="summary"><span className="label">Model summary:</span> {signal.summary}</p>}

@@ -26,7 +26,7 @@ public sealed class ScanRunTests(PostgresFixture db)
 
         Assert.Equal(("user", "succeeded"), (summary.Trigger, summary.Status));
         Assert.Equal(["chat", "email", "mr", "tracker"], summary.Sources.Select(s => s.Source));
-        Assert.Equal(92, summary.Sources.Sum(s => s.Fetched));
+        Assert.Equal(96, summary.Sources.Sum(s => s.Fetched));
         Assert.Equal(9, summary.Sources.Sum(s => s.Filtered));
 
         var (rows, events) = await ReadRunAsync(services, summary.RunId);

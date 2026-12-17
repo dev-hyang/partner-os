@@ -19,6 +19,7 @@ internal sealed class SignalClassification
 {
     public const int MaxSummary = 280;
     public const int MaxReason = 100;
+    public const int MaxRules = 160;
 
     private SignalClassification()
     {
@@ -61,6 +62,15 @@ internal sealed class SignalClassification
 
     public string? Injection { get; private set; }
 
+    /// <summary>
+    /// The ADR-0006 §3 rules that fired on the signal's text, comma-separated (InjectionRules); null when none did. Set
+    /// whatever the model answers, so a flag holds even when the call fails or the model is fooled.
+    /// </summary>
+    public string? InjectionRules { get; private set; }
+
+    /// <summary>Flagged for the reviewer: a rule fired, or the model's suspicion is medium or high (ADR-0006 §3).</summary>
+    public bool InjectionFlagged => InjectionRules is not null || Injection is "medium" or "high";
+
     /// <summary>The model's own 0–1 confidence (US-2); below the threshold the signal needs a human.</summary>
     public double? Confidence { get; private set; }
 
@@ -100,6 +110,13 @@ internal sealed class SignalClassification
     }
 
     public void FlagSecrets(int count) => SecretsShared = Math.Max(SecretsShared, count);
+
+    public void FlagInjection(IReadOnlyList<string> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var joined = rules.Count == 0 ? null : string.Join(",", rules);
+        InjectionRules = joined is { Length: > MaxRules } ? joined[..MaxRules] : joined;
+    }
 
     public void Classify(ClassifiedFields fields, CallTotals totals, DateTimeOffset now)
     {

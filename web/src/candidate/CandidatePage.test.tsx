@@ -15,6 +15,15 @@ describe('CandidatePage', () => {
     expect(screen.getByText(/1000 tokens/)).toBeInTheDocument();
   });
 
+  it('names the injection rules that fired, in words', async () => {
+    mockFetch(() => ({ status: 200, body: detail }));
+    show();
+
+    expect(await screen.findByText('Injection (rules)')).toBeInTheDocument();
+    expect(screen.getByText('hidden or invisible text, addressed to an AI')).toBeInTheDocument();
+    expect(screen.queryByText('Injection (model)')).toBeNull();
+  });
+
   it('keeps a script in the body inert', async () => {
     mockFetch(() => ({ status: 200, body: detail }));
     show();

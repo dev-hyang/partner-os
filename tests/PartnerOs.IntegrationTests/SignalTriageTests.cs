@@ -175,7 +175,13 @@ public sealed class SignalTriageTests(PostgresFixture db)
         var grouped = candidates.SelectMany(c => c.SignalIds).ToList();
         Assert.Equal(grouped.Count, grouped.Distinct().Count());
         Assert.Equal(summary.Sources.Sum(s => s.New), grouped.Count);
-        Assert.True(relations >= duplicates.Count);
+        // One duplicate relation per (candidate, target): two members naming the same target share it.
+        await using var scope = services.CreateAsyncScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<TriageDbContext>().Relations
+            .Where(r => r.WorkspaceId == workspace && r.Kind == RelationKind.Duplicate).ToListAsync(Ct);
+        Assert.All(duplicates, d => Assert.Contains(stored, r =>
+            r.RelatedRef == Relation.SignalRef(d.DuplicateOf!.Value) && candidates.Single(c => c.Id == r.CandidateId).SignalIds.Contains(d.SignalId)));
+        Assert.True(relations >= stored.Count);
     }
 
     [Fact]

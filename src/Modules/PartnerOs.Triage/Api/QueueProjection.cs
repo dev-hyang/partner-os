@@ -22,7 +22,7 @@ internal static class QueueProjection
             .Select(id => signals.GetValueOrDefault(id)?.Source ?? members.FirstOrDefault(m => m.SignalId == id)?.Source)
             .OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var flags = new QueueFlags(
-            members.Any(m => m.Injection is "medium" or "high"),
+            members.Any(m => m.InjectionFlagged),
             reasons.Any(r => r.StartsWith(Reasons.Disagreement, StringComparison.Ordinal)),
             members.Sum(m => m.SecretsShared));
         return new QueueItem(
@@ -57,6 +57,7 @@ internal static class QueueProjection
         stored?.Service,
         names.Restore(stored?.Summary),
         stored?.Injection,
+        stored?.InjectionRules?.Split(',') ?? [],
         stored?.Confidence,
         stored?.Reason,
         stored?.Model,

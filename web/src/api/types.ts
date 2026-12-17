@@ -68,6 +68,8 @@ export interface SignalView {
   service: string | null;
   summary: string | null;
   injection: string | null;
+  /** ADR-0006 §3 rules that fired on the text (codes); a flag even when the model saw nothing. */
+  injectionRules: string[];
   confidence: number | null;
   reason: string | null;
   model: string | null;

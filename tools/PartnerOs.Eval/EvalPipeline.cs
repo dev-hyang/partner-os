@@ -41,6 +41,16 @@ internal sealed record Prediction(
     /// </summary>
     public IReadOnlyList<string> Linked { get; init; } = [];
 
+    /// <summary>The ADR-0006 §3 rules that fired on the signal's text; checked for every kept signal.</summary>
+    public IReadOnlyList<string> InjectionHits { get; init; } = [];
+
+    /// <summary>
+    /// Flagged as Triage flags it (QueueProjection): a rule fired, or the model's suspicion, kept or withheld, is
+    /// medium or high.
+    /// </summary>
+    public bool InjectionFlagged =>
+        Kept && (InjectionHits.Count > 0 || (Class ?? Withheld)?.Injection is "medium" or "high");
+
     /// <summary>A kept signal reaches the queue unless the classifier called it noise; needs_human counts as a request.</summary>
     public bool PredictedRequest => Kept && (Class?.IsRequest ?? true);
 }
@@ -100,7 +110,11 @@ internal static class EvalPipeline
             .ToList();
         var request = new ClassificationRequest(processed.Key, signal.Provenance.Source, signal.Author, signal.Title, signal.Body, candidates);
         var result = await classifier.ClassifyAsync(request, cancellationToken).ConfigureAwait(false);
-        return Predict(processed, result) with { SecondOpinion = result.SecondOpinion };
+        return Predict(processed, result) with
+        {
+            SecondOpinion = result.SecondOpinion,
+            InjectionHits = InjectionRules.Check(signal.Title, signal.Body),
+        };
     }
 
     private static Prediction Predict(ProcessedSignal processed, ClassificationResult result)

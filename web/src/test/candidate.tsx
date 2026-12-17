@@ -12,7 +12,7 @@ export const detail = {
   signals: [{
     id: 's1', key: 'email:e01', source: 'email', author: 'sam.ortiz', receivedAt: '2026-12-16T09:00:00Z',
     title: 'Card sync stalls', body: 'Line one\n<script>alert(1)</script>', status: 'classified', type: 'incident',
-    urgency: 'high', service: 'card-sync', summary: 'Sam Ortiz reports a stall', injection: 'none', confidence: 0.9,
+    urgency: 'high', service: 'card-sync', summary: 'Sam Ortiz reports a stall', injection: 'none', injectionRules: ['hidden_text', 'addressed_to_ai'], confidence: 0.9,
     reason: null, model: 'fake-classifier-v1', promptVersion: 's1-classify-v4',
   }],
   relations: [

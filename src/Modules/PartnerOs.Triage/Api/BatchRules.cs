@@ -24,7 +24,7 @@ internal static class BatchRules
         var memberProblem = members.Count != candidate.SignalIds.Count || members.Any(m => m.Status != TriageStatus.Classified)
             ? "needs a human or is not classified"
             : members.Any(m => m.Reason?.StartsWith(Reasons.Disagreement, StringComparison.Ordinal) == true) ? "second opinion disagreed"
-            : members.Any(m => m.Injection is not null and not "none") ? "injection suspected"
+            : members.Any(m => m.InjectionRules is not null || m.Injection is not null and not "none") ? "injection suspected"
             : null;
         return candidate.EffectiveState(now) != CandidateState.Open ? "not open"
             : candidate.NeedsHuman ? "needs a human or is not classified"

@@ -69,6 +69,7 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
             entity.Property(c => c.Service).HasMaxLength(100);
             entity.Property(c => c.Summary).HasMaxLength(SignalClassification.MaxSummary);
             entity.Property(c => c.Injection).HasMaxLength(20);
+            entity.Property(c => c.InjectionRules).HasMaxLength(SignalClassification.MaxRules);
             entity.Property(c => c.CostUsd).HasPrecision(12, 6);
             entity.HasIndex(c => new { c.WorkspaceId, c.Status, c.QueuedAt });
             entity.HasIndex(c => new { c.WorkspaceId, c.ClassifiedAt });

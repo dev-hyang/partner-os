@@ -400,6 +400,11 @@ namespace PartnerOs.Triage.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("injection");
 
+                    b.Property<string>("InjectionRules")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("injection_rules");
+
                     b.Property<long>("InputTokens")
                         .HasColumnType("bigint")
                         .HasColumnName("input_tokens");
