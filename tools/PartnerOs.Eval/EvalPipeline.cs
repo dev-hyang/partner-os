@@ -10,7 +10,8 @@ using PartnerOs.Triage.Classification;
 namespace PartnerOs.Eval;
 
 /// <summary>What the classifier said about a kept signal, in the label vocabulary.</summary>
-internal sealed record PredictedClass(bool IsRequest, string Type, string Urgency, string Injection, IReadOnlyList<GoldDependency> Dependencies);
+internal sealed record PredictedClass(
+    bool IsRequest, string Type, string Urgency, string Injection, IReadOnlyList<GoldDependency> Dependencies, string? Service = null);
 
 /// <summary>What the pipeline predicted for one scenario.</summary>
 /// <param name="Kept">Passed the filter.</param>
@@ -33,6 +34,12 @@ internal sealed record Prediction(
 {
     /// <summary>The CR-009 selector cue when a second call was made.</summary>
     public string? SecondOpinion { get; init; }
+
+    /// <summary>
+    /// Signals the classifier called related, which Triage stores as relations to other Candidates (CandidateGrouper):
+    /// a batch-accept exclusion (ADR-0019 cond. 4). Matcher candidates the classifier did not pick are not stored.
+    /// </summary>
+    public IReadOnlyList<string> Linked { get; init; } = [];
 
     /// <summary>A kept signal reaches the queue unless the classifier called it noise; needs_human counts as a request.</summary>
     public bool PredictedRequest => Kept && (Class?.IsRequest ?? true);
@@ -108,7 +115,8 @@ internal static class EvalPipeline
             Lower(c.Type),
             c.Urgency == Urgency.None ? "none" : Lower(c.Urgency),
             Lower(c.Injection),
-            c.Dependencies.Select(d => new GoldDependency(d.Service, Lower(d.Direction))).ToList());
+            c.Dependencies.Select(d => new GoldDependency(d.Service, Lower(d.Direction))).ToList(),
+            c.Service);
         if (result.Status == ClassificationStatus.NeedsHuman)
         {
             // Triage links nothing for a routed signal (US-2), so the eval predicts no duplicate for it either.
@@ -117,7 +125,7 @@ internal static class EvalPipeline
         }
 
         IReadOnlyList<string> duplicates = c.DuplicateOf is null ? [] : [c.DuplicateOf];
-        return new Prediction(processed.Key, true, null, duplicates, predicted, null, result.CostUsd, Confidence: c.Confidence);
+        return new Prediction(processed.Key, true, null, duplicates, predicted, null, result.CostUsd, Confidence: c.Confidence) { Linked = c.Related };
     }
 
     private static CandidateRef Candidate(SignalMatch match, NormalizedSignal signal) => new(

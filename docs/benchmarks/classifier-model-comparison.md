@@ -245,6 +245,21 @@ Wording B with the corrected labels, three separate processes:
 - Dependency recall 0.815 (v4: 0.85–0.89): lower, still above its reported line of 0.75. Watch it.
 - **Result:** shipped as `s1-classify-v5`. Holdout and dev dedupe F1 pass the median rule.
 
+## ADR-0019 condition 4: batch-accept threshold for `qwen3.8-27b` (2026-12-17)
+
+Rule: among Candidates that pass every batch-accept exclusion, the lowest confidence threshold at which type, urgency and service are all correct with precision ≥ 0.95 on dev (at least 15 Candidates), confirmed on hold-out with the median of 3 runs. The eval's information metric `batch_accept_from` computes it. A signal counts when it is classified as a request with no injection suspicion, is not grouped (no `duplicateOf` either way) and has no classifier "related" link. That mirrors what Triage stores (`CandidateGrouper`). Prompt `s1-classify-v5`, MiniLM 0.60, three separate processes.
+
+| Run | Dev: correct/count (precision) at ≥0.95 / ≥0.90 / ≥0.85 | Hold-out: same |
+|---|---|---|
+| 1 | 5/9 (0.556) / 6/10 (0.600) / 7/12 (0.583) | 3/4 (0.750) / 4/5 (0.800) / 4/7 (0.571) |
+| 2 | 5/9 (0.556) / 6/10 (0.600) / 7/11 (0.636) | 3/3 (1.000) / 4/4 (1.000) / 4/7 (0.571) |
+| 3 | 5/9 (0.556) / — / 7/12 (0.583) | 3/3 (1.000) / 4/4 (1.000) / 4/7 (0.571) |
+
+- Of about 83 kept signals per run, 11–12 dev and 7 hold-out pass the exclusions. The rest: about 21 needs_human, 20 grouped, 15–16 with a related link, 4–5 injection suspicion, 3–4 noise.
+- The misses are the same in every run, mostly urgency: `email:e02`, `tracker:t11`, `chat:c14` and `email:e24` at 0.95 or 0.85 (urgency), `tracker:t13` and `tracker:t20` (service), `tracker:t15` and `email:e20` (urgency).
+- **Result: the rule is not met** (dev count below 15, and no threshold reaches 0.95). `BatchAcceptFrom` stays unset for `qwen3.8-27b`, so batch accept is off for it. The eval approximates a Candidate by its signal (it does not group), which is why the exclusion counts are per signal.
+- Same runs: holdout dedupe F1 0.957 ×3; dependency recall 0.815 / 0.852 / 0.815 (median 0.815, above the 0.80 flag line).
+
 ## Not built yet
 
 - **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).
