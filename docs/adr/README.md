@@ -22,5 +22,6 @@
 | [0018](0018-outbound-redaction-and-local-reidentification.md) | Redact before any third-party model call; re-identify only locally | Accepted |
 | [0019](0019-review-queue-api-actions-and-corrections.md) | Review queue: REST API per module, Candidate actions in Triage, audit via the outbox, corrections as local eval feedback, web app in `web/` | Accepted with conditions |
 | [0020](0020-schedule-changes-as-settings-versions.md) | Schedule changes become Schedules-tab settings versions through an event to Access | Proposed |
+| [0021](0021-mobile-companion-e2e-encrypted-inbox.md) | Mobile companion: the laptop stays the engine; an end-to-end-encrypted cloud inbox per instance | Accepted (option 3 pending) |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

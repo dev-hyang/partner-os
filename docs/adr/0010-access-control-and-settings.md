@@ -1,6 +1,6 @@
 # ADR-0010: Human roles, agent policy ceiling, and versioned settings
 
-- Status: Accepted
+- Status: Accepted. §5 amended 2026-12-17 by ADR-0021: the phone signs in through the instance's Supabase project (TOTP required); the laptop keeps its local account.
 - Date: 2026-12-13
 - Deciders: Tech Lead
 - Related: PRD S1 §5.6, US-9, US-10; ADR-0003

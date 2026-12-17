@@ -1,6 +1,6 @@
 # ADR-0011: Separate demo and work instances; one database per instance; workspace tenancy inside
 
-- Status: Accepted. Amended 2026-12-16 by ADR-0018: the work instance may call a third-party model only through the fail-closed redaction layer and an approved-endpoint list. Work-instance boundary confirmed by the Tech Lead on 2026-12-14: real data may live **only** in local Docker on the company laptop. It never goes to the public repository or to any cloud service, including hosted databases. The `db-work` container binds to 127.0.0.1 only (`compose.yaml`).
+- Status: Accepted. Amended 2026-12-17 by ADR-0021: work content may also leave the laptop as ciphertext only, end-to-end encrypted, into the work instance's own cloud project (mobile companion); credentials never leave it. Amended 2026-12-16 by ADR-0018: the work instance may call a third-party model only through the fail-closed redaction layer and an approved-endpoint list. Work-instance boundary confirmed by the Tech Lead on 2026-12-14: real data may live **only** in local Docker on the company laptop. It never goes to the public repository or to any cloud service, including hosted databases. The `db-work` container binds to 127.0.0.1 only (`compose.yaml`).
 - Date: 2026-12-13
 - Deciders: Tech Lead
 - Related: ADR-0002, ADR-0005, ADR-0010; migration plan `docs/migration/legacy-notion-queue.md`
