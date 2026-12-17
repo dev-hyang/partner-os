@@ -29,4 +29,4 @@ In the legacy `/partner` CLI, scheduled scans that fail or partly fail go unnoti
 Accepted. The run log is treated as domain data, not plain log lines, so the UI can show it and tests can assert on it.
 
 ## Implementation
-Design: commit a52c735. Code: scheduler and run log backend in week 2; schedules page, run log UI, scan now, retry, cancel, acknowledge banner and pause all on 2026-12-17 (the "schedules page and run log UI" commit). Not built yet: the 90-day retention job. Schedule versions (PRD §5.6) are proposed separately in ADR-0020.
+Design: commit a52c735. Code: scheduler and run log backend in week 2; schedules page, run log UI, scan now, retry, cancel, acknowledge banner and pause all on 2026-12-17 (0c6211b). Not built yet: the 90-day retention job. Schedule versions (PRD §5.6) are proposed separately in ADR-0020.
