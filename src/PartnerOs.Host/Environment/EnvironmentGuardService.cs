@@ -27,7 +27,7 @@ internal sealed class EnvironmentGuardService(
         }
 
         var approved = configuration.GetSection("Ai:ApprovedEndpoints").Get<string[]>() ?? [];
-        var violations = EnvironmentGuard.Violations(new GuardInput(environment, sources, seedFound, models, approved));
+        var violations = EnvironmentGuard.Violations(new GuardInput(environment, sources, seedFound, models, approved, ListenUrls()));
         if (violations.Count > 0)
         {
             throw new EnvironmentGuardException(string.Join(" ", violations));
@@ -35,6 +35,14 @@ internal sealed class EnvironmentGuardService(
 
         Instance = kind;
         HostLog.InstanceStarted(logger, kind);
+    }
+
+    /// <summary>The configured "urls" (or ASPNETCORE_URLS) and Kestrel endpoints; unset means localhost.</summary>
+    private List<string> ListenUrls()
+    {
+        var urls = (configuration["urls"] ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        urls.AddRange(configuration.GetSection("Kestrel:Endpoints").GetChildren().Select(e => e["Url"]).OfType<string>());
+        return urls;
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

@@ -67,7 +67,7 @@ internal static class TestServices
             .AddIntakeModule(configuration)
             .AddTriageModule(configuration)
             .AddSchedulingModule(configuration)
-            .AddAccessModule()
+            .AddAccessModule(configuration)
             .AddAuditModule();
         configure?.Invoke(services);
         return services.BuildServiceProvider();

@@ -209,6 +209,20 @@ Listed names now match in any case and as a segment of dotted, slashed, snake- o
 
 `email:e08` and `tracker:t08` contain no name that the new rules mask differently, so run 2's link is the model's own variance on that borderline pair (two merchants asking for the same feature), which also showed up once before redaction changed.
 
+## ADR-0007 §4: median of 3 runs (2026-12-16)
+
+Real-model gates are now judged on the median of 3 runs. The first two 3-run measurements with `qwen3.8-27b`, prompt `s1-classify-v4`, `check`, MiniLM at 0.6:
+
+| Measurement | Holdout dedupe F1 per run | Median | Gate (≥ 0.85) |
+|---|---|---|---|
+| One process, 3 runs (shared redaction map, since fixed) | 0.909 / 0.556 / 0.588 | 0.588 | fail |
+| Three separate processes | 0.833 / 0.833 / 0.909 | 0.833 | fail |
+
+- The wrong link is the same borderline pair: `tracker:t08` → `email:e08` appeared in 4 of these 6 runs (1 of 4 in the earlier runs above). Pairwise F1 counts every pair of the merged cluster, so the one link costs 6–7 false-positive pairs.
+- The in-process runs 2 and 3 also linked `tracker:t22` → `tracker:t12`, which no separate-process run did. Those runs shared one redaction map, so values first learned late in run 1 were masked earlier in run 2. The runner now starts each run with an empty map.
+- Dev dedupe F1 was 0.933 in all 6 runs. needs_human holdout caught 0.86, rate 0.29, justified 0.78 in each in-process run. Leaks 0 in every run.
+- **Result:** under the median rule, holdout dedupe F1 currently fails its pass line. The fix is a decision for the requirements session (the pair's gold label, the prompt, or the threshold), not a build change.
+
 ## Not built yet
 
 - **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).

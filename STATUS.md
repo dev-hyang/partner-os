@@ -1,13 +1,13 @@
 # Partner OS · Status
 
-> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); needs_human meets all three PRD §4 targets on holdout with the `check` second call (kept, ADR-0015 §7), so the needs_human filter may be demoed; ADR-0008 §2 lexical channel built: G9 and G10 found, holdout dedupe F1 0.909 (3 of 4 runs); redaction now also masks names inside tokens (ADR-0018 §3); next is the review queue UI
+> Updated **2026-12-16** by the S1 build session · Current: **S1 week 3**: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); needs_human meets all three PRD §4 targets on holdout with the `check` second call (kept, ADR-0015 §7), so the needs_human filter may be demoed; ADR-0008 §2 lexical channel built; redaction masks names inside tokens (ADR-0018 §3); **review queue read side and web app built (ADR-0019)**; eval judges real models on the median of 3 runs (ADR-0007 §4), and holdout dedupe F1 **fails** that rule (median 0.833, see Blocked); next are the queue actions
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
 
 | Slice | Progress | State |
 |---|---|---|
-| **S1** Intake & Triage | ▓▓▓▓▓▓░░░░ ~55% | Weeks 1–2 ✔. Week 3: pipeline complete in the scan ✔; UI not started |
+| **S1** Intake & Triage | ▓▓▓▓▓▓░░░░ ~60% | Weeks 1–2 ✔. Week 3: pipeline complete in the scan ✔; review queue read-only ✔, actions next |
 | S4a Team Cadence | ░░░░░░░░░░ 0% | PRD + ADR ✔, starts after S1 |
 | S2 Ticket-to-Release | — | Not designed yet |
 | S3 Ops Loop | — | Not designed yet |
@@ -19,7 +19,7 @@
 |---|---|---|
 | 1 | ADRs accepted; synthetic fixtures (60 signals + catalog; 80 since CR-008, 86 since ADR-0018, 90 since the ADR-0008 probe); golden labels; solution skeleton with CI | ✔ (GitHub Actions green) |
 | 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ✔ (classify, validate and group run in the scan since 2026-12-16) |
-| 3 | Review queue UI; schedules page and run log UI; red-team cases | ◐ started (classifier first) |
+| 3 | Review queue UI; schedules page and run log UI; red-team cases | ◐ queue read-only ✔; actions, schedules and run log UI next |
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ☐ |
 | 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ☐ |
 
@@ -34,7 +34,7 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 373 tests):
+Week 3 so far (local CI green, 423 tests: 412 .NET, 11 web):
 - **Classify and validate (ADR-0015):** one schema-constrained call with no tools; validation checks enums, lengths, catalog ids and that every duplicate id was sent; invalid or cut-off → one retry, then `needs_human`; a refusal → `needs_human` with its category. The Claude adapter is tested against a stub handler only (no real call yet). The eval scores type, urgency, dependencies, injection, needs_human rate and cost.
 - **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, accepted with conditions 2026-12-16): precision 1.00, recall 0.954, type accuracy 0.744, injected urgency resisted 0.667. The key is read at run time from a local file outside the repository and is never stored or printed.
 - **Embedding model (ADR-0008, 2026-12-15):** `OnnxEmbeddingGenerator` runs both candidates in process. Chosen: **`paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60, holdout pairwise F1 0.750** (e5-small: 0.333; fake floor: 0.286). Missed: G5, G8 (cross-language) and G6 (an MR naming its ticket). Details in `docs/benchmarks/embedding-benchmark-proposal.md`. CI keeps the fake embedding (`--embedding-model fake-hashing-v1`).
@@ -48,6 +48,8 @@ Week 3 so far (local CI green, 373 tests):
 - **CR-009 (2026-12-16):** the eval's rate pass line is the split's gold `needs_human` share + 10 points. Trial of a second call, chosen by text shape only (enumerated asks, several question marks, script mix, ask connectors, hedges; 17% of kept signals): `check` ("one clear, consistent request?") meets all three §4 targets on holdout (caught 0.86, rate 0.26–0.29, justified 0.75–0.78; still missed `email:e20`); `resample` (same prompt at temperature 1) does not (caught 0.57). Kept by the lead (ADR-0015 §7): `check` is set per model in the catalog (`qwen3.8-27b`); the default stays `off`. Route reason `disagreement:<detail>`; its tokens and cost count with the signal. **The needs_human filter may be demoed**; `email:e20` stays a known miss. Details in `docs/benchmarks/classifier-model-comparison.md`.
 - **ADR-0008 §2 lexical channel:** identifier-like tokens (UPPER_SNAKE codes, dotted or slashed keys and paths, letters with digits) are extracted locally, stored lower-cased in `intake.signals.identifier_tokens` (GIN), matched exactly, and appended after the semantic top 5 (at most 3) with evidence `shares identifier <token>`; a semantic candidate that shares one gains the evidence, nothing is re-ranked. Redaction leaves identifier tokens intact on both sides. `qwen3.8-27b`, 2 runs: G9 and G10 found, holdout dedupe F1 0.909 (dev 0.933), no wrong link. Prompt `s1-classify-v4` (definition-only wording, accepted c76473a).
 - **Redaction inside tokens (ADR-0018 §3 amended, 2026-12-16):** listed names match in any case and as a segment of dotted, slashed, snake- or kebab-case tokens, replaced in place (`[CUSTOMER_1].poll.maxBatchSize`); hosts likewise. Only first names guessed from a handle stay case-sensitive. 5 new seeded leak values (54 in all) cover these shapes; the old matching leaks 7 of them, the new 0. `qwen3.8-27b`, 4 runs: G9 and G10 found every time; holdout dedupe F1 0.909 in 3 runs, 0.833 in 1 (the borderline `tracker:t08` → `email:e08` link, unchanged text, model variance); needs_human holdout unchanged (0.86 / 0.26 / 0.75).
+- **Review queue, read side (ADR-0019, 2026-12-16):** `GET /api/v1/candidates` (filters, urgency then recency, keyset paging) and `/candidates/{id}` (raw signals from Intake, classifications, relations, dependencies, cost). Model output is re-identified locally; `[SECRET]` and code are never restored. Single local account: cookie session (HttpOnly, SameSite=Strict), antiforgery header on unsafe calls, sign-in rate limit; `IAuthorizer` and `/me/capabilities` in `PartnerOs.Access.Contracts`. The guard refuses any non-loopback URL. Strict CSP. `web/` (React 19 + Vite, Node 26.15.0) builds into the host's `wwwroot`; CI runs its lint, typecheck, tests and build. Checked at 390 and 1280 px on a throwaway database. Migration `ReviewQueueRead`.
+- **Median of 3 runs (ADR-0007 §4):** the eval runs real models 3 times (`--runs` overrides), gates on each metric's median, and keeps every run in `run-N/`. Each run starts with an empty redaction map.
 - **Triage lock (ADR-0017 follow-up):** a per-workspace advisory lock around each triage pass; a second overlapping run waits, then takes what is still pending. Before, two runs of different sources classified the same backlog twice (reproduced in a test: 44 calls for 22 signals).
 
 ## Blocked / needs a decision
@@ -57,8 +59,9 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
-| Review queue UI (PRD §5.3, week 3): API, sign-in, Candidate lifecycle (Accept, Dismiss, Snooze, Merge, Split, Reopen), audit with the previous state, corrections as local eval feedback, batch accept, and the `web/` app are costly to reverse | Accept ADR-0019 (Proposed), or say what to change; the build starts with the read-only queue and detail view meanwhile | Lead | Before the queue actions are built |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
+| Holdout dedupe F1 under the median rule (ADR-0007 §4): medians 0.588 and 0.833 in two 3-run measurements, pass line 0.85. The miss is the borderline `tracker:t08` → `email:e08` link (gold: related), in 4 of 6 runs | Decide the fix: review that pair's gold label, change the prompt, or accept the current state until tuning in week 4. The build continues meanwhile | Lead | Before the S1 demo |
+| Throwaway database `partneros_uicheck` on the demo server (5433), made for the UI check | Approve `DROP DATABASE partneros_uicheck;` (synthetic fixtures only; nothing else uses it) | Lead | Any time |
 | Work-instance use of the gateway (ADR-0016 §6, ADR-0018) | Lead confirms the gateway may receive redacted company content (employer policy, gateway retention/training terms) and lists it in the work instance's `ApprovedEndpoints` | Lead | Before the work-instance pilot |
 
 ## Decided 2026-12-14 (requirements session)
@@ -69,6 +72,8 @@ Each line gives what is blocked → the ask → who → by when.
 - **ADR-0017** accepted 2026-12-16, with the required follow-up that a triage pass claims its rows (done).
 - **ADR-0008 §2** decided 2026-12-16: full-text + RRF deferred; candidates are the semantic top 5 plus §3 reference links. Reopen when a golden case can be found only through an exact string that §3 misses Reopened the same day (a3e5cec): add-only lexical channel accepted and built.
 - **ADR-0015 §7** amended 2026-12-16 (a3e5cec): the `check` second opinion is kept for `qwen3.8-27b`.
+- **ADR-0019** accepted with conditions 2026-12-16 (4356978): work corrections export outside the repository (default `%USERPROFILE%\.partner-os\work\corrections\`; paths inside the repo refused when `PARTNEROS_ENV=work`); the work pilot uses the single local account with the host on `127.0.0.1`; model output is re-identified locally in the API, never `[SECRET]`; batch accept uses a per-model threshold, excludes any needs_human reason, `disagreement`, injection flags and unconfirmed duplicate or related candidates, at most 20, preview mandatory. Merge moves relations; undo a merge with Split; the §4 median time per signal comes from audit timestamps.
+- **ADR-0007 §4** amended 2026-12-16 (4356978): real-model gates are judged on the median of 3 runs; the fake-model CI stays one run.
 - **CR-009** accepted 2026-12-16: routing-rate target relative to the gold `needs_human` share (+10 points); catch ≥ 0.8 kept; scoped two-call trial (PRD S1 v0.7).
 - **ADR-0016** accepted with conditions and **ADR-0018** accepted (2026-12-16): any third-party model call goes through a fail-closed redaction layer (typed consistent tokens, secrets never restored, code stripped, outgoing-payload check); re-identification only locally into drafts; work instance also needs `ApprovedEndpoints`.
 - **ADR-0017** accepted 2026-12-16 (with the triage lock).
@@ -78,7 +83,7 @@ Each line gives what is blocked → the ask → who → by when.
 
 ## Next
 
-- The review queue UI (React + Vite, Node 26.15.0 via fnm) over Candidates and Relations, with the read API it needs.
+- Queue actions (ADR-0019 §3–§6 with the conditions): Accept, Dismiss, Snooze, Merge, Split, Reopen with row versions and 409; audit through the outbox with tokenized Before/After; corrections and their export (work path outside the repo, with a test); the stricter batch accept.
 - Gap found while wiring (build item, no requirement change): the Host does not read the local `ai.json` yet, so a scan uses the committed catalog (fake models) unless an instance's `appsettings.<instance>.local.json` sets the `Ai` roles.
 - Optional, from the ADR-0017 review: in the run log, split a source's own new signals from backlog picked up; consider a lower `Triage:MaxPerCall` default (200 at about 1 s each adds 3+ minutes to a run).
 - After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).

@@ -16,7 +16,8 @@ internal sealed record GuardInput(
     IReadOnlyList<ConfiguredSource> Sources,
     bool FixtureSeedFound,
     IReadOnlyList<OutboundModel>? Models = null,
-    IReadOnlyList<string>? ApprovedEndpoints = null);
+    IReadOnlyList<string>? ApprovedEndpoints = null,
+    IReadOnlyList<string>? ListenUrls = null);
 
 /// <summary>
 /// The PARTNEROS_ENV guard (ADR-0011 §5): demo runs on fixtures only, and work never sees the fixture seed. In work,
@@ -46,7 +47,24 @@ internal static class EnvironmentGuard
             return [$"{VariableName} must be 'demo' or 'work' (got '{input.Environment ?? "<unset>"}')."];
         }
 
-        return kind == InstanceKind.Demo ? DemoViolations(input) : WorkViolations(input);
+        var violations = kind == InstanceKind.Demo ? DemoViolations(input) : WorkViolations(input);
+        violations.AddRange(ListenViolations(input.ListenUrls ?? []));
+        return violations;
+    }
+
+    /// <summary>ADR-0019 condition 2: the host listens on the loopback interface only, demo and work alike.</summary>
+    internal static IEnumerable<string> ListenViolations(IReadOnlyList<string> urls) =>
+        urls.Where(url => !IsLoopback(url)).Select(url => $"the host must listen on 127.0.0.1 only; '{url}' is not loopback.");
+
+    private static bool IsLoopback(string url)
+    {
+        var text = url.Trim().Replace("://*", "://wildcard", StringComparison.Ordinal).Replace("://+", "://wildcard", StringComparison.Ordinal);
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        return uri.IsLoopback;
     }
 
     private static List<string> DemoViolations(GuardInput input) =>

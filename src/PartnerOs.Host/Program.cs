@@ -1,7 +1,23 @@
+using PartnerOs.Access;
 using PartnerOs.Host;
+using PartnerOs.Host.Api;
 using PartnerOs.Host.Environment;
 using PartnerOs.Host.Health;
 using PartnerOs.Host.Startup;
+
+// Prints a hash for Auth:LocalAccount:PasswordHash. The password is read from standard input, never an argument.
+if (args.Length > 0 && args[0] == "hash-password")
+{
+    var password = Console.ReadLine();
+    if (string.IsNullOrEmpty(password))
+    {
+        await Console.Error.WriteLineAsync("Type the password on standard input.");
+        return 2;
+    }
+
+    Console.WriteLine(AccessModule.HashPassword(password));
+    return 0;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,10 +32,12 @@ if (!string.IsNullOrWhiteSpace(instance))
 }
 
 builder.Services.AddPartnerOsHost(builder.Configuration);
+builder.Services.AddPartnerOsApi();
 
 var app = builder.Build();
 app.UseInstanceHeader();
 app.MapHealth();
+app.UsePartnerOsApi();
 
 try
 {

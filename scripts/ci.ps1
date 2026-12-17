@@ -39,6 +39,16 @@ function Set-DemoServerFallback {
     Write-Host '    Docker is not reachable from Windows: using a throwaway database on the demo server.'
 }
 
+function Use-Node {
+    # On a dev machine Node may come from fnm (web/.node-version); on the runner setup-node puts it on PATH.
+    if (-not (Get-Command fnm -ErrorAction SilentlyContinue)) {
+        if (Get-Command npm -ErrorAction SilentlyContinue) { return }
+        throw 'npm is not on PATH (install the Node version in web/.node-version, or fnm)'
+    }
+    fnm env --shell powershell | Out-String | Invoke-Expression
+    fnm use --install-if-missing (Get-Content (Join-Path $root 'web/.node-version')).Trim() | Out-Null
+}
+
 Push-Location $root
 try {
     Invoke-Step 'Golden-set validator' { python -I eval/tools/validate_s1.py }
@@ -52,6 +62,18 @@ try {
 
     # Fails the build when an enforced gate drops below its pass line; the summary goes to eval/runs/.
     Invoke-Step 'Eval: golden suite s1' { dotnet run --project tools/PartnerOs.Eval -c Release --no-build -- s1 --model fake-classifier-v1 --embedding-model fake-hashing-v1 }
+
+    # The review queue web app (ADR-0019): lint with the size rules, typecheck, tests, production build.
+    Use-Node
+    Push-Location (Join-Path $root 'web')
+    try {
+        Invoke-Step 'Web: npm ci' { npm ci --no-fund --no-audit }
+        Invoke-Step 'Web: lint' { npm run lint }
+        Invoke-Step 'Web: typecheck' { npm run typecheck }
+        Invoke-Step 'Web: tests' { npm test }
+        Invoke-Step 'Web: build' { npm run build }
+    }
+    finally { Pop-Location }
 
     if ($SkipIntegration) {
         Write-Host '==> Integration tests skipped (-SkipIntegration)' -ForegroundColor Yellow

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public contract of the Access module: who may do what (ADR-0010 §1, ADR-0019 §2). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\PartnerOs.SharedKernel\PartnerOs.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

@@ -42,6 +42,11 @@ internal sealed class SignalClassification
 
     public string? Model { get; private set; }
 
+    /// <summary>"&lt;source&gt;:&lt;sourceId&gt;" of the signal: an id, not text, for the queue's labels and filters.</summary>
+    public string? SignalKey { get; private set; }
+
+    public string? Source { get; private set; }
+
     public string? PromptVersion { get; private set; }
 
     public bool? IsRequest { get; private set; }
@@ -86,6 +91,13 @@ internal sealed class SignalClassification
         QueuedAt = now,
         CostUsd = 0,
     };
+
+    /// <summary>Records which signal this is, once Triage has read it (ADR-0019: the queue filters by source).</summary>
+    public void Describe(string signalKey, string source)
+    {
+        SignalKey = signalKey.Length > 200 ? signalKey[..200] : signalKey;
+        Source = source.Length > 20 ? source[..20] : source;
+    }
 
     public void FlagSecrets(int count) => SecretsShared = Math.Max(SecretsShared, count);
 

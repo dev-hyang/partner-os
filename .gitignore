@@ -17,3 +17,6 @@ data/
 docs-zh/
 # eval run outputs (golden inputs are committed under eval/scenarios)
 eval/runs/
+
+# the built web app (web/ -> npm run build)
+src/PartnerOs.Host/wwwroot/

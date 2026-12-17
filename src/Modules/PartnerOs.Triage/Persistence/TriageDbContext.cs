@@ -31,6 +31,7 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
             entity.Property(c => c.PrimaryType).HasMaxLength(20);
             entity.Property(c => c.Urgency).HasMaxLength(20);
             entity.HasIndex(c => new { c.WorkspaceId, c.State });
+            entity.HasIndex(c => new { c.WorkspaceId, c.UrgencyRank, c.UpdatedAt });
             entity.HasIndex(c => c.SignalIds).HasMethod("gin");
         });
         modelBuilder.Entity<SignalClassification>(entity =>
@@ -41,6 +42,8 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
             entity.Property(c => c.LastError).HasMaxLength(SignalClassification.MaxReason);
             entity.Property(c => c.Reason).HasMaxLength(SignalClassification.MaxReason);
             entity.Property(c => c.Model).HasMaxLength(100);
+            entity.Property(c => c.SignalKey).HasMaxLength(200);
+            entity.Property(c => c.Source).HasMaxLength(20);
             entity.Property(c => c.PromptVersion).HasMaxLength(40);
             entity.Property(c => c.Type).HasMaxLength(20);
             entity.Property(c => c.Urgency).HasMaxLength(20);

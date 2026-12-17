@@ -1,4 +1,8 @@
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PartnerOs.Access.Authorization;
+using PartnerOs.Access.Contracts;
 using PartnerOs.Access.Persistence;
 using PartnerOs.Persistence;
 
@@ -9,9 +13,30 @@ public static class AccessModule
 {
     public const string Name = "access";
 
-    public static IServiceCollection AddAccessModule(this IServiceCollection services)
+    /// <summary>The rate-limit policy the host registers for sign-in attempts.</summary>
+    public const string SignInRateLimit = "sign-in";
+
+    public static IServiceCollection AddAccessModule(this IServiceCollection services, IConfiguration configuration)
     {
+        ArgumentNullException.ThrowIfNull(configuration);
         services.AddModuleDbContext<AccessDbContext>(Name, AccessDbContext.Schema);
+        services.AddSingleton(_ =>
+        {
+            var options = new LocalAccountOptions();
+            configuration.GetSection(LocalAccountOptions.Section).Bind(options);
+            return new LocalAccount(options);
+        });
+        services.AddScoped<IAuthorizer, MemberAuthorizer>();
         return services;
     }
+
+    /// <summary>Maps <c>/session</c>, <c>/antiforgery</c> and <c>/me/capabilities</c> on the API group.</summary>
+    public static IEndpointRouteBuilder MapAccessEndpoints(this IEndpointRouteBuilder api)
+    {
+        AccessEndpoints.Map(api);
+        return api;
+    }
+
+    /// <summary>Prints a hash for <c>Auth:LocalAccount:PasswordHash</c>; the password itself is never stored.</summary>
+    public static string HashPassword(string password) => LocalAccount.Hash(password);
 }

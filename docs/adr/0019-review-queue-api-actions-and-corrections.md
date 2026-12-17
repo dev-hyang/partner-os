@@ -51,6 +51,23 @@ These override the decision above where they differ.
 - **Undo a merge:** Split on the target. Reopen does not cover Merged.
 - **The PRD §4 "median tech-lead time per signal":** computed offline from audit timestamps (time from a Candidate first shown to its first action) in S1. No telemetry endpoint is needed yet.
 
+## Implementation
+
+- **Read side (2026-12-16).**
+  - `GET /api/v1/candidates`: filters `state` (default open), `type`, `urgency`, `needsHuman`, `source`. Order: urgency (a stored `urgency_rank`), then most recently updated, then id. Keyset `cursor`; `limit` at most 100.
+  - `GET /api/v1/candidates/{id}`: member signals (raw text from `ISignalReader`), their classifications, relations and dependencies, tokens and cost.
+  - Summaries and relation evidence pass through the local `Reidentifier` (condition 3). `[SECRET]`, `[CODE: …]` and unknown tokens stay as they are.
+- **Sign-in.**
+  - `POST /api/v1/session`, rate-limited to 5 a minute; `DELETE /api/v1/session`; `GET /api/v1/antiforgery`; `GET /api/v1/me/capabilities`.
+  - The cookie is `partneros.session` (HttpOnly, SameSite=Strict). Every call other than GET, HEAD and OPTIONS needs the `X-CSRF-TOKEN` header.
+  - The password hash comes from `Auth:LocalAccount:PasswordHash`, set through user secrets or the environment. `PartnerOs.Host hash-password` reads a password from standard input and prints its hash.
+  - The first sign-in makes the local account the workspace's Owner.
+- **Access.** `PartnerOs.Access.Contracts` holds `IAuthorizer`, `Capabilities` and the `RequireCapability` endpoint filter. Viewers and up may read the queue.
+- **Loopback.** The environment guard refuses any configured URL that is not loopback, demo and work alike (condition 2). `appsettings.json` sets `http://127.0.0.1:5080`.
+- **Headers.** A strict CSP (no inline script or style, no other origin), `nosniff`, `DENY` framing and `no-referrer` on every response.
+- **Web app.** `web/` (React 19, Vite, React Router, TypeScript 6.0 until typescript-eslint supports 7) builds into the host's `wwwroot`. CI runs `npm ci`, lint (`max-lines` 300, `max-lines-per-function` 50, no `dangerouslySetInnerHTML`), typecheck, tests and build.
+- **Not built yet:** the actions, audit with Before/After, corrections and their export, batch accept.
+
 ## Options considered
 
 | Option | Pros | Cons |

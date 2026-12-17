@@ -31,6 +31,9 @@ internal sealed class Candidate
 
     public string? Urgency { get; private set; }
 
+    /// <summary>0 (none) to 4 (critical), kept with <see cref="Urgency"/> so the queue sorts in the database.</summary>
+    public int UrgencyRank { get; private set; }
+
     public bool NeedsHuman { get; private set; }
 
     public DateTimeOffset? SnoozedUntil { get; private set; }
@@ -69,12 +72,14 @@ internal sealed class Candidate
         {
             PrimaryType ??= type;
             Urgency = Rank(urgency) > Rank(Urgency) ? urgency : Urgency;
+            UrgencyRank = Rank(Urgency);
             NeedsHuman = false;
         }
         else if (PrimaryType is null)
         {
             NeedsHuman = true;
             Urgency = null;
+            UrgencyRank = 0;
         }
 
         UpdatedAt = now;
@@ -92,7 +97,7 @@ internal sealed class Candidate
         UpdatedAt = now;
     }
 
-    private static int Rank(string? urgency) => urgency switch
+    internal static int Rank(string? urgency) => urgency switch
     {
         "low" => 1,
         "normal" => 2,

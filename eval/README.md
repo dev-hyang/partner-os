@@ -76,6 +76,7 @@ dotnet run --project tools/PartnerOs.Eval -- s1 --model qwen3.8-27b             
 dotnet run --project tools/PartnerOs.Eval -- s1 --embedding-model paraphrase-multilingual-MiniLM-L12-v2   # the local ONNX model (ADR-0008)
 dotnet run --project tools/PartnerOs.Eval -- s1 --redaction off                       # without the redaction layer, for the ADR-0018 comparison
 dotnet run --project tools/PartnerOs.Eval -- s1 --second-opinion check               # the CR-009 second-call trial (resample or check); costs extra calls
+dotnet run --project tools/PartnerOs.Eval -- s1 --model qwen3.8-27b --runs 5          # override the number of runs (default: 3 with real models, 1 with fakes)
 dotnet run --project tools/PartnerOs.Eval -- models [--probe]                          # list the model catalog; --probe pings each chat model
 ```
 
@@ -91,6 +92,8 @@ The machine-specific part lives in a local file outside the repository, `%USERPR
 ```
 
 The key is read at run time from that file and field, or from `PARTNEROS_LLM_API_KEY`; it is never printed or stored. Claude models need `ant auth login` or `ANTHROPIC_API_KEY`. Mark a model `"StructuredOutput": "native"` only when its endpoint honours `response_format`; the default `prompt` also writes the schema into the prompt. See `docs/benchmarks/classifier-model-comparison.md`.
+
+**Median of runs (ADR-0007 §4, amended 2026-12-16).** With a real embedding model and a real classifier the suite runs 3 times by default, and each metric is the median of its runs; the note lists every run's value. The gates are judged on the median, never on one run. Each run starts with an empty redaction map, as a fresh instance would. `summary.md` and `report.json` hold the median; `run-1/`, `run-2/` and so on hold each run with its own predictions. The leak gate counts the worst run. With the fakes (CI) the run is deterministic and runs once.
 
 Exit code 0 means every **enforced** gate passed, 1 means one failed, and 2 means a usage or input error. `scripts/ci.ps1` and GitHub Actions run it, and Actions keeps the summary as the `eval-s1` artifact.
 

@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using PartnerOs.Persistence;
 using PartnerOs.SharedKernel.Ai;
+using PartnerOs.Triage.Api;
 using PartnerOs.Triage.Classification;
 using PartnerOs.Triage.Contracts;
 using PartnerOs.Triage.Persistence;
@@ -57,7 +59,15 @@ public static class TriageModule
         services.AddSingleton<IOutboundModels, OutboundModels>();
         services.AddScoped<ITriageLock, PostgresTriageLock>();
         services.AddScoped<ISignalTriage, SignalTriage>();
+        services.AddScoped<QueueReader>();
         return services;
+    }
+
+    /// <summary>Maps the review queue's endpoints on the API group (ADR-0019 §1).</summary>
+    public static IEndpointRouteBuilder MapTriageEndpoints(this IEndpointRouteBuilder api)
+    {
+        TriageEndpoints.Map(api);
+        return api;
     }
 
     private static void AddRedaction(IServiceCollection services, IConfiguration configuration)

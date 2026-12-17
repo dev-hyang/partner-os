@@ -117,6 +117,10 @@ namespace PartnerOs.Triage.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("urgency");
 
+                    b.Property<int>("UrgencyRank")
+                        .HasColumnType("integer")
+                        .HasColumnName("urgency_rank");
+
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
                         .HasColumnName("workspace_id");
@@ -131,6 +135,9 @@ namespace PartnerOs.Triage.Persistence.Migrations
 
                     b.HasIndex("WorkspaceId", "State")
                         .HasDatabaseName("ix_candidates_workspace_id_state");
+
+                    b.HasIndex("WorkspaceId", "UrgencyRank", "UpdatedAt")
+                        .HasDatabaseName("ix_candidates_workspace_id_urgency_rank_updated_at");
 
                     b.ToTable("candidates", "triage");
                 });
@@ -341,6 +348,16 @@ namespace PartnerOs.Triage.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("service");
+
+                    b.Property<string>("SignalKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("signal_key");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
 
                     b.Property<string>("Status")
                         .IsRequired()

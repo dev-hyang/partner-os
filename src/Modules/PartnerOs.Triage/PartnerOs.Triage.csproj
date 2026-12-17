@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
     <ProjectReference Include="..\PartnerOs.Triage.Contracts\PartnerOs.Triage.Contracts.csproj" />
     <ProjectReference Include="..\PartnerOs.Intake.Contracts\PartnerOs.Intake.Contracts.csproj" />
+    <ProjectReference Include="..\PartnerOs.Access.Contracts\PartnerOs.Access.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Triage.Tests" />

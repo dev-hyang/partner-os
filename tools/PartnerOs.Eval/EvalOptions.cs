@@ -19,6 +19,9 @@ internal sealed record EvalOptions(
     /// Null keeps the catalog's setting.</summary>
     public string? SecondOpinion { get; init; }
 
+    /// <summary>s1 only: how many times to run; null means 3 with real models (ADR-0007 §4, median) and 1 with fakes.</summary>
+    public int? Runs { get; init; }
+
     /// <summary>models only: send one tiny request to each enabled chat model.</summary>
     public bool Probe { get; init; }
 
@@ -27,6 +30,7 @@ internal sealed record EvalOptions(
         "                         [--model <catalog id>] [--effort low|medium|high|xhigh|max] [--embedding-model <catalog id>]\n" +
         "                         [--settings <ai.json>] [--redaction on|off]\n" +
         "                         [--second-opinion off|resample|check]\n" +
+        "                         [--runs <n>]  (default: 3 with real models, judged on the median; 1 with fakes)\n" +
         "       PartnerOs.Eval models [--probe] [--settings <ai.json>]\n" +
         "  Models come from the catalog (Ai section of src/PartnerOs.Host/appsettings.json, overridden by\n" +
         "  %USERPROFILE%\\.partner-os\\ai.json). Without --model the classifier role's model is used (fake by default).\n" +
@@ -71,6 +75,17 @@ internal sealed record EvalOptions(
             return (null, "--second-opinion must be off, resample or check.");
         }
 
+        int? runs = null;
+        if (Option(args, "--runs") is { } runText)
+        {
+            if (!int.TryParse(runText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) || n is < 1 or > 9)
+            {
+                return (null, "--runs must be a whole number from 1 to 9.");
+            }
+
+            runs = n;
+        }
+
         var options = new EvalOptions(args[0], Option(args, "--out"), Option(args, "--baseline"), threshold, Option(args, "--model"), effort)
         {
             Settings = Option(args, "--settings"),
@@ -78,6 +93,7 @@ internal sealed record EvalOptions(
             Probe = args.Contains("--probe"),
             Redaction = redaction == "on",
             SecondOpinion = second,
+            Runs = runs,
         };
         return (options, null);
     }

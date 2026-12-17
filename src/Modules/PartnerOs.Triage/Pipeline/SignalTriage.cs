@@ -72,6 +72,7 @@ internal sealed class SignalTriage(
             return true;
         }
 
+        record.Describe(signal.Key, signal.Source);
         var budget = options.Value.DailyTokenBudget;
         if (budget > 0 && tally.UsedToday >= budget)
         {

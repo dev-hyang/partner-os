@@ -25,7 +25,7 @@ internal static class HostRegistration
         services.AddIntakeModule(configuration);
         services.AddTriageModule(configuration);
         services.AddSchedulingModule(configuration);
-        services.AddAccessModule();
+        services.AddAccessModule(configuration);
         services.AddAuditModule();
         services.AddPartnerOsTracing(configuration);
         return services;
