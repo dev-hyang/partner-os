@@ -35,6 +35,7 @@ public sealed class ApiSurfaceTests
     [InlineData("reopen")]
     [InlineData("merge")]
     [InlineData("split")]
+    [InlineData("correct")]
     public async Task Review_actions_need_a_session(string action)
     {
         await using var factory = new HostFactory(Demo());
@@ -43,6 +44,20 @@ public sealed class ApiSurfaceTests
 
         using var response = await client.PostAsync(
             new Uri($"/api/v1/candidates/{Guid.NewGuid()}/{action}", UriKind.Relative), body, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/candidates/batch-accept/preview")]
+    [InlineData("/api/v1/candidates/batch-accept")]
+    public async Task Batch_accept_needs_a_session(string path)
+    {
+        await using var factory = new HostFactory(Demo());
+        using var client = factory.CreateClient();
+        using var body = new StringContent("""{"token":"x","items":[]}""", System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await client.PostAsync(new Uri(path, UriKind.Relative), body, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

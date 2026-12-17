@@ -15,6 +15,10 @@ internal sealed class CandidateActions(TriageDbContext db, IntegrationEventRegis
     public Task<ActionOutcome> AcceptAsync(ActionContext context, Guid id, uint version, CancellationToken ct) =>
         ChangeAsync(context, id, version, "accept", (c, now) => c.Accept(now), ct);
 
+    /// <summary>Accept as part of a batch: same change, audited as candidate.batch_accept (ADR-0019 §6).</summary>
+    public Task<ActionOutcome> BatchAcceptAsync(ActionContext context, Guid id, uint version, CancellationToken ct) =>
+        ChangeAsync(context, id, version, "batch_accept", (c, now) => c.Accept(now), ct);
+
     public Task<ActionOutcome> DismissAsync(ActionContext context, Guid id, uint version, string reason, CancellationToken ct) =>
         ChangeAsync(context, id, version, "dismiss", (c, now) => c.Dismiss(reason, now), ct);
 

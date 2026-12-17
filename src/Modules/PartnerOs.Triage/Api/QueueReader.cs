@@ -24,15 +24,21 @@ internal sealed class QueueReader(TriageDbContext db, ISignalReader reader, IRed
         var rows = await query.OrderByDescending(c => c.UrgencyRank).ThenByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id)
             .Take(filter.Take + 1).ToListAsync(ct).ConfigureAwait(false);
         var page = rows.Take(filter.Take).ToList();
+        var items = await ItemsAsync(workspaceId, page, ct).ConfigureAwait(false);
+        var last = page.LastOrDefault();
+        var next = rows.Count > filter.Take && last is not null ? new QueueCursor(last.UrgencyRank, last.UpdatedAt, last.Id).Encode() : null;
+        return new QueuePage(items, next);
+    }
+
+    /// <summary>Queue rows for Candidates already loaded, in the given order.</summary>
+    public async Task<List<QueueItem>> ItemsAsync(Guid workspaceId, IReadOnlyList<Candidate> page, CancellationToken ct)
+    {
         var ids = page.SelectMany(c => c.SignalIds).Distinct().ToList();
         var members = await MembersAsync(ids, ct).ConfigureAwait(false);
         var signals = await SignalsAsync(workspaceId, page.Where(c => c.SignalIds.Count > 0).Select(c => c.SignalIds[0]).ToList(), ct).ConfigureAwait(false);
         var names = await Reidentifier.ForWorkspaceAsync(maps, workspaceId, ct).ConfigureAwait(false);
-
-        var items = page.Select(c => QueueProjection.Item(c, members.Where(m => c.SignalIds.Contains(m.SignalId)).ToList(), signals, names, now)).ToList();
-        var last = page.LastOrDefault();
-        var next = rows.Count > filter.Take && last is not null ? new QueueCursor(last.UrgencyRank, last.UpdatedAt, last.Id).Encode() : null;
-        return new QueuePage(items, next);
+        var now = clock.UtcNow;
+        return page.Select(c => QueueProjection.Item(c, members.Where(m => c.SignalIds.Contains(m.SignalId)).ToList(), signals, names, now)).ToList();
     }
 
     public async Task<CandidateDetail?> FindAsync(Guid workspaceId, Guid candidateId, CancellationToken ct)
@@ -65,7 +71,7 @@ internal sealed class QueueReader(TriageDbContext db, ISignalReader reader, IRed
     }
 
     /// <summary>A snooze whose date has passed is listed as open (ADR-0019 §3: decided when read, no job).</summary>
-    private static IQueryable<Candidate> InState(IQueryable<Candidate> query, CandidateState state, DateTimeOffset now) => state switch
+    internal static IQueryable<Candidate> InState(IQueryable<Candidate> query, CandidateState state, DateTimeOffset now) => state switch
     {
         CandidateState.Open => query.Where(c => c.State == CandidateState.Open || (c.State == CandidateState.Snoozed && c.SnoozedUntil <= now)),
         CandidateState.Snoozed => query.Where(c => c.State == CandidateState.Snoozed && c.SnoozedUntil > now),

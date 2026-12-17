@@ -39,3 +39,19 @@ internal sealed record ActionOutcome(ActionStatus Status, ActionResponse? Respon
 
 /// <summary>Who acts, where. The actor id comes from the signed-in user, never from the request body.</summary>
 internal sealed record ActionContext(Guid WorkspaceId, string UserId, string? TraceId);
+
+/// <summary>
+/// The Candidates batch accept would take now (at most <see cref="BatchRules.MaxItems"/>), and a signed token that
+/// names exactly those ids and versions. The accept call needs the token, so the preview cannot be skipped.
+/// </summary>
+/// <param name="Excluded">How many open Candidates were left out, by reason.</param>
+internal sealed record BatchPreview(IReadOnlyList<QueueItem> Items, string Token, IReadOnlyDictionary<string, int> Excluded);
+
+internal sealed record BatchItem(Guid Id, uint Version);
+
+/// <summary>Accept these previewed Candidates: a subset of the token's items is allowed, nothing outside it.</summary>
+internal sealed record BatchAcceptRequest(string? Token, IReadOnlyList<BatchItem>? Items);
+
+internal sealed record BatchSkip(Guid Id, string Reason);
+
+internal sealed record BatchResult(IReadOnlyList<ActionResponse> Accepted, IReadOnlyList<BatchSkip> Skipped);

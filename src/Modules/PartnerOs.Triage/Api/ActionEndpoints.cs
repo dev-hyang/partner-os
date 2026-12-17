@@ -40,6 +40,18 @@ internal static class ActionEndpoints
                 : Answer(run.CorrectAsync(Context(http), id, body, http.RequestAborted)));
     }
 
+    /// <summary>Batch accept (ADR-0019 §6): preview first, then accept with the preview's token.</summary>
+    public static void MapBatch(IEndpointRouteBuilder api)
+    {
+        var batch = api.MapGroup("/candidates/batch-accept").RequireCapability(Capabilities.ActOnItems);
+        batch.MapPost("/preview", async (HttpContext http, BatchAccept run) =>
+            Results.Ok(await run.PreviewAsync(Context(http), http.RequestAborted).ConfigureAwait(false)));
+        batch.MapPost("", async (BatchAcceptRequest body, HttpContext http, BatchAccept run) =>
+            await run.AcceptAsync(Context(http), body, http.RequestAborted).ConfigureAwait(false) is { } result
+                ? Results.Ok(result)
+                : Bad("Preview the batch again: the token is missing, expired or does not cover these items (at most 20)."));
+    }
+
     private static ActionContext Context(HttpContext http) =>
         new(CurrentUser.Workspace(http), CurrentUser.Id(http.User) ?? throw new InvalidOperationException("No signed-in user."),
             Activity.Current?.TraceId.ToString());

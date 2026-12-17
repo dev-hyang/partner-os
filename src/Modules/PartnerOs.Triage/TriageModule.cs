@@ -64,6 +64,14 @@ public static class TriageModule
         services.AddScoped<QueueReader>();
         services.AddScoped<CandidateActions>();
         services.AddScoped<CorrectionLog>();
+        services.AddScoped<BatchAccept>();
+        services.AddDataProtection();
+        services.AddSingleton(_ =>
+        {
+            var catalog = new ModelCatalogOptions();
+            configuration.GetSection(ModelCatalogOptions.Section).Bind(catalog);
+            return BatchThresholds.From(catalog);
+        });
         services.AddScoped<ICorrectionSource, CorrectionSource>();
         services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
         return services;
@@ -74,6 +82,7 @@ public static class TriageModule
     {
         TriageEndpoints.Map(api);
         ActionEndpoints.Map(api);
+        ActionEndpoints.MapBatch(api);
         return api;
     }
 

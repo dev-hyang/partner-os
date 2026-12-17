@@ -68,6 +68,10 @@ public sealed class AiModel
     /// CR-008). Re-measure it when the model or the prompt changes; null keeps the default.</summary>
     public double? NeedsHumanBelow { get; set; }
 
+    /// <summary>Classifier only: the lowest confidence at which batch accept may take a Candidate classified by this model
+    /// (ADR-0019 condition 4). Set from the eval like <see cref="NeedsHumanBelow"/>; null means batch accept takes none.</summary>
+    public double? BatchAcceptFrom { get; set; }
+
     /// <summary>Classifier only: the second-opinion mode measured for this model (ADR-0015 §7, CR-009): off, resample
     /// or check. Re-measure it when the model or the prompt changes; null keeps the default (off).</summary>
     public string? SecondOpinion { get; set; }
