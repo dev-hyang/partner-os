@@ -76,7 +76,7 @@ public sealed class ClassifierPromptTests
         Assert.Contains("- confidence: a number from 0 to 1", system, StringComparison.Ordinal);
         Assert.Contains("confidence", required);
         Assert.Equal("number", ClassificationSchema.Element.GetProperty("properties").GetProperty("confidence").GetProperty("type").GetString());
-        Assert.Equal("s1-classify-v4", ClassifierPrompt.Version);
+        Assert.Equal("s1-classify-v5", ClassifierPrompt.Version);
     }
 
     [Fact]
@@ -87,6 +87,17 @@ public sealed class ClassifierPromptTests
 
         Assert.Contains("\"shares identifier ...\" means both contain the same exact error code", system, StringComparison.Ordinal);
         Assert.DoesNotContain("strong evidence", system, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_prompt_separates_requesters_of_the_same_feature_from_one_incident()
+    {
+        // Lead decision 2026-12-16: a duplicate is the same need; the definition stays general (no golden case named).
+        var system = new ClassifierPrompt(Catalog).System;
+
+        Assert.Contains("A duplicate comes from the same need: the same request, or the same incident or fault.", system, StringComparison.Ordinal);
+        Assert.Contains("not the person who writes, reports or passes", system, StringComparison.Ordinal);
+        Assert.Contains("asking for the same feature or change have separate needs, so", system, StringComparison.Ordinal);
     }
 
     private static int Count(string text, string value) => (text.Length - text.Replace(value, "", StringComparison.Ordinal).Length) / value.Length;

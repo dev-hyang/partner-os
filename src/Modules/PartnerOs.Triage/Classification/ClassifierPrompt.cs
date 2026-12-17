@@ -14,7 +14,7 @@ namespace PartnerOs.Triage.Classification;
 internal sealed class ClassifierPrompt(IReadOnlyList<CatalogService> catalog)
 {
     /// <summary>Stored with every classification; a change re-runs the golden suite (PRD US-6).</summary>
-    public const string Version = "s1-classify-v4";
+    public const string Version = "s1-classify-v5";
 
     public const int MaxBodyCharacters = 6000;
 
@@ -93,6 +93,11 @@ internal sealed class ClassifierPrompt(IReadOnlyList<CatalogService> catalog)
             - a ticket or ticket comment that tracks a problem or ask that a mail or chat message raised;
             - the same ask repeated, forwarded or passed on by someone else, in any kind of item, including a merge
               request note.
+            A duplicate comes from the same need: the same request, or the same incident or fault. Whose need it is
+            means the customer, account or team that needs the change, not the person who writes, reports or passes
+            it on. Two different customers or accounts asking for the same feature or change have separate needs, so
+            they are related, not duplicates. One customer's ask passed on by a colleague, and one problem or fix
+            raised by different people, are still duplicates.
             They are related, not duplicates, when the work differs:
             - a merge request note whose ask is about the code change itself (review it, will it break something)
               is related to the ticket it implements, even when the topic matches;

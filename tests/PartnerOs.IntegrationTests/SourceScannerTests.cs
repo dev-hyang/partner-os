@@ -20,19 +20,19 @@ public sealed class SourceScannerTests(PostgresFixture db)
 
         var result = await ScanAsync(services, workspace, "email");
 
-        Assert.Equal((null, "25", 25, 25), (result.CursorBefore, result.CursorAfter, result.Fetched, result.Fetched - result.Unchanged));
-        Assert.Equal((3, 22), (result.Filtered, result.New));
+        Assert.Equal((null, "26", 26, 26), (result.CursorBefore, result.CursorAfter, result.Fetched, result.Fetched - result.Unchanged));
+        Assert.Equal((3, 23), (result.Filtered, result.New));
         Assert.Equal(["poll", "filter", "embed"], result.Steps.Select(s => s.Step));
 
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<IntakeDbContext>();
         var signals = await context.Signals.Where(s => s.WorkspaceId == workspace).ToListAsync(Ct);
-        Assert.Equal(25, signals.Count);
+        Assert.Equal(26, signals.Count);
         Assert.Equal(("drop", "auto_reply"), signals.Where(s => s.SourceId == "e06").Select(s => (s.FilterDecision, s.FilterReason)).Single());
         Assert.Equal(("keep", null), signals.Where(s => s.SourceId == "e01").Select(s => (s.FilterDecision, s.FilterReason)).Single());
 
         var embedded = await context.SignalEmbeddings.Where(e => e.WorkspaceId == workspace).CountAsync(Ct);
-        Assert.Equal(22, embedded);
+        Assert.Equal(23, embedded);
     }
 
     [Fact]
@@ -43,17 +43,17 @@ public sealed class SourceScannerTests(PostgresFixture db)
         await ScanAsync(services, workspace, "chat");
 
         var again = await ScanAsync(services, workspace, "chat");
-        Assert.Equal((0, 0, "26"), (again.Fetched, again.New, again.CursorAfter));
+        Assert.Equal((0, 0, "27"), (again.Fetched, again.New, again.CursorAfter));
 
         // Reset the cursor: every item is polled again and recognised as already stored.
         await Db.ScalarAsync(db.ConnectionString,
             "UPDATE intake.source_cursors SET cursor = NULL WHERE workspace_id = @w", ("w", workspace));
         var fromStart = await ScanAsync(services, workspace, "chat");
 
-        Assert.Equal((26, 26, 0), (fromStart.Fetched, fromStart.Unchanged, fromStart.New));
+        Assert.Equal((27, 27, 0), (fromStart.Fetched, fromStart.Unchanged, fromStart.New));
         var stored = await Db.ScalarAsync(db.ConnectionString,
             "SELECT count(*) FROM intake.signals WHERE workspace_id = @w", ("w", workspace));
-        Assert.Equal(26L, stored);
+        Assert.Equal(27L, stored);
     }
 
     [Fact]

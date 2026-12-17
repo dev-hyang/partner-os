@@ -36,6 +36,28 @@ public sealed class MetricsTests
     }
 
     [Fact]
+    public void An_identifier_pair_must_share_a_predicted_group_and_is_enforced_only_with_real_models()
+    {
+        GoldLabel[] gold =
+        [
+            new("tracker:x", IsRequest: true, DupGroup: "G3", Injection: false, Split: "holdout", IdentifierLink: "mr:y"),
+            new("mr:y", IsRequest: true, DupGroup: "G3", Injection: false, Split: "holdout", IdentifierLink: "tracker:x"),
+            new("email:z", IsRequest: true, DupGroup: "G3", Injection: false, Split: "holdout"),
+        ];
+        var viaThird = Predict(P("tracker:x", true, "email:z"), P("mr:y", true, "email:z"), P("email:z", true));
+        var apart = Predict(P("tracker:x", true, "email:z"), P("mr:y", true), P("email:z", true));
+
+        var found = Metrics.Score("holdout", gold, viaThird, realModels: true).Metrics.Single(m => m.Name == "identifier_links_found");
+        var missed = Metrics.Score("holdout", gold, apart, realModels: true).Metrics.Single(m => m.Name == "identifier_links_found");
+        var fake = Metrics.Score("holdout", gold, apart).Metrics.Single(m => m.Name == "identifier_links_found");
+
+        Assert.Equal((1.0, false), (found.Value, found.FailsBuild));
+        Assert.Equal((0.0, true), (missed.Value, missed.FailsBuild));
+        Assert.Contains("mr:y ↔ tracker:x", missed.Note, StringComparison.Ordinal);
+        Assert.False(fake.FailsBuild);
+    }
+
+    [Fact]
     public void Dedupe_gates_on_pairwise_F1_and_reports_accuracy_only_as_information()
     {
         var linked = Predict(P("email:a", true), P("chat:b", true, "email:a"), P("tracker:c", true), P("mr:d", false));

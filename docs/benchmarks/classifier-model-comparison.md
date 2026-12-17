@@ -223,6 +223,28 @@ Real-model gates are now judged on the median of 3 runs. The first two 3-run mea
 - Dev dedupe F1 was 0.933 in all 6 runs. needs_human holdout caught 0.86, rate 0.29, justified 0.78 in each in-process run. Leaks 0 in every run.
 - **Result:** under the median rule, holdout dedupe F1 currently fails its pass line. The fix is a decision for the requirements session (the pair's gold label, the prompt, or the threshold), not a build change.
 
+## Prompt `s1-classify-v5`: one need, whose need (2026-12-17)
+
+Lead decision on the median failure above: fix it with a general prompt rule, not by relabeling `t08`/`e08`. A new synthetic related-not-duplicate pair joined the holdout (`email:e26`, `chat:c27`: two merchants ask for a credit notes API; 92 signals, 35 holdout). `qwen3.8-27b`, MiniLM 0.60, `check`, three separate processes each.
+
+| Wording | Holdout dedupe F1 per run | Median | Dev | What changed |
+|---|---|---|---|---|
+| A: "different requesters asking for the same feature or change are related" | 0.800 / 0.667 / 0.667 | 0.667 | 0.933 | `t08`/`e08` fixed, no wrong link; but G8 lost 3/3 (one customer's ask passed on in Chinese by a colleague) and G10 lost 2/3 |
+| B: whose need = the customer, account or team that needs the change, not who writes or passes it on; one problem raised by different people is still a duplicate | 0.588 ×3 | 0.588 | 0.933–1.000 | G8, G9, G10 found 3/3; `tracker:t22` → `tracker:t12` (G10 into G3) in 3/3 |
+
+The `t22` → `t12` link turned out to be right: `t12` (poller in backoff, events about 2 h late), `t22` (events 3–4 h late, root cause `awf.poll.maxBatchSize` = 500) and `m17` (the setting "made the poller time out last week") are one fault. The lead decided G10 folds into G3 (eval/README.md); `t22` ↔ `m17` stays tested by the named check `identifier_links_found`.
+
+Wording B with the corrected labels, three separate processes:
+
+| Run | Holdout F1 | Dev F1 | `identifier_links_found` | Groups found | Wrong links |
+|---|---|---|---|---|---|
+| 1–3 (identical) | 0.957 | 0.933 | 1.00 | G1–G4, G7, G8, G9 | `chat:c24` → `email:e22` (also in 2 of 3 v4 runs, not new) |
+
+- Neither related pair is linked (`t08`/`e08`, `e26`/`c27`). G5 and G6 stay missed, as with v4.
+- needs_human holdout: caught 0.86, rate 0.27, justified 0.78 (unchanged). Leaks 0. Precision 0.94, recall 0.99, type accuracy 0.68 (v4: 0.66–0.68).
+- Dependency recall 0.815 (v4: 0.85–0.89): lower, still above its reported line of 0.75. Watch it.
+- **Result:** shipped as `s1-classify-v5`. Holdout and dev dedupe F1 pass the median rule.
+
 ## Not built yet
 
 - **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).

@@ -46,6 +46,7 @@ internal static class Metrics
             RequestPrecision(pairs),
             RequestRecall(pairs),
             Dedupe(labels, predictions, realModels),
+            IdentifierLinks.Score(labels, predictions, realModels),
         };
         metrics.AddRange(ClassifierMetrics.Score(pairs));
         return new SplitReport(split, labels.Count, metrics);

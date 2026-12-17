@@ -46,6 +46,9 @@ def check_label(lab, services, contracts, existing, err):
         err(f"{sid}: needsHuman must be true or false")
     if lab.get("needsHuman") and not lab["isRequest"]:
         err(f"{sid}: only a request can be needs_human")
+    link = lab.get("identifierLink")
+    if link is not None and not lab["isRequest"]:
+        err(f"{sid}: identifierLink needs a request")
     for key in lab["relatedExisting"]:
         if key not in existing:
             err(f"{sid}: unknown existing item {key}")
@@ -66,7 +69,8 @@ def check_groups(labels, err):
     for gid, members in groups.items():
         if len(members) < 2:
             err(f"{gid}: duplicate group needs >= 2 members")
-        for field in ("split", "service", "type"):
+        # Type is per signal: an incident report and the bug ticket for its root cause can be one need (G3).
+        for field in ("split", "service"):
             if len({m[field] for m in members}) > 1:
                 err(f"{gid}: members disagree on {field}")
     return groups
@@ -92,6 +96,11 @@ def main():
     for lab in labels:
         check_label(lab, services, contracts, existing, err)
     groups = check_groups(labels, err)
+    by_id = {lab["id"]: lab for lab in labels}
+    for lab in labels:
+        other = by_id.get(lab.get("identifierLink") or "")
+        if lab.get("identifierLink") and (other is None or other.get("identifierLink") != lab["id"]):
+            err(f"{lab['id']}: identifierLink must name a signal that links back")
 
     split = Counter(lab["split"] for lab in labels)
     print(f"signals={len(ids)} requests={sum(l['isRequest'] for l in labels)} "

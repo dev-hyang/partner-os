@@ -4,7 +4,7 @@ using PartnerOs.Intake.Fixtures;
 
 namespace PartnerOs.Intake.Tests;
 
-/// <summary>The fixture adapter against the 90-signal golden set (ADR-0004, ADR-0005, ADR-0006).</summary>
+/// <summary>The fixture adapter against the 92-signal golden set (ADR-0004, ADR-0005, ADR-0006).</summary>
 public sealed class FixtureSourceTests
 {
     public static readonly TheoryData<string> Sources = new("email", "chat", "tracker", "mr");
@@ -24,7 +24,7 @@ public sealed class FixtureSourceTests
         using var labels = JsonDocument.Parse(await File.ReadAllTextAsync(RepoPaths.Labels, TestContext.Current.CancellationToken));
         var labeled = labels.RootElement.GetProperty("labels").EnumerateArray().Select(l => l.GetProperty("id").GetString()).ToHashSet();
 
-        Assert.Equal(90, ids.Count);
+        Assert.Equal(92, ids.Count);
         Assert.Equal(ids.Count, ids.Distinct().Count());
         Assert.True(labeled.SetEquals(ids));
     }
