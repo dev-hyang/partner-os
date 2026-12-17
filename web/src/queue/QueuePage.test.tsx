@@ -1,11 +1,17 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { SessionContext } from '../auth/session';
+import { session } from '../test/candidate';
 import { item, mockFetch } from '../test/fetchMock';
 import { QueuePage } from './QueuePage';
 
 function show(path = '/') {
-  render(<MemoryRouter initialEntries={[path]}><QueuePage /></MemoryRouter>);
+  render(
+    <SessionContext.Provider value={session()}>
+      <MemoryRouter initialEntries={[path]}><QueuePage /></MemoryRouter>
+    </SessionContext.Provider>,
+  );
 }
 
 describe('QueuePage', () => {

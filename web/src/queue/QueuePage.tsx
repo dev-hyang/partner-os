@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import type { QueueFilter } from '../api/types';
+import { useSession } from '../auth/session';
 import { QueueFilters } from './QueueFilters';
 import { QueueRow } from './QueueRow';
 import { useQueue } from './useQueue';
@@ -17,6 +18,7 @@ function readFilter(params: URLSearchParams): QueueFilter {
 }
 
 export function QueuePage() {
+  const session = useSession();
   const [params, setParams] = useSearchParams();
   const filter = useMemo(() => readFilter(params), [params]);
   const { items, next, loading, error, loadMore } = useQueue(filter);
@@ -30,6 +32,7 @@ export function QueuePage() {
   return (
     <main id="main" tabIndex={-1}>
       <h1>Review queue</h1>
+      {session.can('queue.act') && <p><Link to="/batch">Batch accept…</Link></p>}
       <QueueFilters filter={filter} onChange={change} />
       <p className="status" role="status" aria-live="polite">
         {loading ? 'Loading…' : `${items.length} shown${next ? ', more available' : ''}`}

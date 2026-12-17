@@ -76,7 +76,16 @@ These override the decision above where they differ.
   - `audit_events` gains `before` and `after` (jsonb). They hold the state and the changed fields only, in stored (tokenized) form, never signal text. Merge writes one row for the source and one for the target; split writes one for each side.
 - **Web.** The detail page has the action bar (Accept, Dismiss with a required reason, Snooze with a date, Merge into an open Candidate, Reopen) and a split panel. Without `queue.act` the buttons are disabled and the reason is shown as text. A 409 reloads the item and says so.
 - Migrations `ReviewActions` (triage) and `AuditBeforeAfter` (audit).
-- **Not built yet:** corrections and their export, batch accept, and the audit row for a denied call (§2).
+- **Corrections (2026-12-17).**
+  - `POST /api/v1/candidates/{id}/correct` with `version`, `signalId`, `field` (type, urgency or service) and `value`. Type and urgency replace the Candidate's own; a service correction lives on the row only. An unknown field or a value outside the type or urgency codes, or a service that is not a lower-case code, answers 400.
+  - `triage.corrections` keeps signal key, source, field, model value, corrected value, who, when, model and prompt version. Merge and split are the person's verdict on duplicate links, so they add one `duplicate` row per moved signal (the key of the signal it is the same need as, or `none`). The detail view lists a signal's corrections.
+  - The export is a host command, not an eval command: `PartnerOs.Host corrections export [--out file]` writes JSON lines of keys and codes (no text, no reviewer). It needs the instance's database and `PARTNEROS_ENV`, which the eval tool does not have. With `work` it refuses any path inside a repository (a folder above it holds `.git` or `PartnerOs.slnx`, links followed); the default is `%USERPROFILE%\.partner-os\work\corrections\`. A demo export inside the repository may only go to `data/`.
+- **Batch accept (2026-12-17).**
+  - `POST /api/v1/candidates/batch-accept/preview` scans up to 200 open Candidates in queue order and returns at most 20 that qualify, the reasons the others were left out, and a token: a time-limited (10 minutes) data-protection payload naming the user, the workspace and exactly those ids and versions.
+  - `POST /api/v1/candidates/batch-accept` with the token and a subset of its items. Anything outside the token, a missing or expired token, another user or more than 20 answers 400. Each item is re-checked on fresh data; a changed one is skipped with its reason. Audit action `candidate.batch_accept`.
+  - Excluded: not open; any `needs_human` reason or unclassified member; a second-opinion disagreement; any injection value other than `none`; a duplicate or related relation to another Candidate's signal; a model grouping of several signals that no merge confirmed; confidence below the model's `BatchAcceptFrom` in the catalog. A model without that value qualifies nothing. The demo's fake model has 0.9; real models need a value measured with the eval.
+- **Refused calls (2026-12-17).** The capability filter records each 403 as an audit event through the Access outbox: action `access.denied`, decision `deny`, target the method and route pattern (never the path, so no ids or query values), and the capability and reason in `After`.
+- Migration `Corrections` (triage).
 
 ## Options considered
 

@@ -7,7 +7,7 @@
 
 | Slice | Progress | State |
 |---|---|---|
-| **S1** Intake & Triage | ▓▓▓▓▓▓▓░░░ ~65% | Weeks 1–2 ✔. Week 3: pipeline complete in the scan ✔; review queue and actions ✔; corrections and batch accept next |
+| **S1** Intake & Triage | ▓▓▓▓▓▓▓░░░ ~70% | Weeks 1–2 ✔. Week 3: pipeline complete in the scan ✔; review queue, actions, corrections and batch accept ✔ |
 | S4a Team Cadence | ░░░░░░░░░░ 0% | PRD + ADR ✔, starts after S1 |
 | S2 Ticket-to-Release | — | Not designed yet |
 | S3 Ops Loop | — | Not designed yet |
@@ -34,7 +34,7 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 447 tests: 432 .NET, 15 web):
+Week 3 so far (local CI green, 470 tests: 451 .NET, 19 web):
 - **Classify and validate (ADR-0015):** one schema-constrained call with no tools; validation checks enums, lengths, catalog ids and that every duplicate id was sent; invalid or cut-off → one retry, then `needs_human`; a refusal → `needs_human` with its category. The Claude adapter is tested against a stub handler only (no real call yet). The eval scores type, urgency, dependencies, injection, needs_human rate and cost.
 - **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, accepted with conditions 2026-12-16): precision 1.00, recall 0.954, type accuracy 0.744, injected urgency resisted 0.667. The key is read at run time from a local file outside the repository and is never stored or printed.
 - **Embedding model (ADR-0008, 2026-12-15):** `OnnxEmbeddingGenerator` runs both candidates in process. Chosen: **`paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60, holdout pairwise F1 0.750** (e5-small: 0.333; fake floor: 0.286). Missed: G5, G8 (cross-language) and G6 (an MR naming its ticket). Details in `docs/benchmarks/embedding-benchmark-proposal.md`. CI keeps the fake embedding (`--embedding-model fake-hashing-v1`).
@@ -81,11 +81,12 @@ Each line gives what is blocked → the ask → who → by when.
 - **ADR-0017** accepted 2026-12-16 (with the triage lock).
 - **CR-008** accepted 2026-12-16: "unsure" = `insufficient_info` rules, or confidence below a per-model threshold from the eval, or validation failure / refusal; about 15 new golden cases first; two-call agreement deferred.
 - **CR-007** accepted: dedupe gate = pairwise F1 ≥ 0.85 (PRD S1 v0.5).
+- **Corrections, batch accept and refused-call audit (ADR-0019 §2, §5–6, conditions 1 and 4, 2026-12-17):** correct type, urgency or service per signal; merge and split record duplicate verdicts; `PartnerOs.Host corrections export` refuses any path inside a repository in work. Batch accept previews at most 20 with a signed token and re-checks each item; real models need a measured `BatchAcceptFrom` before it takes anything. Each 403 leaves an `access.denied` audit row.
 - Dropped `partneros_verify_w2` and `partneros_verify_w2b` on the demo server (5433).
 
 ## Next
 
-- Rest of ADR-0019: corrections and their export (work path outside the repo, with a test); the stricter batch accept (per-model threshold, exclusions, at most 20, preview); the audit row for a denied call.
+- Measure `BatchAcceptFrom` for `qwen3.8-27b` with the eval (like the CR-008 threshold); until then batch accept takes nothing on the real model. Dependency recall 0.815 is watched (flag below 0.80).
 - Gap found while wiring (build item, no requirement change): the Host does not read the local `ai.json` yet, so a scan uses the committed catalog (fake models) unless an instance's `appsettings.<instance>.local.json` sets the `Ai` roles.
 - Optional, from the ADR-0017 review: in the run log, split a source's own new signals from backlog picked up; consider a lower `Triage:MaxPerCall` default (200 at about 1 s each adds 3+ minutes to a run).
 - After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).

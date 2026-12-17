@@ -20,6 +20,7 @@ export const detail = {
     { kind: 'upstream', ref: 'service:ledger', score: null, evidence: null },
   ],
   cost: { inputTokens: 900, outputTokens: 100, usd: null },
+  corrections: [{ signalId: 's1', field: 'service', modelValue: 'ledger', correctedValue: 'card-sync', at: '2026-12-17T09:00:00Z' }],
 };
 
 export function session(capabilities: AccessDecision[] = me.capabilities): Session {

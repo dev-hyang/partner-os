@@ -1,7 +1,7 @@
-import type { SignalView } from '../api/types';
+import type { CorrectionView, SignalView } from '../api/types';
 
 /** One member signal. Title, author and body are untrusted source text (ADR-0006), shown as text only. */
-export function SignalCard({ signal }: { signal: SignalView }) {
+export function SignalCard({ signal, corrections = [] }: { signal: SignalView; corrections?: CorrectionView[] }) {
   return (
     <article className="signal" aria-labelledby={`signal-${signal.id}`}>
       <h3 id={`signal-${signal.id}`}>{signal.title ?? signal.key}</h3>
@@ -26,6 +26,13 @@ export function SignalCard({ signal }: { signal: SignalView }) {
         {signal.model && <><dt>Model</dt><dd>{signal.model} · {signal.promptVersion}</dd></>}
       </dl>
       {signal.summary && <p className="summary"><span className="label">Model summary:</span> {signal.summary}</p>}
+      {corrections.length > 0 && (
+        <ul className="corrections" aria-label="Corrections">
+          {corrections.map((c) => (
+            <li key={`${c.field}-${c.at}`}>Corrected {c.field}: {c.modelValue} → <strong>{c.correctedValue}</strong></li>
+          ))}
+        </ul>
+      )}
     </article>
   );
 }

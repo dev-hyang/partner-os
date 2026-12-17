@@ -4,6 +4,7 @@ import { SessionProvider } from './auth/SessionProvider';
 import { SignInPage } from './auth/SignInPage';
 import { useSession } from './auth/session';
 import { CandidatePage } from './candidate/CandidatePage';
+import { BatchPage } from './queue/BatchPage';
 import { QueuePage } from './queue/QueuePage';
 
 /** Moves focus to the main region after navigation, so screen-reader users hear the new page. */
@@ -39,6 +40,7 @@ function Shell() {
       <Routes>
         <Route path="/" element={<QueuePage />} />
         <Route path="/candidates/:id" element={<CandidatePage />} />
+        <Route path="/batch" element={<BatchPage />} />
         <Route path="*" element={<main id="main" tabIndex={-1}><h1>Not found</h1></main>} />
       </Routes>
     </>

@@ -86,6 +86,28 @@ export interface CandidateDetail {
   signals: SignalView[];
   relations: RelationView[];
   cost: { inputTokens: number; outputTokens: number; usd: number | null };
+  corrections: CorrectionView[];
+}
+
+/** A person's correction of a classifier field on a member signal (ADR-0019 §5). */
+export interface CorrectionView {
+  signalId: string;
+  field: string;
+  modelValue: string;
+  correctedValue: string;
+  at: string;
+}
+
+/** Batch accept preview (ADR-0019 §6): at most 20 items, a token naming exactly them, and why others were left out. */
+export interface BatchPreview {
+  items: QueueItem[];
+  token: string;
+  excluded: Record<string, number>;
+}
+
+export interface BatchResult {
+  accepted: ActionResponse[];
+  skipped: { id: string; reason: string }[];
 }
 
 export interface QueueFilter {

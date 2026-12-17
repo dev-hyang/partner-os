@@ -4,6 +4,7 @@ import { useSession } from '../auth/session';
 import { Badges } from '../queue/Badges';
 import { allowed } from './actions';
 import { ActionBar } from './ActionBar';
+import { CorrectForm } from './CorrectForm';
 import { RelationsList } from './RelationsList';
 import { SignalCard } from './SignalCard';
 import { SplitPanel } from './SplitPanel';
@@ -49,7 +50,7 @@ export function CandidatePage() {
     return <main id="main" tabIndex={-1}>{back}<p role="status">Loading…</p></main>;
   }
 
-  const { candidate, signals, relations } = detail;
+  const { candidate, signals, relations, corrections } = detail;
   const blocked = session.can(ACT)
     ? null
     : session.me?.capabilities.find((c) => c.capability === ACT)?.reason ?? 'not allowed';
@@ -64,9 +65,14 @@ export function CandidatePage() {
       <ActionBar item={candidate} busy={busy} run={run} blocked={blocked} />
       <section aria-labelledby="signals-heading">
         <h2 id="signals-heading">Signals ({signals.length})</h2>
-        {signals.map((signal) => <SignalCard key={signal.id} signal={signal} />)}
+        {signals.map((signal) => (
+          <SignalCard key={signal.id} signal={signal} corrections={corrections.filter((c) => c.signalId === signal.id)} />
+        ))}
         {signals.length > 1 && blocked === null && allowed(candidate.state).split && (
           <SplitPanel signals={signals} version={candidate.version} busy={busy} run={run} />
+        )}
+        {blocked === null && allowed(candidate.state).correct && (
+          <CorrectForm signals={signals} version={candidate.version} busy={busy} run={run} />
         )}
       </section>
       <section aria-labelledby="relations-heading">

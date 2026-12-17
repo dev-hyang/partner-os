@@ -1,7 +1,7 @@
 import { api, ApiError } from '../api/client';
 import type { ActionResponse } from '../api/types';
 
-export type ActionName = 'accept' | 'dismiss' | 'snooze' | 'reopen' | 'merge' | 'split';
+export type ActionName = 'accept' | 'dismiss' | 'snooze' | 'reopen' | 'merge' | 'split' | 'correct';
 
 /** What happened, in words for the live region. A stale version is its own case: the page reloads the item. */
 export type ActionResult =
@@ -34,5 +34,6 @@ export function allowed(state: string): Record<ActionName, boolean> {
     merge: open,
     reopen: state === 'accepted' || state === 'dismissed' || state === 'snoozed',
     split: state !== 'merged',
+    correct: state !== 'merged',
   };
 }
