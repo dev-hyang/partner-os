@@ -46,7 +46,7 @@ describe('QueuePage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
 
     expect(await screen.findAllByRole('article')).toHaveLength(2);
-    expect(calls[0]?.url).toBe('/api/v1/candidates?state=open&needsHuman=true');
+    expect(calls.filter((c) => c.url.includes('/candidates'))[0]?.url).toBe('/api/v1/candidates?state=open&needsHuman=true');
     expect(calls.at(-1)?.url).toBe('/api/v1/candidates?state=open&needsHuman=true&cursor=c1');
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });

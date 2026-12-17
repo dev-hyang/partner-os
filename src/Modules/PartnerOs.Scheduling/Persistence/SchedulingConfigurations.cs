@@ -16,6 +16,7 @@ internal sealed class ScanScheduleConfiguration : IEntityTypeConfiguration<ScanS
         entity.Property(s => s.TimeZone).HasMaxLength(64);
         entity.Property(s => s.Sources).HasColumnType("text[]");
         entity.Property(s => s.UpdatedBy).HasMaxLength(200);
+        entity.Property(s => s.Revision).IsConcurrencyToken();
         entity.HasIndex(s => new { s.WorkspaceId, s.Name }).IsUnique();
     }
 }

@@ -1,7 +1,11 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PartnerOs.Audit.Contracts;
 using PartnerOs.Persistence;
+using PartnerOs.Persistence.Outbox;
+using PartnerOs.Scheduling.Api;
 using PartnerOs.Scheduling.Contracts;
 using PartnerOs.Scheduling.Persistence;
 using PartnerOs.Scheduling.RunLog;
@@ -28,9 +32,22 @@ public static class SchedulingModule
         services.AddScoped<ScanRunExecutor>();
         services.AddScoped<ScheduleTicker>();
         services.AddScoped<IScanService, ScanService>();
+        services.AddSingleton<RunCancellation>();
+        services.AddScoped<ScheduleReader>();
+        services.AddScoped<ScheduleCommands>();
+        services.AddScoped<RunReader>();
+        services.AddScoped<RunCommands>();
+        services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
 
         services.AddHostedService<ScanRunWorker>();
         services.AddHostedService<SchedulerService>();
         return services;
+    }
+
+    /// <summary>Maps the schedules and run log endpoints on the API group (PRD S1 §5.4, ADR-0019 pattern).</summary>
+    public static IEndpointRouteBuilder MapSchedulingEndpoints(this IEndpointRouteBuilder api)
+    {
+        SchedulingEndpoints.Map(api);
+        return api;
     }
 }

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using PartnerOs.Access;
+using PartnerOs.Scheduling;
 using PartnerOs.Triage;
 
 namespace PartnerOs.Host.Api;
@@ -62,6 +63,7 @@ internal static class ApiSetup
         var api = app.MapGroup("/api/v1").RequireAuthorization().AddEndpointFilter(ValidateAntiforgeryAsync);
         api.MapAccessEndpoints();
         api.MapTriageEndpoints();
+        api.MapSchedulingEndpoints();
         app.MapFallback("/api/{**rest}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such API endpoint."));
         app.MapFallbackToFile("index.html");
         return app;

@@ -14,6 +14,9 @@
     <!-- A run calls Intake through its contract only (ADR-0014 §2). -->
     <ProjectReference Include="..\PartnerOs.Intake.Contracts\PartnerOs.Intake.Contracts.csproj" />
     <ProjectReference Include="..\PartnerOs.Triage.Contracts\PartnerOs.Triage.Contracts.csproj" />
+    <!-- The schedules and run log API (ADR-0019 pattern): capability checks and audit requests through contracts. -->
+    <ProjectReference Include="..\PartnerOs.Access.Contracts\PartnerOs.Access.Contracts.csproj" />
+    <ProjectReference Include="..\PartnerOs.Audit.Contracts\PartnerOs.Audit.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Scheduling.Tests" />

@@ -18,6 +18,10 @@ public sealed class ApiSurfaceTests
     [Theory]
     [InlineData("/api/v1/candidates")]
     [InlineData("/api/v1/me/capabilities")]
+    [InlineData("/api/v1/schedules")]
+    [InlineData("/api/v1/schedules/next?cron=0%208%20*%20*%20*&timeZone=UTC")]
+    [InlineData("/api/v1/runs")]
+    [InlineData("/api/v1/runs/banner")]
     public async Task Queue_and_capabilities_need_a_session(string path)
     {
         await using var factory = new HostFactory(Demo());
@@ -44,6 +48,28 @@ public sealed class ApiSurfaceTests
 
         using var response = await client.PostAsync(
             new Uri($"/api/v1/candidates/{Guid.NewGuid()}/{action}", UriKind.Relative), body, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("POST", "/api/v1/schedules")]
+    [InlineData("PUT", "/api/v1/schedules/00000000-0000-0000-0000-000000000001")]
+    [InlineData("POST", "/api/v1/schedules/pause-all")]
+    [InlineData("POST", "/api/v1/runs")]
+    [InlineData("POST", "/api/v1/runs/00000000-0000-0000-0000-000000000001/retry")]
+    [InlineData("POST", "/api/v1/runs/00000000-0000-0000-0000-000000000001/cancel")]
+    [InlineData("POST", "/api/v1/runs/00000000-0000-0000-0000-000000000001/acknowledge")]
+    public async Task Schedule_changes_and_run_controls_need_a_session(string method, string path)
+    {
+        await using var factory = new HostFactory(Demo());
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative))
+        {
+            Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json"),
+        };
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

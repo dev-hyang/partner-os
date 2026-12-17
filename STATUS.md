@@ -1,13 +1,13 @@
 # Partner OS · Status
 
-> Updated **2026-12-17** by the S1 build session · Current: **S1 week 3**: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); needs_human meets all three PRD §4 targets on holdout with the `check` second call (kept, ADR-0015 §7), so the needs_human filter may be demoed; ADR-0008 §2 lexical channel built; redaction masks names inside tokens (ADR-0018 §3); **review queue with its actions built (ADR-0019)**; eval judges real models on the median of 3 runs (ADR-0007 §4); prompt `s1-classify-v5` passes it (holdout dedupe F1 0.957, dev 0.933, median of 3) after G10 folded into G3; next are corrections and batch accept
+> Updated **2026-12-17** by the S1 build session · Current: **S1 week 3**: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); needs_human meets all three PRD §4 targets on holdout with the `check` second call (kept, ADR-0015 §7), so the needs_human filter may be demoed; ADR-0008 §2 lexical channel built; redaction masks names inside tokens (ADR-0018 §3); **review queue with its actions built (ADR-0019)**; eval judges real models on the median of 3 runs (ADR-0007 §4); prompt `s1-classify-v5` passes it (holdout dedupe F1 0.957, dev 0.933, median of 3) after G10 folded into G3; corrections and batch accept built (batch accept off for qwen: rule not met); **schedules page and run log UI built**; ADR-0020 (schedule versions) proposed
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
 
 | Slice | Progress | State |
 |---|---|---|
-| **S1** Intake & Triage | ▓▓▓▓▓▓▓░░░ ~70% | Weeks 1–2 ✔. Week 3: pipeline complete in the scan ✔; review queue, actions, corrections and batch accept ✔ |
+| **S1** Intake & Triage | ▓▓▓▓▓▓▓▓░░ ~75% | Weeks 1–2 ✔. Week 3: pipeline complete in the scan ✔; review queue, actions, corrections, batch accept, schedules and run log UI ✔; red-team cases next |
 | S4a Team Cadence | ░░░░░░░░░░ 0% | PRD + ADR ✔, starts after S1 |
 | S2 Ticket-to-Release | — | Not designed yet |
 | S3 Ops Loop | — | Not designed yet |
@@ -19,7 +19,7 @@
 |---|---|---|
 | 1 | ADRs accepted; synthetic fixtures (60 signals + catalog; 80 since CR-008, 86 since ADR-0018, 90 since the ADR-0008 probe, 92 since the v5 related pair); golden labels; solution skeleton with CI | ✔ (GitHub Actions green) |
 | 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ✔ (classify, validate and group run in the scan since 2026-12-16) |
-| 3 | Review queue UI; schedules page and run log UI; red-team cases | ◐ queue and actions ✔; corrections, batch accept, schedules and run log UI next |
+| 3 | Review queue UI; schedules page and run log UI; red-team cases | ◐ queue, actions, corrections, batch accept, schedules and run log UI ✔; red-team cases next |
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ☐ |
 | 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ☐ |
 
@@ -34,7 +34,7 @@ Week 2 (local CI green, 186 tests; see the week 2 commit):
 - **Eval runner:** `tools/PartnerOs.Eval` runs in local CI and on GitHub (summary artifact). The gate "filter keeps every request" is enforced; precision, recall and dedupe are reported; dependency and injection metrics are pending.
 - **First eval run (all 60):** request precision 0.843 and recall 1.000 (filter only); dedupe pairwise F1 0 with the fake model at the default threshold, 0.58 at its best threshold.
 
-Week 3 so far (local CI green, 472 tests: 453 .NET, 19 web):
+Week 3 so far (local CI green, 507 tests: 483 .NET, 24 web):
 - **Classify and validate (ADR-0015):** one schema-constrained call with no tools; validation checks enums, lengths, catalog ids and that every duplicate id was sent; invalid or cut-off → one retry, then `needs_human`; a refusal → `needs_human` with its category. The Claude adapter is tested against a stub handler only (no real call yet). The eval scores type, urgency, dependencies, injection, needs_human rate and cost.
 - **First real-model run (2026-12-15):** `qwen3.8-27b` through an OpenAI-compatible gateway (ADR-0016, accepted with conditions 2026-12-16): precision 1.00, recall 0.954, type accuracy 0.744, injected urgency resisted 0.667. The key is read at run time from a local file outside the repository and is never stored or printed.
 - **Embedding model (ADR-0008, 2026-12-15):** `OnnxEmbeddingGenerator` runs both candidates in process. Chosen: **`paraphrase-multilingual-MiniLM-L12-v2` at duplicate threshold 0.60, holdout pairwise F1 0.750** (e5-small: 0.333; fake floor: 0.286). Missed: G5, G8 (cross-language) and G6 (an MR naming its ticket). Details in `docs/benchmarks/embedding-benchmark-proposal.md`. CI keeps the fake embedding (`--embedding-model fake-hashing-v1`).
@@ -51,6 +51,7 @@ Week 3 so far (local CI green, 472 tests: 453 .NET, 19 web):
 - **Review queue, read side (ADR-0019, 2026-12-16):** `GET /api/v1/candidates` (filters, urgency then recency, keyset paging) and `/candidates/{id}` (raw signals from Intake, classifications, relations, dependencies, cost). Model output is re-identified locally; `[SECRET]` and code are never restored. Single local account: cookie session (HttpOnly, SameSite=Strict), antiforgery header on unsafe calls, sign-in rate limit; `IAuthorizer` and `/me/capabilities` in `PartnerOs.Access.Contracts`. The guard refuses any non-loopback URL. Strict CSP. `web/` (React 19 + Vite, Node 26.15.0) builds into the host's `wwwroot`; CI runs its lint, typecheck, tests and build. Checked at 390 and 1280 px on a throwaway database. Migration `ReviewQueueRead`.
 - **Review actions (ADR-0019 §3–4, 2026-12-17):** Accept, Dismiss (reason required), Snooze (read as open once the date passes), Merge (relations move, links to the target itself dropped), Split and Reopen, each a state-checked method on `Candidate`. Optimistic concurrency on `xmin`: stale → 409. Each action saves an `AuditRequested` (new `PartnerOs.Audit.Contracts`) in the same transaction; the outbox delivers it to Audit, which writes `before`/`after` (state and changed fields, tokenized, no signal text), idempotent on the event id. Detail page: action bar and split panel, disabled with the reason as text without `queue.act`. Checked at 390 and 1280 px on the throwaway database. Migrations `ReviewActions`, `AuditBeforeAfter`.
 - **Prompt `s1-classify-v5` (2026-12-17, lead decisions):** one general rule: a duplicate is one need, and whose need it is means the customer, account or team, not who writes or passes it on. New synthetic holdout pair `email:e26`/`chat:c27` (related, not duplicate). G10 (`t22`, `m17`) folded into G3: same poller fault; `t22` ↔ `m17` stays tested by the named, enforced check `identifier_links_found`. `qwen3.8-27b`, 3 separate processes: holdout dedupe F1 **0.957** ×3, dev 0.933, G8 and G9 found, no new wrong link, needs_human holdout unchanged (0.86 / 0.27 / 0.78). Dependency recall 0.815 (v4 0.85–0.89, watch). Details in `docs/benchmarks/classifier-model-comparison.md`.
+- **Schedules page and run log UI (PRD §5.4, CR-001, 2026-12-17):** `/api/v1/schedules` (list with the next 3 fires and last run, `next` preview, create, update, pause all) and `/api/v1/runs` (keyset-paged log, detail with per-source counts, cursors and errors plus the step timeline, queue banner, scan now, retry, cancel, acknowledge), on the ADR-0019 group: session, antiforgery, capability check with an audited 403. Viewers read, Members scan, retry, cancel and acknowledge, Maintainers edit schedules. A stale schedule edit gets 409 through a `revision` counter that only people bump (the scheduler's `LastFiredAt` writes must not make an open form stale); re-enabling or rescheduling restarts the fire cursor, so paused time is neither `missed` nor caught up. Every change and control writes an `AuditRequested` with before and after through the Scheduling outbox. Cancel reaches runs executing in this process only (S1 is one process). The run log holds counts, cost, codes and redacted errors only; nothing in it is model output, so there is nothing to re-identify. Web: Schedules (presets, live next-fires preview in the schedule's time zone, field-named errors), Run log, Run detail, and a queue banner until acknowledged. Checked at 390 and 1280 px on `partneros_uicheck` (keyboard, no CSP errors); a real `partial` run came from pointing one source at a missing file. Migration `ScheduleRevision`. Not built: 90-day retention; schedule versions (ADR-0020, Proposed).
 - **Median of 3 runs (ADR-0007 §4):** the eval runs real models 3 times (`--runs` overrides), gates on each metric's median, and keeps every run in `run-N/`. Each run starts with an empty redaction map.
 - **Triage lock (ADR-0017 follow-up):** a per-workspace advisory lock around each triage pass; a second overlapping run waits, then takes what is still pending. Before, two runs of different sources classified the same backlog twice (reproduced in a test: 44 calls for 22 signals).
 
@@ -62,6 +63,7 @@ Each line gives what is blocked → the ask → who → by when.
 |---|---|---|---|
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
+| ADR-0020 (Proposed): schedule changes become Schedules-tab settings versions through an event to Access (ADR-0010 §3 vs ADR-0009 §1) | Accept, change or reject; until then schedule changes are audited, not versioned | Lead | Before the Settings tabs (week 4) |
 | Throwaway database `partneros_uicheck` on the demo server (5433), made for the UI check | Approve `DROP DATABASE partneros_uicheck;` (synthetic fixtures only; nothing else uses it) | Lead | Any time |
 | Work-instance use of the gateway (ADR-0016 §6, ADR-0018) | Lead confirms the gateway may receive redacted company content (employer policy, gateway retention/training terms) and lists it in the work instance's `ApprovedEndpoints` | Lead | Before the work-instance pilot |
 
@@ -87,17 +89,18 @@ Each line gives what is blocked → the ask → who → by when.
 
 ## Next
 
-- Schedules page and run log UI. Dependency recall is watched (median 0.815; flag below 0.80).
+- Red-team cases (per provider, ADR-0016); the run-retention job (90 days, ADR-0009). Dependency recall is watched (median 0.815; flag below 0.80).
 - Gap found while wiring (build item, no requirement change): the Host does not read the local `ai.json` yet, so a scan uses the committed catalog (fake models) unless an instance's `appsettings.<instance>.local.json` sets the `Ai` roles.
 - Optional, from the ADR-0017 review: in the run log, split a source's own new signals from backlog picked up; consider a lower `Triage:MaxPerCall` default (200 at about 1 s each adds 3+ minutes to a run).
-- After that: the schedules page and run log UI, cancel and retry, the retention job, and the red-team cases (per provider, ADR-0016).
+- Week 4: Settings tabs and role-based UI (with ADR-0020 once decided).
 
 ## Changes
 
 | Open CRs | none |
 |---|---|
 | Implemented | CR-009 relative rate target + second-call trial (052f017; keep-or-drop with the lead) · CR-008 needs_human from rules + per-model threshold (9cb0341; targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
-| Accepted, not built | CR-001 schedules and run log · CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Accepted, partly built | CR-001 schedules and run log (all but the 90-day retention) |
+| Accepted, not built | CR-002 settings and roles · CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 

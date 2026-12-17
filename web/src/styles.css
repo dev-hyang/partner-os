@@ -98,3 +98,21 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
 /* Corrections and batch accept (ADR-0019 §5–6) */
 .corrections { margin: 0.5rem 0 0; padding-left: 1.25rem; }
 .batch-list { display: grid; gap: 0.25rem; border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem 0.75rem; }
+
+/* Schedules and run log (PRD S1 §5.4) */
+nav[aria-label="Main"] { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+nav[aria-label="Main"] a { min-height: 44px; display: inline-flex; align-items: center; }
+nav[aria-label="Main"] a.active { font-weight: 700; text-decoration: none; }
+.badge.ok { background: #dafbe1; color: #0f5323; border-color: #8fd19e; }
+.banner { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0 0 1rem; padding: 0.5rem 0.75rem;
+  border: 1px solid #f0a8a2; border-radius: 6px; color: var(--danger-fg); background: var(--danger-bg); }
+.banner p { margin: 0; overflow-wrap: anywhere; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 1rem; }
+.table-wrap:focus-visible { outline: 2px solid var(--accent); }
+.table-wrap table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.table-wrap th, .table-wrap td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.timeline { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.timeline li { border-left: 3px solid var(--line); padding-left: 0.75rem; }
+.timeline li.level-warn { border-left-color: #e0c06a; }
+.timeline li.level-error { border-left-color: #f0a8a2; }
+.event-message { overflow-wrap: anywhere; }

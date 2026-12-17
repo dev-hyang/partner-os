@@ -1,0 +1,63 @@
+using System.Text.Json;
+using PartnerOs.Audit.Contracts;
+using PartnerOs.Scheduling.Domain;
+
+namespace PartnerOs.Scheduling.Api;
+
+/// <summary>
+/// Audit requests for schedule changes and run controls (PRD S1 §5.4: "changing a schedule writes an AuditEvent with
+/// the before and after values"). Settings and counts only, never source text.
+/// </summary>
+internal static class SchedulingAudit
+{
+    /// <summary>L1: a reversible write to the system's own data (ADR-0003 §2).</summary>
+    private const short Level = 1;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public static Dictionary<string, object?> Snapshot(ScanSchedule schedule) => new(StringComparer.Ordinal)
+    {
+        ["name"] = schedule.Name,
+        ["cron"] = schedule.Cron,
+        ["timeZone"] = schedule.TimeZone,
+        ["sources"] = schedule.Sources.Order(StringComparer.Ordinal).ToList(),
+        ["lookBackMinutes"] = (int)schedule.LookBack.TotalMinutes,
+        ["catchUpMinutes"] = (int)schedule.CatchUpWindow.TotalMinutes,
+        ["enabled"] = schedule.Enabled,
+    };
+
+    /// <summary>Only the fields that changed, before and after; a new schedule has an empty before.</summary>
+    public static AuditRequested ScheduleChange(
+        Caller caller, string action, Guid scheduleId, Dictionary<string, object?> before, Dictionary<string, object?> after, DateTimeOffset now)
+    {
+        var changed = after.Keys.Where(k => !Same(before.GetValueOrDefault(k), after[k])).ToList();
+        return Request(
+            caller, $"schedule.{action}", $"schedule:{scheduleId}",
+            changed.Where(before.ContainsKey).ToDictionary(k => k, k => before[k]),
+            changed.ToDictionary(k => k, k => after[k]),
+            now);
+    }
+
+    /// <summary>Scan now, retry, cancel and acknowledge.</summary>
+    public static AuditRequested RunControl(
+        Caller caller, string action, string target, Dictionary<string, object?> before, Dictionary<string, object?> after, DateTimeOffset now) =>
+        Request(caller, $"run.{action}", target, before, after, now);
+
+    private static AuditRequested Request(
+        Caller caller, string action, string target, Dictionary<string, object?> before, Dictionary<string, object?> after, DateTimeOffset now) =>
+        new(
+            Guid.CreateVersion7(),
+            caller.WorkspaceId,
+            now,
+            $"user:{caller.UserId}",
+            action,
+            target,
+            Level,
+            "allow",
+            JsonSerializer.Serialize(before, Json),
+            JsonSerializer.Serialize(after, Json),
+            caller.TraceId);
+
+    private static bool Same(object? left, object? right) =>
+        JsonSerializer.Serialize(left, Json) == JsonSerializer.Serialize(right, Json);
+}

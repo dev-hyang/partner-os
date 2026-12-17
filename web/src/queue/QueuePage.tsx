@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { QueueFilter } from '../api/types';
 import { useSession } from '../auth/session';
+import { RunBanner } from '../runs/RunBanner';
 import { QueueFilters } from './QueueFilters';
 import { QueueRow } from './QueueRow';
 import { useQueue } from './useQueue';
@@ -32,6 +33,7 @@ export function QueuePage() {
   return (
     <main id="main" tabIndex={-1}>
       <h1>Review queue</h1>
+      <RunBanner />
       {session.can('queue.act') && <p><Link to="/batch">Batch accept…</Link></p>}
       <QueueFilters filter={filter} onChange={change} />
       <p className="status" role="status" aria-live="polite">

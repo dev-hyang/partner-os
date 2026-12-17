@@ -20,7 +20,8 @@ internal sealed class ScanRunExecutor(
     ISourceLockProvider locks,
     RunEventWriter events,
     IClock clock,
-    IOptions<SchedulingOptions> options)
+    IOptions<SchedulingOptions> options,
+    RunCancellation cancellations)
 {
     public async Task<ScanRun> ExecuteAsync(RunParameters parameters, CancellationToken cancellationToken)
     {
@@ -78,16 +79,17 @@ internal sealed class ScanRunExecutor(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         var outcomes = new List<ScanRunSourceStatus>();
+        using var registration = cancellations.Register(run.Id, cancellationToken);
         try
         {
             foreach (var source in held)
             {
-                outcomes.Add(await ScanSourceAsync(run, source, cancellationToken).ConfigureAwait(false));
+                outcomes.Add(await ScanSourceAsync(run, source, registration.Token).ConfigureAwait(false));
             }
 
             run.Finish(RunStatusRules.Final(outcomes), clock.UtcNow);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (registration.Token.IsCancellationRequested)
         {
             run.Finish(ScanRunStatus.Cancelled, clock.UtcNow);
         }

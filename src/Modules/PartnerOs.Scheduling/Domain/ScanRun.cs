@@ -101,6 +101,27 @@ internal sealed class ScanRun
         CostUsd += costUsd;
     }
 
+    /// <summary>Failed, partial and cancelled runs can be retried with the same parameters (PRD S1 §5.4).</summary>
+    public bool CanRetry => Status is ScanRunStatus.Failed or ScanRunStatus.Partial or ScanRunStatus.Cancelled;
+
+    /// <summary>Failed and partial runs raise the queue banner until someone acknowledges them (PRD S1 US-8).</summary>
+    public bool NeedsAcknowledgement => Status is ScanRunStatus.Failed or ScanRunStatus.Partial && AcknowledgedAt is null;
+
+    /// <summary>Clears the banner. Returns false when there was nothing to acknowledge.</summary>
+    public bool Acknowledge(DateTimeOffset now)
+    {
+        if (!NeedsAcknowledgement)
+        {
+            return false;
+        }
+
+        AcknowledgedAt = now;
+        return true;
+    }
+
+    /// <summary>The same sources and look-back, linked to this run (PRD S1 §5.4 "retry a failed run").</summary>
+    public RunParameters RetryParameters() => new(WorkspaceId, UserTrigger, Sources, LookBack, RetryOf: Id);
+
     public void Finish(ScanRunStatus status, DateTimeOffset now)
     {
         if (Status != ScanRunStatus.Running)
