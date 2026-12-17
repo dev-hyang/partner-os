@@ -12,6 +12,7 @@
 | S2 Ticket-to-Release | — | Not designed yet |
 | S3 Ops Loop | — | Not designed yet |
 | S4b Release Review | ░░░░░░░░░░ 0% | PRD ✔, after S3 |
+| Mobile companion (ADR-0021) | ░░░░░░░░░░ 0% | ADR ✔ accepted; after S1: demo instance first, then work |
 
 ## S1 milestones
 
@@ -65,6 +66,7 @@ Each line gives what is blocked → the ask → who → by when.
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
 | ADR-0020 (Proposed): schedule changes become Schedules-tab settings versions through an event to Access (ADR-0010 §3 vs ADR-0009 §1) | Accept, change or reject; until then schedule changes are audited, not versioned | Lead | Before the Settings tabs (week 4) |
 | Throwaway database `partneros_uicheck` on the demo server (5433), made for the UI check | Approve `DROP DATABASE partneros_uicheck;` (synthetic fixtures only; nothing else uses it) | Lead | Any time |
+| Work-instance mobile inbox (ADR-0021) | Lead confirms under employer policy that company content may be stored end-to-end encrypted in a personal cloud account, and lists the work project's URL in `ApprovedEndpoints` | Lead | Before the work instance's mobile companion |
 | Work-instance use of the gateway (ADR-0016 §6, ADR-0018) | Lead confirms the gateway may receive redacted company content (employer policy, gateway retention/training terms) and lists it in the work instance's `ApprovedEndpoints` | Lead | Before the work-instance pilot |
 
 ## Decided 2026-12-14 (requirements session)
@@ -85,6 +87,7 @@ Each line gives what is blocked → the ask → who → by when.
 - **CR-007** accepted: dedupe gate = pairwise F1 ≥ 0.85 (PRD S1 v0.5).
 - **Corrections, batch accept and refused-call audit (ADR-0019 §2, §5–6, conditions 1 and 4, 2026-12-17):** correct type, urgency or service per signal; merge and split record duplicate verdicts; `PartnerOs.Host corrections export` refuses any path inside a repository in work. Batch accept previews at most 20 with a signed token and re-checks each item; real models need a measured `BatchAcceptFrom` before it takes anything. Each 403 leaves an `access.denied` audit row.
 - **Batch-accept threshold for `qwen3.8-27b` (ADR-0019 cond. 4, 2026-12-17):** measured with the new eval metric `batch_accept_from`, 3 separate runs. Dev: at most 12 Candidates pass the exclusions, best precision 0.64 (≥0.85: 7/11); hold-out 7 pass, 0.57 at ≥0.85. Rule not met, so `BatchAcceptFrom` stays unset and batch accept is off for qwen. Misses are mostly urgency.
+- **ADR-0021** accepted 2026-12-17 (4f117b5): mobile companion with an end-to-end-encrypted cloud inbox, for both the demo and work instances, sequenced after S1. Option 3 (multi-user, sharing, assignment) pending until promoted.
 - Dropped `partneros_verify_w2` and `partneros_verify_w2b` on the demo server (5433).
 
 ## Next
@@ -93,6 +96,7 @@ Each line gives what is blocked → the ask → who → by when.
 - Gap found while wiring (build item, no requirement change): the Host does not read the local `ai.json` yet, so a scan uses the committed catalog (fake models) unless an instance's `appsettings.<instance>.local.json` sets the `Ai` roles.
 - Optional, from the ADR-0017 review: in the run log, split a source's own new signals from backlog picked up; consider a lower `Triage:MaxPerCall` default (200 at about 1 s each adds 3+ minutes to a run).
 - Week 4: Settings tabs and role-based UI (with ADR-0020 once decided).
+- After S1: ADR-0021 mobile companion with an end-to-end-encrypted cloud inbox (accepted 4f117b5), demo first, then work. Option 3 (multi-user, sharing, assignment) stays pending until the lead promotes it.
 
 ## Changes
 
