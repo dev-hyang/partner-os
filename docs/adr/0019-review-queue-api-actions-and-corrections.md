@@ -41,7 +41,7 @@ These override the decision above where they differ.
 2. **Sign-in for the work pilot** (amends §2). The S1 work pilot uses the same single local account as the demo, and the host binds to `127.0.0.1` only. OIDC is built only when the work instance is shared with teammates, which needs its own ADR and employer approval (ADR-0011 §1).
 3. **Model output is re-identified locally before the UI shows it** (ADR-0018 §7). Summaries, relation reasons and other model output are stored with tokens. The API replaces the tokens through the local re-identifier when it returns them to the signed-in user. `[SECRET]` is never restored. Original signal text comes from `ISignalReader` (raw, local) and needs no re-identification. Audit `Before` and `After` keep the tokenized form, never restored values.
 4. **Batch accept is stricter** (amends §6).
-   - The confidence threshold is per model, from the catalog and set from the eval like the CR-008 threshold, because self-reported confidence is poorly calibrated.
+   - The confidence threshold is per model, from the catalog and set from the eval like the CR-008 threshold, because self-reported confidence is poorly calibrated. **How it is set** (2026-12-17): among Candidates that pass every exclusion, the lowest threshold at which type, urgency and service are all correct with precision ≥ 0.95 on dev, confirmed on hold-out with the median of 3 runs. If fewer than 15 Candidates qualify, or no threshold reaches 0.95, the value stays unset and batch accept is off for that model.
    - Excluded as well: any `needs_human` reason, a second-opinion `disagreement`, an injection flag, and a Candidate with an unconfirmed duplicate or related candidate.
    - At most 20 Candidates per batch.
    - The preview step stays mandatory.
