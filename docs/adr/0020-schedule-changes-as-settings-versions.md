@@ -1,6 +1,6 @@
 # ADR-0020: Schedule changes become Schedules-tab settings versions through an event to Access
 
-- Status: Proposed
+- Status: Accepted with conditions (2026-12-17, requirements session): see "Conditions of acceptance". Built in week 4 with the Settings tabs.
 - Date: 2026-12-17
 - Deciders: Tech Lead
 - Related: PRD S1 §5.4, §5.6, US-9; ADR-0009 §1, ADR-0010 §3, ADR-0013, ADR-0014, ADR-0019
@@ -20,6 +20,21 @@ Scheduling stays the owner of schedule rows. After every committed schedule chan
 A restore runs the other way. Access sends the chosen snapshot to Scheduling through a contract (`IScheduleSettings.RestoreAsync`). Scheduling applies it as one change, which then produces a new version as above. The restore is itself a new version (ADR-0010 §3).
 
 Not built in this slice. Until it is accepted and built, schedule changes are audited (before and after) but not versioned.
+
+## Conditions of acceptance (2026-12-17, requirements session)
+
+These override the decision above where they differ.
+
+1. **Ordered, idempotent events.** Scheduling keeps a per-workspace schedule revision that goes up by one with every committed change, and `SettingsChanged` carries it. Access stores versions in revision order and ignores a duplicate or any event at or below the revision it already has, so an out-of-order or repeated delivery can never make an older snapshot the latest version.
+2. **Safe restore.**
+   - The restore carries the revision it was based on. If Scheduling has changed since, it returns 409 and applies nothing.
+   - It replaces the whole set: schedules created after that version are deleted. Their run history (`LastFiredAt`, run log) is kept.
+   - It validates every schedule first (cron expression, time zone, referenced sources still exist) and applies all or nothing.
+   - Only an Owner may restore (ADR-0010 §3), and the restore is audited.
+3. **A run records the revision.** `ScanRun` stores Scheduling's own schedule revision, which is known synchronously when the run starts. The matching `SettingsVersion` is found through that revision, not by taking "the latest version", which may lag.
+4. **"Pause all" is operational, not versioned.** It is audited but left out of the snapshot, and a restore never changes it, so restoring an old version cannot silently restart paused schedules.
+
+**Pattern for the other tabs (guidance).** A settings tab is a document owned by Access by default (ADR-0010 §3). Rows in the owning module plus a snapshot event, as here, are used only when that module reads the settings on its hot path, like the scheduler.
 
 ## Options considered
 
