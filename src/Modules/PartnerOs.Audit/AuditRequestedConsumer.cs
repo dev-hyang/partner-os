@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using PartnerOs.Audit.Contracts;
 using PartnerOs.Audit.Domain;
 using PartnerOs.Audit.Persistence;
@@ -8,7 +9,7 @@ namespace PartnerOs.Audit;
 
 /// <summary>
 /// Writes the audit row another module asked for (ADR-0019 §4). Delivery is at-least-once, so the row takes the
-/// event's id and a second delivery changes nothing.
+/// event's id: a second delivery, even one that overlaps the first, changes nothing.
 /// </summary>
 internal sealed class AuditRequestedConsumer(AuditDbContext db) : IIntegrationEventConsumer<AuditRequested>
 {
@@ -32,7 +33,14 @@ internal sealed class AuditRequestedConsumer(AuditDbContext db) : IIntegrationEv
             id: integrationEvent.EventId,
             before: integrationEvent.Before,
             after: integrationEvent.After));
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Two deliveries of the same event overlapped and the other one wrote the row first: nothing left to do.
+        }
     }
 
     private static AuditDecision Decision(string value) => value switch

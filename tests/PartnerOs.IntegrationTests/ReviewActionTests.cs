@@ -12,7 +12,7 @@ namespace PartnerOs.IntegrationTests;
 
 /// <summary>
 /// The review actions on a real database (ADR-0019 §3–4, US-5): optimistic concurrency on <c>xmin</c>, the audit row
-/// through the outbox with before and after, merge moving relations, and a snooze running out when read.
+/// through the outbox row with before and after, merge moving relations, and a snooze running out when read.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class ReviewActionTests(PostgresFixture db)
@@ -29,7 +29,8 @@ public sealed class ReviewActionTests(PostgresFixture db)
         var candidate = await SeedAsync(services, workspace, "high");
 
         var outcome = await ActAsync(services, a => a.AcceptAsync(Context(workspace), candidate.Id, candidate.Version, Ct));
-        await DrainAsync(services);
+        await DeliverAsync(services, workspace);
+        await DeliverAsync(services, workspace); // at-least-once: a second delivery adds nothing
 
         Assert.Equal(ActionStatus.Done, outcome.Status);
         Assert.Equal("accepted", outcome.Response!.State);
@@ -69,7 +70,7 @@ public sealed class ReviewActionTests(PostgresFixture db)
 
         var outcome = await ActAsync(services, a => a.MergeAsync(
             Context(workspace), source.Id, new MergeRequest(source.Version, target.Id, target.Version), Ct));
-        await DrainAsync(services);
+        await DeliverAsync(services, workspace);
 
         Assert.Equal(("merged", ActionStatus.Done), (outcome.Response!.State, outcome.Status));
         var kept = await LoadAsync(services, target.Id);
@@ -159,11 +160,20 @@ public sealed class ReviewActionTests(PostgresFixture db)
         return (await scope.ServiceProvider.GetRequiredService<QueueReader>().ListAsync(workspace, filter, null, state, Ct)).Items;
     }
 
-    private static async Task DrainAsync(ServiceProvider services)
+    /// <summary>
+    /// Delivers this workspace's pending triage outbox rows through the real publisher and Audit consumer. Test classes
+    /// share the database, so the test never runs the dispatcher: that would claim other tests' rows (SKIP LOCKED).
+    /// </summary>
+    private static async Task DeliverAsync(ServiceProvider services, Guid workspace)
     {
-        var store = services.GetServices<IOutboxStore>().Single(s => s.ModuleName == "triage");
-        while (await store.DispatchBatchAsync(Ct) > 0)
+        await using var scope = services.CreateAsyncScope();
+        var triage = scope.ServiceProvider.GetRequiredService<TriageDbContext>();
+        var publisher = scope.ServiceProvider.GetRequiredService<IntegrationEventPublisher>();
+        var pending = await triage.Set<OutboxMessage>().AsNoTracking()
+            .Where(m => m.WorkspaceId == workspace && m.ProcessedAt == null).OrderBy(m => m.OccurredAt).ToListAsync(Ct);
+        foreach (var message in pending)
         {
+            await publisher.PublishAsync(message.Type, message.Payload, Ct);
         }
     }
 
