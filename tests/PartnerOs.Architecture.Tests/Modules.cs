@@ -2,6 +2,7 @@ using System.Reflection;
 using PartnerOs.Access;
 using PartnerOs.Access.Contracts;
 using PartnerOs.Audit;
+using PartnerOs.Audit.Contracts;
 using PartnerOs.Intake;
 using PartnerOs.Intake.Contracts;
 using PartnerOs.Persistence;
@@ -26,7 +27,8 @@ internal static class Modules
     ];
 
     public static readonly Assembly[] ContractAssemblies =
-        [typeof(ISignalSource).Assembly, typeof(IScanService).Assembly, typeof(ISignalTriage).Assembly, typeof(IAuthorizer).Assembly];
+        [typeof(ISignalSource).Assembly, typeof(IScanService).Assembly, typeof(ISignalTriage).Assembly, typeof(IAuthorizer).Assembly,
+         typeof(AuditRequested).Assembly];
 
     public static readonly Assembly SharedKernel = typeof(IClock).Assembly;
 

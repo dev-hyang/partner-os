@@ -84,6 +84,15 @@ namespace PartnerOs.Triage.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DismissReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("dismiss_reason");
+
+                    b.Property<Guid?>("MergedInto")
+                        .HasColumnType("uuid")
+                        .HasColumnName("merged_into");
+
                     b.Property<bool>("NeedsHuman")
                         .HasColumnType("boolean")
                         .HasColumnName("needs_human");
@@ -120,6 +129,12 @@ namespace PartnerOs.Triage.Persistence.Migrations
                     b.Property<int>("UrgencyRank")
                         .HasColumnType("integer")
                         .HasColumnName("urgency_rank");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")

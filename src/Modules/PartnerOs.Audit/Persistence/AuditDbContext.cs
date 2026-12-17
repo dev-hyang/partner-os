@@ -25,6 +25,8 @@ internal sealed class AuditDbContext(DbContextOptions<AuditDbContext> options) :
             entity.Property(e => e.Decision).HasConversion(new SnakeCaseEnumConverter<AuditDecision>()).HasMaxLength(20);
             entity.Property(e => e.TraceId).HasMaxLength(64);
             entity.Property(e => e.Details).HasColumnType("jsonb");
+            entity.Property(e => e.Before).HasColumnType("jsonb");
+            entity.Property(e => e.After).HasColumnType("jsonb");
             entity.HasIndex(e => new { e.WorkspaceId, e.At });
             entity.HasIndex(e => new { e.WorkspaceId, e.Actor, e.At });
         });

@@ -81,3 +81,16 @@ code { font-size: 0.85rem; }
   .filters { grid-template-columns: 1fr 1fr; }
   .who { margin-left: 0; width: 100%; order: 3; }
 }
+
+/* Review actions (ADR-0019 §3, §9) */
+.actions { margin: 1rem 0; }
+.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+button.secondary { background: var(--bg); color: var(--accent); }
+.action-form { display: grid; gap: 0.5rem; margin-top: 0.75rem; padding: 0.75rem 1rem; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--panel); max-width: 40rem; }
+.action-form h3 { margin: 0; }
+textarea { font: inherit; padding: 0.5rem; border: 1px solid #8c959f; border-radius: 6px; min-height: 5rem; width: 100%; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
+.check { display: flex; gap: 0.5rem; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.check input { width: auto; min-height: 0; }
+.notice { color: #0f5323; background: #dafbe1; padding: 0.5rem; border-radius: 6px; }

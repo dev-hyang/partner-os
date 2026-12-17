@@ -3,6 +3,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using PartnerOs.Audit.Contracts;
+using PartnerOs.Persistence.Outbox;
 using PartnerOs.Persistence;
 using PartnerOs.SharedKernel.Ai;
 using PartnerOs.Triage.Api;
@@ -60,6 +62,8 @@ public static class TriageModule
         services.AddScoped<ITriageLock, PostgresTriageLock>();
         services.AddScoped<ISignalTriage, SignalTriage>();
         services.AddScoped<QueueReader>();
+        services.AddScoped<CandidateActions>();
+        services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
         return services;
     }
 
@@ -67,6 +71,7 @@ public static class TriageModule
     public static IEndpointRouteBuilder MapTriageEndpoints(this IEndpointRouteBuilder api)
     {
         TriageEndpoints.Map(api);
+        ActionEndpoints.Map(api);
         return api;
     }
 

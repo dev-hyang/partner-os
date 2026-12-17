@@ -12,9 +12,15 @@ public sealed class IntegrationEventRegistry
     private readonly Dictionary<string, Type> byName = new(StringComparer.Ordinal);
     private readonly Dictionary<Type, string> byType = [];
 
+    /// <summary>Registers a name once. The publisher and the consumer may both register it; a clash still throws.</summary>
     public void Register<TEvent>(string name)
         where TEvent : IIntegrationEvent
     {
+        if (byName.TryGetValue(name, out var known) && known == typeof(TEvent))
+        {
+            return;
+        }
+
         byName.Add(name, typeof(TEvent));
         byType.Add(typeof(TEvent), name);
     }

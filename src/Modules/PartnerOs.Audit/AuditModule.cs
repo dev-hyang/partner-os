@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using PartnerOs.Audit.Contracts;
 using PartnerOs.Audit.Persistence;
 using PartnerOs.Persistence;
+using PartnerOs.Persistence.Outbox;
+using PartnerOs.SharedKernel;
 
 namespace PartnerOs.Audit;
 
@@ -12,6 +15,8 @@ public static class AuditModule
     public static IServiceCollection AddAuditModule(this IServiceCollection services)
     {
         services.AddModuleDbContext<AuditDbContext>(Name, AuditDbContext.Schema);
+        services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
+        services.AddScoped<IIntegrationEventConsumer<AuditRequested>, AuditRequestedConsumer>();
         return services;
     }
 }

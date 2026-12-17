@@ -66,7 +66,17 @@ These override the decision above where they differ.
 - **Loopback.** The environment guard refuses any configured URL that is not loopback, demo and work alike (condition 2). `appsettings.json` sets `http://127.0.0.1:5080`.
 - **Headers.** A strict CSP (no inline script or style, no other origin), `nosniff`, `DENY` framing and `no-referrer` on every response.
 - **Web app.** `web/` (React 19, Vite, React Router, TypeScript 6.0 until typescript-eslint supports 7) builds into the host's `wwwroot`. CI runs `npm ci`, lint (`max-lines` 300, `max-lines-per-function` 50, no `dangerouslySetInnerHTML`), typecheck, tests and build.
-- **Not built yet:** the actions, audit with Before/After, corrections and their export, batch accept.
+- **Actions (2026-12-17).**
+  - `POST /api/v1/candidates/{id}/accept | dismiss | snooze | reopen | merge | split`, Members and up (`queue.act`). Each body carries the `version` the reviewer saw.
+  - The version is PostgreSQL `xmin` (no column). A version that differs on load, or a row changed between load and save, answers 409 `urn:partner-os:stale`. An action the state does not allow answers 409 `urn:partner-os:refused` with the reason. A missing dismiss reason, snooze date or split selection answers 400.
+  - Dismiss stores its reason (`dismiss_reason`, at most 500 characters). Merge sets `merged_into`, leaves the source with no signals, and drops moved relations that would point at the target's own signals or repeat one it has. Split recomputes type and urgency on both sides from the stored classifications.
+  - A snooze whose date has passed is listed and shown as open (decided when read).
+- **Audit.**
+  - `PartnerOs.Audit.Contracts` holds `AuditRequested`. Triage saves it with the action in one transaction, and the outbox delivers it to Audit, which writes the row under the event's id, so a second delivery changes nothing.
+  - `audit_events` gains `before` and `after` (jsonb). They hold the state and the changed fields only, in stored (tokenized) form, never signal text. Merge writes one row for the source and one for the target; split writes one for each side.
+- **Web.** The detail page has the action bar (Accept, Dismiss with a required reason, Snooze with a date, Merge into an open Candidate, Reopen) and a split panel. Without `queue.act` the buttons are disabled and the reason is shown as text. A 409 reloads the item and says so.
+- Migrations `ReviewActions` (triage) and `AuditBeforeAfter` (audit).
+- **Not built yet:** corrections and their export, batch accept, and the audit row for a denied call (§2).
 
 ## Options considered
 

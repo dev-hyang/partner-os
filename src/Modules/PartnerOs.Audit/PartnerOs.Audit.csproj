@@ -8,6 +8,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
+    <ProjectReference Include="..\PartnerOs.Audit.Contracts\PartnerOs.Audit.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Audit.Tests" />

@@ -1,35 +1,45 @@
-import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { api } from '../api/client';
 import type { CandidateDetail } from '../api/types';
+import { useSession } from '../auth/session';
 import { Badges } from '../queue/Badges';
+import { allowed } from './actions';
+import { ActionBar } from './ActionBar';
 import { RelationsList } from './RelationsList';
 import { SignalCard } from './SignalCard';
+import { SplitPanel } from './SplitPanel';
+import { useActions, type Notice } from './useActions';
+import { useCandidate } from './useCandidate';
 
-interface Loaded {
-  id: string | undefined;
-  detail: CandidateDetail | null;
-  error: string | null;
+const ACT = 'queue.act';
+
+function NoticeLine({ notice }: { notice: Notice | null }) {
+  return (
+    <p role="status" aria-live="polite" className={notice?.tone === 'error' ? 'error' : 'notice'} hidden={notice === null}>
+      {notice?.text} {notice?.link && <Link to={notice.link.to}>{notice.link.label}</Link>}
+    </p>
+  );
 }
 
-/** State is keyed by the id it was loaded for, so a new id reads as loading without a reset inside the effect. */
-function useCandidate(id: string | undefined) {
-  const [loaded, setLoaded] = useState<Loaded>({ id: undefined, detail: null, error: null });
-  useEffect(() => {
-    let live = true;
-    api<CandidateDetail>(`/candidates/${encodeURIComponent(id ?? '')}`)
-      .then((detail) => live && setLoaded({ id, detail, error: null }))
-      .catch((caught: Error) => live && setLoaded({ id, detail: null, error: caught.message }));
-    return () => {
-      live = false;
-    };
-  }, [id]);
-  return loaded.id === id ? loaded : { detail: null, error: null };
+function Review({ detail }: { detail: CandidateDetail }) {
+  const { candidate, cost } = detail;
+  const { snoozedUntil, dismissReason, mergedInto } = candidate.review;
+  return (
+    <p className="meta">
+      State <strong>{candidate.state}</strong>
+      {candidate.state === 'snoozed' && snoozedUntil && <> until <time dateTime={snoozedUntil}>{new Date(snoozedUntil).toLocaleString()}</time></>}
+      {candidate.state === 'dismissed' && dismissReason && <> · reason: {dismissReason}</>}
+      {mergedInto && <> · merged into <Link to={`/candidates/${mergedInto}`}>this candidate</Link></>}
+      {' · '}{cost.inputTokens + cost.outputTokens} tokens
+      {cost.usd !== null && <> · ${cost.usd.toFixed(4)}</>}
+    </p>
+  );
 }
 
 export function CandidatePage() {
-  const { id } = useParams();
-  const { detail, error } = useCandidate(id);
+  const { id = '' } = useParams();
+  const { detail, error, reload } = useCandidate(id);
+  const { busy, notice, run } = useActions(id, reload);
+  const session = useSession();
   const back = <p><Link to="/">← Back to the queue</Link></p>;
 
   if (error) {
@@ -39,20 +49,25 @@ export function CandidatePage() {
     return <main id="main" tabIndex={-1}>{back}<p role="status">Loading…</p></main>;
   }
 
-  const { candidate, signals, relations, cost } = detail;
+  const { candidate, signals, relations } = detail;
+  const blocked = session.can(ACT)
+    ? null
+    : session.me?.capabilities.find((c) => c.capability === ACT)?.reason ?? 'not allowed';
   return (
     <main id="main" tabIndex={-1}>
       {back}
       <h1>{candidate.title ?? 'Untitled signal'}</h1>
       <Badges item={candidate} />
       {candidate.summary && <p className="summary"><span className="label">Model summary:</span> {candidate.summary}</p>}
-      <p className="meta">
-        State {candidate.state} · {cost.inputTokens + cost.outputTokens} tokens
-        {cost.usd !== null && <> · ${cost.usd.toFixed(4)}</>}
-      </p>
+      <Review detail={detail} />
+      <NoticeLine notice={notice} />
+      <ActionBar item={candidate} busy={busy} run={run} blocked={blocked} />
       <section aria-labelledby="signals-heading">
         <h2 id="signals-heading">Signals ({signals.length})</h2>
         {signals.map((signal) => <SignalCard key={signal.id} signal={signal} />)}
+        {signals.length > 1 && blocked === null && allowed(candidate.state).split && (
+          <SplitPanel signals={signals} version={candidate.version} busy={busy} run={run} />
+        )}
       </section>
       <section aria-labelledby="relations-heading">
         <h2 id="relations-heading">Relations and dependencies</h2>

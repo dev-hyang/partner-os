@@ -28,6 +28,25 @@ public sealed class ApiSurfaceTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("accept")]
+    [InlineData("dismiss")]
+    [InlineData("snooze")]
+    [InlineData("reopen")]
+    [InlineData("merge")]
+    [InlineData("split")]
+    public async Task Review_actions_need_a_session(string action)
+    {
+        await using var factory = new HostFactory(Demo());
+        using var client = factory.CreateClient();
+        using var body = new StringContent("""{"version":1}""", System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await client.PostAsync(
+            new Uri($"/api/v1/candidates/{Guid.NewGuid()}/{action}", UriKind.Relative), body, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Fact]
     public async Task Sign_in_without_the_antiforgery_header_is_refused()
     {

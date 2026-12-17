@@ -1,0 +1,38 @@
+namespace PartnerOs.Triage.Api;
+
+/// <summary>Body of accept and reopen: the version the reviewer saw.</summary>
+internal sealed record VersionRequest(uint Version);
+
+internal sealed record DismissRequest(uint Version, string? Reason);
+
+internal sealed record SnoozeRequest(uint Version, DateTimeOffset? Until);
+
+/// <summary>Merge this Candidate into <see cref="TargetId"/>; both versions must be current.</summary>
+internal sealed record MergeRequest(uint Version, Guid TargetId, uint TargetVersion);
+
+/// <summary>Move <see cref="SignalIds"/> to a new open Candidate.</summary>
+internal sealed record SplitRequest(uint Version, IReadOnlyList<Guid>? SignalIds);
+
+/// <param name="Created">The new Candidate of a split.</param>
+internal sealed record ActionResponse(Guid Id, string State, uint Version, Guid? Created);
+
+internal enum ActionStatus
+{
+    Done,
+    NotFound,
+    Stale,
+    Refused,
+}
+
+/// <param name="Problem">Why the action was refused, for the reviewer.</param>
+internal sealed record ActionOutcome(ActionStatus Status, ActionResponse? Response = null, string? Problem = null)
+{
+    public static readonly ActionOutcome NotFound = new(ActionStatus.NotFound);
+
+    public static readonly ActionOutcome Stale = new(ActionStatus.Stale);
+
+    public static ActionOutcome Refused(string problem) => new(ActionStatus.Refused, Problem: problem);
+}
+
+/// <summary>Who acts, where. The actor id comes from the signed-in user, never from the request body.</summary>
+internal sealed record ActionContext(Guid WorkspaceId, string UserId, string? TraceId);

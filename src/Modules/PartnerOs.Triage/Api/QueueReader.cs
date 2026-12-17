@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PartnerOs.Intake.Contracts;
+using PartnerOs.SharedKernel;
 using PartnerOs.Triage.Domain;
 using PartnerOs.Triage.Persistence;
 using PartnerOs.Triage.Redaction;
@@ -7,11 +8,12 @@ using PartnerOs.Triage.Redaction;
 namespace PartnerOs.Triage.Api;
 
 /// <summary>The read side of the review queue (ADR-0019 §1): list with keyset paging, and one Candidate in full.</summary>
-internal sealed class QueueReader(TriageDbContext db, ISignalReader reader, IRedactionMapStore maps)
+internal sealed class QueueReader(TriageDbContext db, ISignalReader reader, IRedactionMapStore maps, IClock clock)
 {
     public async Task<QueuePage> ListAsync(Guid workspaceId, QueueFilter filter, QueueCursor? after, CandidateState state, CancellationToken ct)
     {
-        var query = db.Candidates.AsNoTracking().Where(c => c.WorkspaceId == workspaceId && c.State == state);
+        var now = clock.UtcNow;
+        var query = InState(db.Candidates.AsNoTracking().Where(c => c.WorkspaceId == workspaceId), state, now);
         query = Filtered(query, workspaceId, filter);
         if (after is not null)
         {
@@ -24,10 +26,10 @@ internal sealed class QueueReader(TriageDbContext db, ISignalReader reader, IRed
         var page = rows.Take(filter.Take).ToList();
         var ids = page.SelectMany(c => c.SignalIds).Distinct().ToList();
         var members = await MembersAsync(ids, ct).ConfigureAwait(false);
-        var signals = await SignalsAsync(workspaceId, page.Select(c => c.SignalIds[0]).ToList(), ct).ConfigureAwait(false);
+        var signals = await SignalsAsync(workspaceId, page.Where(c => c.SignalIds.Count > 0).Select(c => c.SignalIds[0]).ToList(), ct).ConfigureAwait(false);
         var names = await Reidentifier.ForWorkspaceAsync(maps, workspaceId, ct).ConfigureAwait(false);
 
-        var items = page.Select(c => QueueProjection.Item(c, members.Where(m => c.SignalIds.Contains(m.SignalId)).ToList(), signals, names)).ToList();
+        var items = page.Select(c => QueueProjection.Item(c, members.Where(m => c.SignalIds.Contains(m.SignalId)).ToList(), signals, names, now)).ToList();
         var last = page.LastOrDefault();
         var next = rows.Count > filter.Take && last is not null ? new QueueCursor(last.UrgencyRank, last.UpdatedAt, last.Id).Encode() : null;
         return new QueuePage(items, next);
@@ -50,11 +52,19 @@ internal sealed class QueueReader(TriageDbContext db, ISignalReader reader, IRed
         var names = await Reidentifier.ForWorkspaceAsync(maps, workspaceId, ct).ConfigureAwait(false);
 
         return new CandidateDetail(
-            QueueProjection.Item(candidate, members, signals, names),
+            QueueProjection.Item(candidate, members, signals, names, clock.UtcNow),
             candidate.SignalIds.Select(id => QueueProjection.Signal(id, members.FirstOrDefault(m => m.SignalId == id), signals.GetValueOrDefault(id), names)).ToList(),
             relations.Select(r => QueueProjection.Relation(r, keys, names)).ToList(),
             new CostView(members.Sum(m => m.InputTokens), members.Sum(m => m.OutputTokens), members.Any(m => m.CostUsd is not null) ? members.Sum(m => m.CostUsd ?? 0) : null));
     }
+
+    /// <summary>A snooze whose date has passed is listed as open (ADR-0019 §3: decided when read, no job).</summary>
+    private static IQueryable<Candidate> InState(IQueryable<Candidate> query, CandidateState state, DateTimeOffset now) => state switch
+    {
+        CandidateState.Open => query.Where(c => c.State == CandidateState.Open || (c.State == CandidateState.Snoozed && c.SnoozedUntil <= now)),
+        CandidateState.Snoozed => query.Where(c => c.State == CandidateState.Snoozed && c.SnoozedUntil > now),
+        _ => query.Where(c => c.State == state),
+    };
 
     private IQueryable<Candidate> Filtered(IQueryable<Candidate> query, Guid workspaceId, QueueFilter filter)
     {

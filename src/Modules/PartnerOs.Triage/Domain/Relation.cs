@@ -56,5 +56,8 @@ internal sealed class Relation
         CreatedAt = now,
     };
 
+    /// <summary>Moves the relation to the Candidate a merge kept (ADR-0019, merge note).</summary>
+    public void MoveTo(Guid candidateId) => CandidateId = candidateId;
+
     private static string Clip(string value, int max) => value.Length > max ? value[..max] : value;
 }

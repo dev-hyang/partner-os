@@ -39,9 +39,16 @@ internal sealed class AuditEvent
     /// <summary>Structured details such as before/after values (JSON). Never secrets or raw source bodies.</summary>
     public string? Details { get; private set; }
 
+    /// <summary>State and changed fields before the action (JSON, tokenized form; ADR-0019 §4, cond. 3).</summary>
+    public string? Before { get; private set; }
+
+    /// <summary>State and changed fields after the action (JSON, tokenized form).</summary>
+    public string? After { get; private set; }
+
     public static AuditEvent Record(
         Guid workspaceId, string actor, string action, string target, short level,
-        AuditDecision decision, DateTimeOffset at, string? traceId = null, string? details = null)
+        AuditDecision decision, DateTimeOffset at, string? traceId = null, string? details = null, Guid? id = null,
+        string? before = null, string? after = null)
     {
         if (!AuditActor.IsValid(actor))
         {
@@ -53,7 +60,7 @@ internal sealed class AuditEvent
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         return new AuditEvent
         {
-            Id = Guid.CreateVersion7(),
+            Id = id ?? Guid.CreateVersion7(),
             WorkspaceId = workspaceId,
             Actor = actor,
             Action = action,
@@ -63,6 +70,8 @@ internal sealed class AuditEvent
             At = at,
             TraceId = traceId,
             Details = details,
+            Before = before,
+            After = after,
         };
     }
 }

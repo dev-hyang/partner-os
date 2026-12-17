@@ -52,6 +52,8 @@ export function item(overrides: Record<string, unknown> = {}) {
     confidence: 0.91,
     flags: { injection: false, disagreement: false, secrets: 0 },
     updatedAt: '2026-12-16T10:00:00Z',
+    version: 7,
+    review: { snoozedUntil: null, dismissReason: null, mergedInto: null },
     ...overrides,
   };
 }

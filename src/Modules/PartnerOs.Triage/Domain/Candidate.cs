@@ -13,7 +13,7 @@ internal enum CandidateState
 /// One need, grouped from one or more signals (PRD S1 §5.2 step 6, §7). Signal ids are values from the
 /// Intake module; there is no foreign key across module schemas (ADR-0002).
 /// </summary>
-internal sealed class Candidate
+internal sealed partial class Candidate
 {
     private Candidate()
     {
@@ -37,6 +37,15 @@ internal sealed class Candidate
     public bool NeedsHuman { get; private set; }
 
     public DateTimeOffset? SnoozedUntil { get; private set; }
+
+    /// <summary>Why a person dismissed it (ADR-0019 §3); required on dismiss, cleared on reopen.</summary>
+    public string? DismissReason { get; private set; }
+
+    /// <summary>The Candidate this one was merged into; set only in state Merged.</summary>
+    public Guid? MergedInto { get; private set; }
+
+    /// <summary>PostgreSQL <c>xmin</c>: changes on every update, so a stale action is refused with 409 (ADR-0019 §3).</summary>
+    public uint Version { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 

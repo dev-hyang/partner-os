@@ -31,6 +31,22 @@ export interface QueueItem {
   confidence: number | null;
   flags: QueueFlags;
   updatedAt: string;
+  /** Sent back with every action; a stale one gets 409 (ADR-0019 §3). */
+  version: number;
+  review: ReviewView;
+}
+
+export interface ReviewView {
+  snoozedUntil: string | null;
+  dismissReason: string | null;
+  mergedInto: string | null;
+}
+
+export interface ActionResponse {
+  id: string;
+  state: string;
+  version: number;
+  created: string | null;
 }
 
 export interface QueuePage {

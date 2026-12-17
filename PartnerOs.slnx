@@ -10,6 +10,7 @@
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/PartnerOs.Access.Contracts/PartnerOs.Access.Contracts.csproj" />
     <Project Path="src/Modules/PartnerOs.Access/PartnerOs.Access.csproj" />
+    <Project Path="src/Modules/PartnerOs.Audit.Contracts/PartnerOs.Audit.Contracts.csproj" />
     <Project Path="src/Modules/PartnerOs.Audit/PartnerOs.Audit.csproj" />
     <Project Path="src/Modules/PartnerOs.Intake.Contracts/PartnerOs.Intake.Contracts.csproj" />
     <Project Path="src/Modules/PartnerOs.Scheduling.Contracts/PartnerOs.Scheduling.Contracts.csproj" />

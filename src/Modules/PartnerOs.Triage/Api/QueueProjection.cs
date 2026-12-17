@@ -9,7 +9,8 @@ namespace PartnerOs.Triage.Api;
 internal static class QueueProjection
 {
     public static QueueItem Item(
-        Candidate candidate, IReadOnlyList<SignalClassification> members, IReadOnlyDictionary<Guid, SignalForTriage> signals, Reidentifier names)
+        Candidate candidate, IReadOnlyList<SignalClassification> members, IReadOnlyDictionary<Guid, SignalForTriage> signals, Reidentifier names,
+        DateTimeOffset now)
     {
         var lead = candidate.SignalIds.Select(id => signals.GetValueOrDefault(id)).FirstOrDefault(s => s is not null);
         var summary = candidate.SignalIds
@@ -26,7 +27,7 @@ internal static class QueueProjection
             members.Sum(m => m.SecretsShared));
         return new QueueItem(
             candidate.Id,
-            Lower(candidate.State),
+            Lower(candidate.EffectiveState(now)),
             candidate.PrimaryType,
             candidate.Urgency,
             candidate.NeedsHuman,
@@ -37,7 +38,9 @@ internal static class QueueProjection
             names.Restore(summary),
             members.Where(m => m.Confidence is not null).Select(m => m.Confidence).Min(),
             flags,
-            candidate.UpdatedAt);
+            candidate.UpdatedAt,
+            candidate.Version,
+            new ReviewView(candidate.SnoozedUntil, candidate.DismissReason, candidate.MergedInto));
     }
 
     public static SignalView Signal(Guid id, SignalClassification? stored, SignalForTriage? raw, Reidentifier names) => new(

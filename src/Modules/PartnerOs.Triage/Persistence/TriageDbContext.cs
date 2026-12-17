@@ -30,6 +30,8 @@ internal sealed class TriageDbContext(DbContextOptions<TriageDbContext> options)
             entity.Property(c => c.SignalIds).HasColumnType("uuid[]");
             entity.Property(c => c.PrimaryType).HasMaxLength(20);
             entity.Property(c => c.Urgency).HasMaxLength(20);
+            entity.Property(c => c.DismissReason).HasMaxLength(Candidate.MaxDismissReason);
+            entity.Property(c => c.Version).IsRowVersion();
             entity.HasIndex(c => new { c.WorkspaceId, c.State });
             entity.HasIndex(c => new { c.WorkspaceId, c.UrgencyRank, c.UpdatedAt });
             entity.HasIndex(c => c.SignalIds).HasMethod("gin");
