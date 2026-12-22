@@ -22,4 +22,13 @@ internal sealed class SchedulingOptions
 
     /// <summary>Queued manual and scheduled runs waiting for a slot.</summary>
     public int QueueCapacity { get; set; } = 100;
+
+    /// <summary>Days a run record is kept (PRD S1 §5.4: 90, configurable). The General settings tab narrows it per workspace in week 4.</summary>
+    public int RunRetentionDays { get; set; } = 90;
+
+    /// <summary>How often the retention pass runs; the first pass runs at start-up.</summary>
+    public TimeSpan RetentionInterval { get; set; } = TimeSpan.FromHours(24);
+
+    /// <summary>Bounds for <see cref="RunRetentionDays"/>: at least a week, at most ten years.</summary>
+    internal bool HasValidRetention => RunRetentionDays is >= 7 and <= 3650 && RetentionInterval >= TimeSpan.FromMinutes(1);
 }

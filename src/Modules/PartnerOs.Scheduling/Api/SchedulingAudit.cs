@@ -43,6 +43,25 @@ internal static class SchedulingAudit
         Caller caller, string action, string target, Dictionary<string, object?> before, Dictionary<string, object?> after, DateTimeOffset now) =>
         Request(caller, $"run.{action}", target, before, after, now);
 
+    /// <summary>
+    /// A retention pass removed run records (PRD S1 §5.4). Counts and dates only; the actor is the system, since a
+    /// configured window, not a person, decided it.
+    /// </summary>
+    public static AuditRequested Retention(
+        Guid workspaceId, int runs, DateTimeOffset oldest, DateTimeOffset newest, DateTimeOffset cutoff, int days, DateTimeOffset now) =>
+        new(
+            Guid.CreateVersion7(),
+            workspaceId,
+            now,
+            "system",
+            "run.retention",
+            "runs",
+            Level,
+            "allow",
+            JsonSerializer.Serialize(new { runs, oldestStartedAt = oldest, newestStartedAt = newest }, Json),
+            JsonSerializer.Serialize(new { runs = 0, retentionDays = days, cutoff }, Json),
+            System.Diagnostics.Activity.Current?.TraceId.ToString());
+
     private static AuditRequested Request(
         Caller caller, string action, string target, Dictionary<string, object?> before, Dictionary<string, object?> after, DateTimeOffset now) =>
         new(

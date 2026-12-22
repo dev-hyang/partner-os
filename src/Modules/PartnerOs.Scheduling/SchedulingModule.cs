@@ -23,7 +23,9 @@ public static class SchedulingModule
     public static IServiceCollection AddSchedulingModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<SchedulingDbContext>(Name, SchedulingDbContext.Schema);
-        services.Configure<SchedulingOptions>(configuration.GetSection(SchedulingOptions.SectionName));
+        services.AddOptions<SchedulingOptions>().Bind(configuration.GetSection(SchedulingOptions.SectionName))
+            .Validate(o => o.HasValidRetention, "Scheduling:RunRetentionDays must be 7 to 3650 and RetentionInterval at least 1 minute.")
+            .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddSingleton<ScanQueue>();
@@ -37,10 +39,12 @@ public static class SchedulingModule
         services.AddScoped<ScheduleCommands>();
         services.AddScoped<RunReader>();
         services.AddScoped<RunCommands>();
+        services.AddScoped<RunRetention>();
         services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
 
         services.AddHostedService<ScanRunWorker>();
         services.AddHostedService<SchedulerService>();
+        services.AddHostedService<RunRetentionService>();
         return services;
     }
 

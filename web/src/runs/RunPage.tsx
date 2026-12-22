@@ -19,7 +19,7 @@ export function RunPage() {
   const noteRef = useRef<HTMLParagraphElement>(null);
   // A control can remove its own button (Acknowledge, Retry): keep keyboard focus on the result instead of the page body.
   useEffect(() => { if (controls.note) noteRef.current?.focus(); }, [controls.note]);
-  if (error) return <main id="main" tabIndex={-1}><h1>Run</h1><p role="alert" className="error">{error}</p></main>;
+  if (error) return <main id="main" tabIndex={-1}><p><Link to="/runs">← Run log</Link></p><h1>Run</h1><p role="alert" className="error">{error}</p></main>;
   if (!detail) return <main id="main" tabIndex={-1}><p role="status">Loading…</p></main>;
   const { run } = detail;
   const off = controls.busy || blocked !== null;

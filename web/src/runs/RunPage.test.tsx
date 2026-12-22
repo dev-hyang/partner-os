@@ -67,4 +67,16 @@ describe('Run log (PRD S1 §5.4, US-8)', () => {
     await screen.findByText((_, el) => el?.tagName === 'BODY' && !el.textContent?.includes('did not finish'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('says a run removed by retention is gone instead of a bare Not Found', async () => {
+    mockFetch(({ url }) => (url.endsWith('/runs/old') ? { status: 404, body: { title: 'Not Found', status: 404 } } : undefined));
+    render(
+      <SessionContext.Provider value={session(member)}>
+        <MemoryRouter initialEntries={['/runs/old']}><Routes><Route path="/runs/:id" element={<RunPage />} /></Routes></MemoryRouter>
+      </SessionContext.Provider>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('no longer in the log');
+    expect(screen.getByRole('link', { name: '← Run log' })).toHaveAttribute('href', '/runs');
+  });
 });
