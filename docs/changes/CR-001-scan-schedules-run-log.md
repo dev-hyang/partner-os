@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Implemented (0cb8c37) |
 | Raised | 2026-12-13 by the lead |
 | Decided | 2026-12-13 |
 | Slice | S1 |
@@ -29,4 +29,4 @@ In the legacy `/partner` CLI, scheduled scans that fail or partly fail go unnoti
 Accepted. The run log is treated as domain data, not plain log lines, so the UI can show it and tests can assert on it.
 
 ## Implementation
-Design: commit a52c735. Code: scheduler and run log backend in week 2; schedules page, run log UI, scan now, retry, cancel, acknowledge banner and pause all on 2026-12-17 (0c6211b). Not built yet: the 90-day retention job. Schedule versions (PRD §5.6) are proposed separately in ADR-0020.
+Design: commit a52c735. Code: scheduler and run log backend in week 2; schedules page, run log UI, scan now, retry, cancel, acknowledge banner and pause all on 2026-12-17 (0c6211b). 90-day run retention on 2026-12-22 (0cb8c37): a daily pass deletes run records older than `Scheduling:RunRetentionDays` (default 90) with their per-source rows and step events, and audits each batch as `run.retention`. Runs still running and failed or partial runs nobody has acknowledged are kept, so the queue banner never disappears unseen. Schedule versions (PRD §5.6) are proposed separately in ADR-0020.

@@ -15,7 +15,7 @@ Status flow: Proposed → Accepted → Implemented, or Proposed → Rejected. A 
 
 | CR | Title | Slice | Status | Decided | PRD / ADR |
 |---|---|---|---|---|---|
-| [CR-001](CR-001-scan-schedules-run-log.md) | Scan schedules, manual scan and per-run audit log | S1 | Accepted | 2026-12-13 | PRD S1 v0.2 · ADR-0009 |
+| [CR-001](CR-001-scan-schedules-run-log.md) | Scan schedules, manual scan and per-run audit log | S1 | Implemented (0cb8c37) | 2026-12-13 | PRD S1 v0.2 · ADR-0009 |
 | [CR-002](CR-002-settings-members-roles.md) | Settings area, members and role-based UI | S1 | Accepted | 2026-12-13 | PRD S1 v0.3 · ADR-0010 |
 | [CR-003](CR-003-demo-work-instances.md) | Separate demo and work instances; work data stays on the laptop | All | Accepted, partly implemented | 2026-12-14 | ADR-0011 |
 | [CR-004](CR-004-legacy-notion-migration.md) | Migration path from the legacy `/partner` Notion queue | S1 | Accepted (plan) | 2026-12-13 | docs/migration |
