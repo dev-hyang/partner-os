@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Implemented |
 | Raised | 2026-12-23 by the S1 build session (week 4 Blocked rows in STATUS) |
 | Decided | 2026-12-23, lead |
 | Slice | S1 |
@@ -48,4 +48,4 @@ The switch's role: the requirements session told the build session "Owner only",
 
 ## Implementation
 
-Build session S1: change the source switch's minimum role to Maintainer (server check, disabled reason text, tests), then set this CR to Implemented with the commit.
+Tabs in 83ad402. The switch at Maintainer in 235e763: server check, disabled reason, and tests through the endpoint (a Member gets 403 and an audit row, a Maintainer saves). Restoring a version stays with the Owner (ADR-0010 §3).
