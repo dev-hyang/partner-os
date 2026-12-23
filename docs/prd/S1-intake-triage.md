@@ -93,7 +93,7 @@ These targets are starting points. Recalibrate them after the first full evaluat
 - **Step events inside a run.** A timeline with timestamp, level (info / warn / error), step (`poll`, `filter`, `embed`, `classify`, `validate`, `group`), message and a link to the trace. Errors show the exception type, a redacted message and the retry count. Secrets and raw source bodies are never written to the log.
 - **Failure visibility.** A `failed` or `partial` run shows a banner on the queue page until someone acknowledges it. A schedule that misses its fire time (for example because the app was down) shows as `missed` and runs once on startup if it is still inside its window.
 - **Controls.** Cancel a running scan, retry a failed run (same parameters), and pause all schedules. Changing a schedule writes an `AuditEvent` with the before and after values.
-- **Retention.** Run records are kept for 90 days, with the window configurable.
+- **Retention.** Run records are kept for 90 days, with the window configurable. A `failed` or `partial` run nobody has acknowledged is kept longer, up to 365 days (also configurable), then deleted and counted separately in the audit (lead, 2026-12-22).
 
 ### 5.6 Settings, members and permissions
 
