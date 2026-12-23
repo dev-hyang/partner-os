@@ -50,6 +50,16 @@ These override the decision above where they differ.
 - Negative / accepted costs: versions arrive asynchronously through the outbox, so the history can briefly lag the change. The snapshot is duplicated in Access.
 - Follow-ups: the `SettingsChanged` event in a shared contract, and its consumer in Access; `IScheduleSettings.RestoreAsync`; `ScanRun.SettingsVersionId` set from the latest Schedules version when a run starts.
 
+## As built (2026-12-23, week 4)
+
+All four conditions are built (12c43d3 API, 6e3ef31 UI). Details the conditions left open:
+
+- **Revision:** a row per workspace in `scheduling.schedule_states`, locked by every change, so revisions are consecutive. Schedules from before versioning are published once as revision 0, so the first change can be undone.
+- **Late events:** a revision that arrives after a newer one is dropped, as condition 1 says, so the history can miss a version; the latest is always right.
+- **Restore:** a removed schedule is kept as a hidden row (`deleted_at`), so its fire position and its name in the run log survive, and undoing the restore brings back the same schedule.
+- **Pause all:** a workspace switch with "Resume all". Fires that pass during the pause are neither recorded as missed nor caught up. Schedules disabled one by one stay disabled.
+- **Run revision:** `ScanRun.ScheduleRevision`. `settings_version_id` is unused and stays until its removal is approved.
+
 ## How we will know it was wrong
 
 Restores fail or diverge, because the snapshot Access holds no longer matches what Scheduling can apply. Or more tabs need two-way flows like this one, and a settings document owned by Access would be simpler overall.
