@@ -6,7 +6,7 @@ public interface IWorkspaceSettings
     /// <summary>The General tab, or null when nobody has saved it; the caller then uses its own defaults.</summary>
     Task<GeneralSettings?> GeneralAsync(Guid workspaceId, CancellationToken cancellationToken);
 
-    /// <summary>The sources an Owner turned off (Settings → Sources). Read when a scan starts, so no restart is needed.</summary>
+    /// <summary>The sources someone turned off (Settings → Sources). Read when a scan starts, so no restart is needed.</summary>
     Task<IReadOnlySet<string>> TurnedOffSourcesAsync(Guid workspaceId, CancellationToken cancellationToken);
 }
 

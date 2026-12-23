@@ -6,9 +6,10 @@ public static class Capabilities
     public const string ViewQueue = "queue.view";
     public const string ActOnItems = "queue.act";
     public const string RunScans = "scans.run";
+    /// <summary>The Maintainer's tabs: Schedules and Sources.</summary>
     public const string EditSettings = "settings.edit";
 
-    /// <summary>The Owner's tabs: General, Sources, Members, Agents, Policy.</summary>
+    /// <summary>The Owner's tabs: General, Members, Agents, Policy.</summary>
     public const string EditPolicy = "policy.edit";
 
     /// <summary>Bring back an earlier version of any tab (ADR-0010 §3).</summary>

@@ -17,15 +17,17 @@ const version = (n: number, extra = {}) => ({
   changes: [{ path: 'schedules[Mornings].cron', before: '0 8 * * *', after: '0 9 * * *' }], ...extra,
 });
 
-function capabilities(role: 'owner' | 'maintainer' | 'viewer'): AccessDecision[] {
+type TestRole = 'owner' | 'maintainer' | 'member' | 'viewer';
+
+function capabilities(role: TestRole): AccessDecision[] {
   const rule = (capability: string, allowed: boolean, needs: string) => ({ capability, allowed, reason: allowed ? null : `Requires ${needs}` });
   return [
-    rule('queue.view', true, 'Viewer'), rule('settings.edit', role !== 'viewer', 'Maintainer'),
+    rule('queue.view', true, 'Viewer'), rule('settings.edit', role === 'owner' || role === 'maintainer', 'Maintainer'),
     rule('policy.edit', role === 'owner', 'Owner'), rule('settings.restore', role === 'owner', 'Owner'),
   ];
 }
 
-function show(path: string, role: 'owner' | 'maintainer' | 'viewer' = 'owner') {
+function show(path: string, role: TestRole = 'owner') {
   return render(
     <SessionContext.Provider value={session(capabilities(role))}>
       <MemoryRouter initialEntries={[path]}><Routes><Route path="/settings/*" element={<SettingsPage />} /></Routes></MemoryRouter>
@@ -120,13 +122,21 @@ describe('Settings (PRD S1 §5.6, US-9, US-10)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This item changed since you opened it.');
   });
 
-  it('shows a maintainer the sources without letting them switch one', async () => {
-    mockFetch(({ url }) => ({ status: 200, body: url.endsWith('/versions') ? { versions: [] } : sources }));
+  it('lets a maintainer switch a source but not restore a version', async () => {
+    mockFetch(({ url }) => ({ status: 200, body: url.endsWith('/versions') ? { versions: [version(2), version(1)] } : sources }));
     show('/settings/sources', 'maintainer');
+
+    expect(await screen.findByRole('switch', { name: 'Scan email' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Restore version 1' })).toHaveAccessibleDescription('Restore unavailable: Requires Owner.');
+  });
+
+  it('shows a member the sources without letting them switch one', async () => {
+    mockFetch(() => ({ status: 200, body: sources }));
+    show('/settings/sources', 'member');
 
     const email = await screen.findByRole('switch', { name: 'Scan email' });
     expect(email).toBeDisabled();
-    expect(email).toHaveAccessibleDescription('Changing sources unavailable: Requires Owner.');
+    expect(email).toHaveAccessibleDescription('Changing sources unavailable: Requires Maintainer.');
   });
 
   it('shows members, agents and policy without any control', async () => {

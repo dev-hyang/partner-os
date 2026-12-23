@@ -29,13 +29,17 @@ internal static class SettingsEndpoints
         settings.MapGet("/members", async (HttpContext http, SourcesReader reader) =>
             Results.Ok(await reader.MembersAsync(CurrentUser.Workspace(http), http.RequestAborted).ConfigureAwait(false)))
             .RequireCapability(Capabilities.ViewQueue);
-        settings.MapPut("/{tab:regex(^(" + SettingsTabs.General + "|" + SettingsTabs.Sources + ")$)}", async (string tab, Save body, HttpContext http, SettingsCommands run) =>
+        MapSave(settings, SettingsTabs.General, Capabilities.EditPolicy);
+        MapSave(settings, SettingsTabs.Sources, Capabilities.EditSettings);
+        MapHistory(settings);
+    }
+
+    private static void MapSave(RouteGroupBuilder settings, string tab, string capability) =>
+        settings.MapPut("/" + tab, async (Save body, HttpContext http, SettingsCommands run) =>
             body is { BaseVersion: { } version, Document: { } document }
                 ? Answer(await run.SaveAsync(Caller(http), tab, version, document.GetRawText(), http.RequestAborted).ConfigureAwait(false))
                 : Bad("Send baseVersion and document."))
-            .RequireCapability(Capabilities.EditPolicy);
-        MapHistory(settings);
-    }
+            .RequireCapability(capability);
 
     private static void MapHistory(RouteGroupBuilder settings)
     {

@@ -9,9 +9,9 @@ import { StatusBanner, type Status } from '../ui/StatusBanner';
 import { useSources } from './useSources';
 import { VersionHistory } from './VersionHistory';
 
-/** Settings → Sources (PRD S1 §5.6): everyone sees them, the Owner turns one on or off. */
+/** Settings → Sources (PRD S1 §5.6): everyone sees them, a Maintainer turns one on or off. */
 export function SourcesTab() {
-  const blocked = blockedReason(useSession(), 'policy.edit');
+  const blocked = blockedReason(useSession(), 'settings.edit');
   const { view, error, reload, turn } = useSources();
   const [status, setStatus] = useState<Status | null>(null);
   const [saves, setSaves] = useState(0);

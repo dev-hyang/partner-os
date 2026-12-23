@@ -14,7 +14,7 @@ internal enum SkipReason
     AlreadyRunning,
     NotConfigured,
 
-    /// <summary>An Owner turned it off in Settings → Sources.</summary>
+    /// <summary>Turned off in Settings → Sources.</summary>
     TurnedOff,
 }
 
