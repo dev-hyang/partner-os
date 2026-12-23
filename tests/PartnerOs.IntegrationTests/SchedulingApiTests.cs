@@ -79,7 +79,7 @@ public sealed class SchedulingApiTests(PostgresFixture db)
         var caller = new Caller(workspace, "member", null);
 
         var first = await ReadAsync<RunReader, RunPage>(services, r => r.ListAsync(workspace, null, Ct));
-        Assert.True(RunReader.TryDecode(first.Next, out var cursor));
+        Assert.True(TimeCursor.TryDecode(first.Next, out var cursor));
         var second = await ReadAsync<RunReader, RunPage>(services, r => r.ListAsync(workspace, cursor, Ct));
         var bannerBefore = await ReadAsync<RunReader, BannerView>(services, r => r.BannerAsync(workspace, Ct));
         var acknowledged = await RunCommandAsync(services, c => c.AcknowledgeAsync(caller, failed.Id, Ct));

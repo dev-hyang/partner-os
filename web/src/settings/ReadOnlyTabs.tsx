@@ -1,10 +1,7 @@
 import type { MembersView, TriageSetup } from '../api/settings';
 import { local } from '../runs/format';
+import { Pending } from './Pending';
 import { useLoaded } from './useLoaded';
-
-function Pending({ error }: { error: string | null }) {
-  return error ? <p role="alert" className="error">{error}</p> : <p role="status">Loading…</p>;
-}
 
 /** Settings → Members: who is here. One local account in S1, so there is nobody to invite (ADR-0021 option 3). */
 export function MembersTab() {

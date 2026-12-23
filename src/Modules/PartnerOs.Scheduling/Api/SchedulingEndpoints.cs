@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using PartnerOs.Access.Contracts;
+using PartnerOs.SharedKernel;
 
 namespace PartnerOs.Scheduling.Api;
 
@@ -53,7 +54,7 @@ internal static class SchedulingEndpoints
     }
 
     private static async Task<IResult> ListRunsAsync(HttpContext http, RunReader reader, string? cursor) =>
-        RunReader.TryDecode(cursor, out var before)
+        TimeCursor.TryDecode(cursor, out var before)
             ? Results.Ok(await reader.ListAsync(CurrentUser.Workspace(http), before, http.RequestAborted).ConfigureAwait(false))
             : Bad("The cursor is not valid; start from the first page.");
 

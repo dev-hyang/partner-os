@@ -11,6 +11,8 @@ describe('settings changes in words', () => {
   it('never shows JSON', () => {
     expect(inWords({ path: 'workingHours', before: null, after: { start: '09:00', days: ['mon', 'tue'] } }))
       .toBe('working hours: days mon, tue; start 09:00');
+    expect(inWords({ path: 'schedules', before: [], after: [{ name: 'A', enabled: true }, { name: 'B', enabled: false }] }))
+      .toBe('schedules: none → enabled on; name A | enabled off; name B');
   });
 
   it('puts a refused field in words', () => {

@@ -27,4 +27,7 @@ public sealed record AuditRequested(
 {
     /// <summary>The stable name in the outbox; never a CLR type name.</summary>
     public const string EventName = "audit.requested";
+
+    /// <summary>The action of a refused call (ADR-0019 §2); only a Maintainer or the Owner sees these rows (CR-011).</summary>
+    public const string AccessDenied = "access.denied";
 }

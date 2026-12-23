@@ -7,7 +7,7 @@ const words = (text: string) => text.replace(/([A-Z])/g, ' $1').toLowerCase();
 function show(value: unknown): string {
   if (value === null || value === undefined) return 'not set';
   if (value === '') return 'empty';
-  if (Array.isArray(value)) return value.length ? value.map(String).join(', ') : 'none';
+  if (Array.isArray(value)) return value.length ? value.map(show).join(value.some(isObject) ? ' | ' : ', ') : 'none';
   if (typeof value === 'boolean') return value ? 'on' : 'off';
   return isObject(value) ? Object.keys(value).sort().map((key) => `${words(key)} ${show(value[key])}`).join('; ') : String(value);
 }

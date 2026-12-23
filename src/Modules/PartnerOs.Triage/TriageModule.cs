@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using PartnerOs.Audit.Contracts;
+using PartnerOs.Intake.Contracts;
 using PartnerOs.Persistence.Outbox;
 using PartnerOs.Persistence;
 using PartnerOs.SharedKernel.Ai;
@@ -42,10 +43,11 @@ public static class TriageModule
             return options;
         });
         AddRedaction(services, configuration);
+        services.AddSingleton(p => LoadCatalog(p.GetRequiredService<IOptions<TriageOptions>>().Value, p.GetRequiredService<IHostEnvironment>()));
         services.AddSingleton(p =>
         {
             var settings = p.GetRequiredService<ClassifierOptions>();
-            var services = LoadCatalog(p.GetRequiredService<IOptions<TriageOptions>>().Value, p.GetRequiredService<IHostEnvironment>());
+            var services = p.GetRequiredService<IReadOnlyList<CatalogService>>();
             var client = ClassifierModel.Client(settings);
             var redaction = p.GetRequiredService<RedactionOptions>();
 
@@ -77,7 +79,8 @@ public static class TriageModule
             var catalog = new ModelCatalogOptions();
             configuration.GetSection(ModelCatalogOptions.Section).Bind(catalog);
             return new TriageSetup(
-                catalog, p.GetRequiredService<ClassifierOptions>(), p.GetRequiredService<BatchThresholds>(), p.GetRequiredService<RedactionOptions>());
+                catalog, p.GetRequiredService<ClassifierOptions>(), p.GetRequiredService<BatchThresholds>(), p.GetRequiredService<RedactionOptions>(),
+                p.GetRequiredService<MatchingRules>());
         });
         services.AddScoped<ICorrectionSource, CorrectionSource>();
         services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);

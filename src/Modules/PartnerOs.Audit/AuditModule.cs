@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using PartnerOs.Audit.Api;
 using PartnerOs.Audit.Contracts;
 using PartnerOs.Audit.Persistence;
 using PartnerOs.Persistence;
@@ -17,6 +19,14 @@ public static class AuditModule
         services.AddModuleDbContext<AuditDbContext>(Name, AuditDbContext.Schema);
         services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
         services.AddScoped<IIntegrationEventConsumer<AuditRequested>, AuditRequestedConsumer>();
+        services.AddScoped<AuditReader>();
         return services;
+    }
+
+    /// <summary>Maps the audit trail's read endpoint on the API group (CR-011).</summary>
+    public static IEndpointRouteBuilder MapAuditEndpoints(this IEndpointRouteBuilder api)
+    {
+        AuditEndpoints.Map(api);
+        return api;
     }
 }

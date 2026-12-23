@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
     <ProjectReference Include="..\PartnerOs.Audit.Contracts\PartnerOs.Audit.Contracts.csproj" />
+    <!-- The Audit tab's read endpoint checks who may see which rows (CR-011). -->
+    <ProjectReference Include="..\PartnerOs.Access.Contracts\PartnerOs.Access.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Audit.Tests" />

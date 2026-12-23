@@ -21,6 +21,7 @@ internal sealed class MemberAuthorizer(AccessDbContext db, IntegrationEventRegis
         [Capabilities.EditSettings] = Role.Maintainer,
         [Capabilities.EditPolicy] = Role.Owner,
         [Capabilities.RestoreSettings] = Role.Owner,
+        [Capabilities.ViewAllAudit] = Role.Maintainer,
     };
 
     public async Task<AccessDecision> CheckAsync(string userId, Guid workspaceId, string capability, CancellationToken cancellationToken) =>
@@ -37,7 +38,7 @@ internal sealed class MemberAuthorizer(AccessDbContext db, IntegrationEventRegis
         ArgumentNullException.ThrowIfNull(decision);
         var details = JsonSerializer.Serialize(new { capability = decision.Capability, reason = decision.Reason });
         db.AddIntegrationEvent(events, new AuditRequested(
-            Guid.CreateVersion7(), workspaceId, clock.UtcNow, $"user:{userId}", "access.denied", Clip(endpoint, 500),
+            Guid.CreateVersion7(), workspaceId, clock.UtcNow, $"user:{userId}", AuditRequested.AccessDenied, Clip(endpoint, 500),
             Level: 0, Decision: "deny", Before: null, After: details, TraceId: System.Diagnostics.Activity.Current?.TraceId.ToString()));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }

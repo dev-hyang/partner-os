@@ -1,6 +1,7 @@
 using PartnerOs.Scheduling.Api;
 using PartnerOs.Scheduling.Domain;
 using PartnerOs.Scheduling.Runs;
+using PartnerOs.SharedKernel;
 
 namespace PartnerOs.Scheduling.Tests;
 
@@ -86,10 +87,10 @@ public sealed class ScheduleApiRulesTests
     [InlineData("not-a-cursor")]
     [InlineData("99999999999999999999_00000000000000000000000000000001")]
     [InlineData("123_xyz")]
-    public void A_bad_run_cursor_is_refused(string cursor) => Assert.False(RunReader.TryDecode(cursor, out _));
+    public void A_bad_run_cursor_is_refused(string cursor) => Assert.False(TimeCursor.TryDecode(cursor, out _));
 
     [Fact]
-    public void No_cursor_means_the_first_page() => Assert.True(RunReader.TryDecode(null, out var before) && before is null);
+    public void No_cursor_means_the_first_page() => Assert.True(TimeCursor.TryDecode(null, out var before) && before is null);
 
     private static ScheduleSpec Spec(string name = "Morning", string cron = "0 8 * * 1-5", string timeZone = "America/Chicago") =>
         new(name, cron, timeZone, ["email"], TimeSpan.FromHours(4), TimeSpan.FromHours(1), Enabled: true);

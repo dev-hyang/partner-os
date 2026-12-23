@@ -15,7 +15,10 @@ public static class Capabilities
     /// <summary>Bring back an earlier version of any tab (ADR-0010 §3).</summary>
     public const string RestoreSettings = "settings.restore";
 
-    public static readonly IReadOnlyList<string> All = [ViewQueue, ActOnItems, RunScans, EditSettings, EditPolicy, RestoreSettings];
+    /// <summary>See everyone's audit rows; without it a member sees only their own (CR-011).</summary>
+    public const string ViewAllAudit = "audit.all";
+
+    public static readonly IReadOnlyList<string> All = [ViewQueue, ActOnItems, RunScans, EditSettings, EditPolicy, RestoreSettings, ViewAllAudit];
 }
 
 /// <param name="Reason">Why not, for the UI's disabled control ("Requires Member"); null when allowed.</param>

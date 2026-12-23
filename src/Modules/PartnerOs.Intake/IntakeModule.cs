@@ -33,6 +33,8 @@ public static class IntakeModule
         services.AddSingleton(p => new SignalFilter(p.GetRequiredService<IOptions<IntakeOptions>>().Value.SelfIdentities));
         services.AddSingleton(p => new SimilarityMatcher(p.GetRequiredService<IOptions<IntakeOptions>>().Value.Matching));
 
+        services.AddSingleton(p => new MatchingRules(p.GetRequiredService<IOptions<IntakeOptions>>().Value.Matching.DuplicateThreshold));
+
         // The catalog's embedding role (ADR-0008, ADR-0016 §5), the deterministic fake by default and when no catalog
         // is configured; a provider registered earlier wins.
         services.TryAddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(_ =>

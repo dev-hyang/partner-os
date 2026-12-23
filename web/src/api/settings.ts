@@ -39,7 +39,7 @@ export interface MembersView {
   members: { userId: string; role: string; joinedAt: string }[];
 }
 
-/** GET /api/v1/triage/setup: what the Agents and Policy tabs show. */
+/** GET /api/v1/triage/setup: what the Agents, Policy and Classification tabs show. */
 export interface TriageSetup {
   model: string;
   promptVersion: string;
@@ -47,6 +47,31 @@ export interface TriageSetup {
   /** from: the least confidence batch accept takes for this model; null = it takes none. */
   batchAccept: { model: string; from: number | null }[];
   redactionEnabled: boolean;
+  classification: { types: string[]; urgencies: string[]; needsHumanBelow: number; duplicateFrom: number };
+}
+
+/** GET /api/v1/triage/catalog. */
+export interface CatalogView {
+  services: { id: string; summary: string; contracts: string[]; upstream: string[]; downstream: string[] }[];
+}
+
+/** One stored audit row; values are shown as stored, so a redaction token stays a token. */
+export interface AuditItem {
+  id: string;
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
+  decision: 'allow' | 'deny' | 'needs_approval';
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+}
+
+/** GET /api/v1/audit. scope: whose rows this account may see. */
+export interface AuditPage {
+  scope: 'all' | 'own';
+  items: AuditItem[];
+  next: string | null;
 }
 
 export interface SettingsChange {

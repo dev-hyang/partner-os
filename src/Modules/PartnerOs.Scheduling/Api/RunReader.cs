@@ -1,9 +1,9 @@
-using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PartnerOs.Scheduling.Domain;
 using PartnerOs.Scheduling.Persistence;
 using PartnerOs.Scheduling.Runs;
+using PartnerOs.SharedKernel;
 
 namespace PartnerOs.Scheduling.Api;
 
@@ -16,7 +16,7 @@ internal sealed class RunReader(SchedulingDbContext db, RunCancellation cancella
 {
     public const int PageSize = 50;
 
-    public async Task<RunPage> ListAsync(Guid workspaceId, (DateTimeOffset At, Guid Id)? before, CancellationToken ct)
+    public async Task<RunPage> ListAsync(Guid workspaceId, TimeCursor? before, CancellationToken ct)
     {
         var query = db.Runs.AsNoTracking().Where(r => r.WorkspaceId == workspaceId);
         if (before is { } cursor)
@@ -28,7 +28,7 @@ internal sealed class RunReader(SchedulingDbContext db, RunCancellation cancella
             .Take(PageSize + 1).ToListAsync(ct).ConfigureAwait(false);
         var page = runs.Take(PageSize).ToList();
         var items = await ItemsAsync(workspaceId, page, ct).ConfigureAwait(false);
-        var next = runs.Count > PageSize ? Cursor(page[^1]) : null;
+        var next = runs.Count > PageSize ? new TimeCursor(page[^1].StartedAt, page[^1].Id).Encode() : null;
         return new RunPage(items, next);
     }
 
@@ -66,27 +66,6 @@ internal sealed class RunReader(SchedulingDbContext db, RunCancellation cancella
 
     public static string Snake<TEnum>(TEnum value)
         where TEnum : struct, Enum => JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString());
-
-    public static bool TryDecode(string? cursor, out (DateTimeOffset At, Guid Id)? before)
-    {
-        before = null;
-        if (string.IsNullOrEmpty(cursor))
-        {
-            return true;
-        }
-
-        var parts = cursor.Split('_');
-        if (parts.Length != 2 || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks)
-            || ticks > DateTimeOffset.MaxValue.UtcTicks || !Guid.TryParse(parts[1], out var id))
-        {
-            return false;
-        }
-
-        before = (new DateTimeOffset(ticks, TimeSpan.Zero), id);
-        return true;
-    }
-
-    private static string Cursor(ScanRun run) => string.Create(CultureInfo.InvariantCulture, $"{run.StartedAt.UtcTicks}_{run.Id:N}");
 
     private async Task<List<RunItem>> ItemsAsync(Guid workspaceId, List<ScanRun> runs, CancellationToken ct)
     {
