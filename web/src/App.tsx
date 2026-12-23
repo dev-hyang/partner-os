@@ -10,6 +10,7 @@ import { RunPage } from './runs/RunPage';
 import { RunsPage } from './runs/RunsPage';
 import { SchedulesPage } from './schedules/SchedulesPage';
 import { SettingsPage } from './settings/SettingsPage';
+import { InstanceBanner } from './ui/InstanceBanner';
 
 /** Moves focus to the main region after navigation, so screen-reader users hear the new page. */
 function useFocusOnNavigate() {
@@ -66,6 +67,7 @@ export function App() {
     <BrowserRouter>
       <SessionProvider>
         <Shell />
+        <InstanceBanner />
       </SessionProvider>
     </BrowserRouter>
   );

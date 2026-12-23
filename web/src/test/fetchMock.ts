@@ -7,7 +7,7 @@ export interface Call {
   body: unknown;
 }
 
-type Handler = (call: Call) => { status: number; body?: unknown } | undefined;
+type Handler = (call: Call) => { status: number; body?: unknown; headers?: Record<string, string> } | undefined;
 
 /** Replaces fetch with a router over the handlers; unmatched calls answer 404. Records every call. */
 export function mockFetch(handler: Handler): Call[] {
@@ -20,10 +20,10 @@ export function mockFetch(handler: Handler): Call[] {
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     };
     calls.push(call);
-    const answer = handler(call) ?? { status: 404, body: { title: 'Not found' } };
+    const answer: ReturnType<Handler> & object = handler(call) ?? { status: 404, body: { title: 'Not found' } };
     return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {
       status: answer.status,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...answer.headers },
     });
   });
   return calls;

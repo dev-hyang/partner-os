@@ -17,6 +17,7 @@
 }
 
 * { box-sizing: border-box; }
+html { scroll-padding-bottom: 4rem; } /* keyboard focus never lands under the instance banner */
 body { margin: 0; }
 main { max-width: 64rem; margin: 0 auto; padding: 1rem; }
 main:focus { outline: none; }
@@ -33,6 +34,11 @@ a { color: var(--accent); }
 .top { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--line); background: var(--panel); }
 .brand { font-weight: 700; }
+
+/* Which instance this is (ADR-0011 §5): text first, colour second. Sticky, so it stays in view on long pages. */
+.instance { position: sticky; bottom: 0; margin: 0; padding: 0.35rem 1rem; font-size: 0.85rem; text-align: center;
+  border-top: 1px solid var(--line); background: var(--panel); color: var(--fg); }
+.instance.work { background: var(--warn-bg); color: var(--warn-fg); border-color: #e0c06a; font-weight: 600; }
 .who { color: var(--muted); margin-left: auto; }
 
 button { font: inherit; padding: 0.5rem 1rem; border: 1px solid var(--accent); border-radius: 6px;
