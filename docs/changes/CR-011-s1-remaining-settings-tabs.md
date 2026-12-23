@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Implemented |
 | Raised | 2026-12-23 by the S1 build session |
 | Decided | 2026-12-23, requirements session (on the lead's CR-010 pattern) |
 | Slice | S1 |
@@ -49,4 +49,4 @@ The rest follows the pattern the lead chose for CR-010: each tab shows real stat
 
 ## Implementation
 
-Build session S1: the three read-only tabs and the Audit tab with its read endpoint, then set this CR to Implemented with the commit.
+Built in a4deea0. `GET /api/v1/audit` returns 50 rows a page, newest first. A new capability `audit.all` (Maintainer) decides whose rows are in it; without it the server returns only rows whose actor is the signed-in account, and never `access.denied`. Tests call the endpoint as Viewer, Member, Maintainer and Owner. Classification and Catalog read `/triage/setup` and `/triage/catalog`.

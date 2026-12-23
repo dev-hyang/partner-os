@@ -56,6 +56,8 @@ dotnet run --project src/PartnerOs.Host --launch-profile demo   # http://127.0.0
 dotnet run --project tools/PartnerOs.Eval -- s1      # golden eval suite (eval/README.md)
 ```
 
+Back up the work database with `bash scripts/work-backup.sh backup` where Docker runs (inside WSL). Backups stay in a local Docker volume; `restore <file> <new-db>` writes only into a new database.
+
 Spans go to an OTLP endpoint only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; run events always carry the trace id.
 
 Layout: `src/PartnerOs.Host` (API + workers), `src/Modules/*` (one project and one Postgres schema per bounded context, ADR-0014), `src/PartnerOs.SharedKernel`, `src/PartnerOs.Persistence` (EF Core wiring, outbox, ADR-0013), `tools/PartnerOs.Eval` (eval runner, ADR-0007), `tests/*`.
