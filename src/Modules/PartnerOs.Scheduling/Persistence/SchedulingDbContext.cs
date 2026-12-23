@@ -11,6 +11,8 @@ internal sealed class SchedulingDbContext(DbContextOptions<SchedulingDbContext> 
 
     public DbSet<ScanSchedule> Schedules => Set<ScanSchedule>();
 
+    public DbSet<ScheduleState> ScheduleStates => Set<ScheduleState>();
+
     public DbSet<ScanRun> Runs => Set<ScanRun>();
 
     public DbSet<ScanRunSource> RunSources => Set<ScanRunSource>();

@@ -52,7 +52,13 @@ internal sealed class ScanRun
     /// <summary>The fire time a scheduled, catch-up or missed run belongs to; null for manual runs.</summary>
     public DateTimeOffset? ScheduledFor { get; private set; }
 
-    /// <summary>The settings version the run used, so it can be explained later (ADR-0010 §3).</summary>
+    /// <summary>
+    /// The schedule revision in force when the run started; the matching settings version is found through it (ADR-0020
+    /// condition 3). Null for runs from before revisions existed.
+    /// </summary>
+    public int? ScheduleRevision { get; private set; }
+
+    /// <summary>Never set: replaced by <see cref="ScheduleRevision"/>. The column stays until its removal is approved.</summary>
     public Guid? SettingsVersionId { get; private set; }
 
     public static string ScheduleTrigger(Guid scheduleId) => $"schedule:{scheduleId}";
@@ -78,10 +84,11 @@ internal sealed class ScanRun
 
     /// <summary>A fire time that passed while the app was down (PRD S1 US-8). It never ran.</summary>
     public static ScanRun Missed(
-        Guid workspaceId, Guid scheduleId, IEnumerable<string> sources, DateTimeOffset fireTime, DateTimeOffset now)
+        Guid workspaceId, Guid scheduleId, IEnumerable<string> sources, DateTimeOffset fireTime, DateTimeOffset now, int? scheduleRevision = null)
     {
         var run = Create(workspaceId, ScheduleTrigger(scheduleId), sources, now, ScanRunStatus.Missed, "app was not running at the fire time");
         run.ScheduledFor = fireTime;
+        run.ScheduleRevision = scheduleRevision;
         run.EndedAt = now;
         return run;
     }
@@ -143,6 +150,7 @@ internal sealed class ScanRun
         LookBack = parameters.LookBack;
         ScheduledFor = parameters.ScheduledFor;
         RetryOf = parameters.RetryOf;
+        ScheduleRevision = parameters.ScheduleRevision;
     }
 
     private static ScanRun Create(
@@ -163,6 +171,7 @@ internal sealed class ScanRun
 }
 
 /// <summary>What a run is asked to do; shared by scheduled, catch-up, manual and retry runs (ADR-0009 §4).</summary>
+/// <param name="ScheduleRevision">Set by the scheduler, which reads it with the schedule; otherwise read when the run starts.</param>
 /// <param name="Reason">Optional note on the run, for example "catch-up".</param>
 internal sealed record RunParameters(
     Guid WorkspaceId,
@@ -171,4 +180,5 @@ internal sealed record RunParameters(
     TimeSpan? LookBack = null,
     DateTimeOffset? ScheduledFor = null,
     Guid? RetryOf = null,
-    string? Reason = null);
+    string? Reason = null,
+    int? ScheduleRevision = null);

@@ -2,6 +2,8 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using PartnerOs.Access.Contracts;
+using PartnerOs.Access.Settings;
 using PartnerOs.Persistence.Outbox;
 using PartnerOs.Scheduling;
 using PartnerOs.Scheduling.Domain;
@@ -71,6 +73,30 @@ public sealed class RunRetentionTests(PostgresFixture db)
         Assert.Equal((2, 1), (before.GetProperty("runs").GetInt32(), before.GetProperty("unacknowledgedFailures").GetInt32()));
         Assert.Equal(365, JsonDocument.Parse(audit.GetProperty("After").GetString()!).RootElement.GetProperty("unacknowledgedCapDays").GetInt32());
     }
+
+    [Fact]
+    public async Task A_workspace_can_keep_runs_for_fewer_days_than_the_instance_but_not_more()
+    {
+        var workspace = Guid.NewGuid();
+        await using var services = TestServices.BuildWithSources(
+            db.ConnectionString, settings: new Dictionary<string, string?> { ["Scheduling:RunRetentionDays"] = "60" });
+        await SaveAsync(services, workspace, Run(workspace, Now.AddDays(-40), ScanRunStatus.Succeeded));
+        Assert.Equal(0, await PurgeAsync(services, workspace));
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var commands = scope.ServiceProvider.GetRequiredService<SettingsCommands>();
+            var caller = new SettingsCaller(workspace, "owner", null);
+            var tooLong = await commands.SaveGeneralAsync(caller, 0, General(61), Ct);
+            Assert.StartsWith("runRetentionDays:", tooLong.Problem, StringComparison.Ordinal);
+            Assert.Equal(SettingsStatus.Saved, (await commands.SaveGeneralAsync(caller, 0, General(30), Ct)).Status);
+        }
+
+        Assert.Equal(1, await PurgeAsync(services, workspace));
+    }
+
+    private static string General(int days) =>
+        GeneralDocument.ToJson(new GeneralSettings("Demo", "UTC", new WorkingHours("09:00", "17:00", ["mon"]), days));
 
     [Fact]
     public async Task A_large_backlog_is_removed_in_batches_with_one_audit_each()

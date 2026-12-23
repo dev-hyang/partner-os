@@ -16,6 +16,8 @@ public sealed class AuthorizationTests
     [InlineData(nameof(Role.Maintainer), Capabilities.EditSettings, true)]
     [InlineData(nameof(Role.Maintainer), Capabilities.EditPolicy, false)]
     [InlineData(nameof(Role.Owner), Capabilities.EditPolicy, true)]
+    [InlineData(nameof(Role.Maintainer), Capabilities.RestoreSettings, false)]
+    [InlineData(nameof(Role.Owner), Capabilities.RestoreSettings, true)]
     public void The_matrix_follows_the_role_order(string role, string capability, bool allowed)
     {
         Assert.Equal(allowed, MemberAuthorizer.Decide(Enum.Parse<Role>(role), capability).Allowed);

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PartnerOs.Access.Contracts;
 using PartnerOs.Audit.Contracts;
 using PartnerOs.Persistence;
 using PartnerOs.Persistence.Outbox;
@@ -19,7 +20,7 @@ public static class SchedulingModule
 {
     public const string Name = "scheduling";
 
-    /// <summary>Needs an <c>ISourceScanner</c> (Intake contract) registered by the host.</summary>
+    /// <summary>Needs <c>ISourceScanner</c> (Intake contract) and <c>IWorkspaceSettings</c> (Access contract) registered by the host.</summary>
     public static IServiceCollection AddSchedulingModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddModuleDbContext<SchedulingDbContext>(Name, SchedulingDbContext.Schema);
@@ -38,10 +39,14 @@ public static class SchedulingModule
         services.AddSingleton<RunCancellation>();
         services.AddScoped<ScheduleReader>();
         services.AddScoped<ScheduleCommands>();
+        services.AddScoped<ScheduleLedger>();
+        services.AddScoped<IScheduleSettings, ScheduleRestorer>();
         services.AddScoped<RunReader>();
         services.AddScoped<RunCommands>();
         services.AddScoped<RunRetention>();
+        services.AddSingleton<IRunRetentionLimits, RunRetentionLimits>();
         services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
+        services.AddIntegrationEvent<SettingsChanged>(SettingsChanged.EventName);
 
         services.AddHostedService<ScanRunWorker>();
         services.AddHostedService<SchedulerService>();

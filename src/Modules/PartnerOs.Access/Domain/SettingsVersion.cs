@@ -22,20 +22,25 @@ internal sealed class SettingsVersion
 
     public DateTimeOffset ChangedAt { get; private set; }
 
-    /// <summary>JSON diff against the previous version.</summary>
+    /// <summary>The changed fields against the previous version, as <c>[{path, before, after}]</c>.</summary>
     public string Diff { get; private set; } = "{}";
 
     /// <summary>The complete tab document after the change (never contains secrets, ADR-0010 §4).</summary>
     public string Snapshot { get; private set; } = "{}";
 
-    public static SettingsVersion First(Guid workspaceId, string tab, string snapshot, string changedBy, DateTimeOffset now) =>
-        Create(workspaceId, tab, 1, snapshot, diff: snapshot, changedBy, now);
+    /// <summary>
+    /// The owning module's revision for a tab kept as rows elsewhere (ADR-0020): orders the versions and links a run to
+    /// the one it used. Null for documents Access owns.
+    /// </summary>
+    public int? SourceRevision { get; private set; }
 
-    public SettingsVersion Next(string snapshot, string diff, string changedBy, DateTimeOffset now) =>
-        Create(WorkspaceId, Tab, Version + 1, snapshot, diff, changedBy, now);
+    /// <summary>The version this one brought back, when it is a restore.</summary>
+    public int? RestoredFrom { get; private set; }
 
-    private static SettingsVersion Create(
-        Guid workspaceId, string tab, int version, string snapshot, string diff, string changedBy, DateTimeOffset now)
+    /// <param name="previous">The tab's latest version, or null for the first.</param>
+    public static SettingsVersion After(
+        SettingsVersion? previous, Guid workspaceId, string tab, string snapshot, string diff, string changedBy, DateTimeOffset now,
+        int? sourceRevision = null, int? restoredFrom = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tab);
         ArgumentException.ThrowIfNullOrWhiteSpace(changedBy);
@@ -44,11 +49,13 @@ internal sealed class SettingsVersion
             Id = Guid.CreateVersion7(),
             WorkspaceId = workspaceId,
             Tab = tab,
-            Version = version,
+            Version = (previous?.Version ?? 0) + 1,
             Snapshot = snapshot,
             Diff = diff,
             ChangedBy = changedBy,
             ChangedAt = now,
+            SourceRevision = sourceRevision,
+            RestoredFrom = restoredFrom,
         };
     }
 }

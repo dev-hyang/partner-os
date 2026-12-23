@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using PartnerOs.Intake.Contracts;
 using PartnerOs.Persistence.Outbox;
@@ -10,9 +11,11 @@ namespace PartnerOs.Scheduling.Api;
 
 /// <summary>
 /// Create, change and pause schedules (PRD S1 §5.4, US-7). Maintainers and up. Each change saves its audit request in
-/// the same transaction (ADR-0019 §4), and a change made against an old revision gets 409.
+/// the same transaction (ADR-0019 §4) and becomes a settings version through the <see cref="ScheduleLedger"/>
+/// (ADR-0020). A change made against an old revision gets 409.
 /// </summary>
-internal sealed class ScheduleCommands(SchedulingDbContext db, IntegrationEventRegistry events, IClock clock, ISourceScanner scanner)
+internal sealed class ScheduleCommands(
+    SchedulingDbContext db, ScheduleLedger ledger, IntegrationEventRegistry events, IClock clock, ISourceScanner scanner)
 {
     public async Task<CommandOutcome> CreateAsync(Caller caller, ScheduleRequest request, CancellationToken ct)
     {
@@ -22,12 +25,13 @@ internal sealed class ScheduleCommands(SchedulingDbContext db, IntegrationEventR
         }
 
         var spec = Spec(request);
-
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var state = await ledger.LockAsync(caller.WorkspaceId, ct).ConfigureAwait(false);
         var now = clock.UtcNow;
         var schedule = ScanSchedule.Create(caller.WorkspaceId, spec, caller.UserId, now);
         db.Schedules.Add(schedule);
         db.AddIntegrationEvent(events, SchedulingAudit.ScheduleChange(caller, "create", schedule.Id, [], SchedulingAudit.Snapshot(schedule), now));
-        return await SaveAsync(schedule, ct).ConfigureAwait(false);
+        return await SaveAsync(transaction, state, caller, schedule, now, ct).ConfigureAwait(false);
     }
 
     public async Task<CommandOutcome> UpdateAsync(Caller caller, Guid id, ScheduleRequest request, CancellationToken ct)
@@ -43,7 +47,8 @@ internal sealed class ScheduleCommands(SchedulingDbContext db, IntegrationEventR
         }
 
         var spec = Spec(request);
-
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var state = await ledger.LockAsync(caller.WorkspaceId, ct).ConfigureAwait(false);
         var schedule = await db.Schedules.FirstOrDefaultAsync(s => s.WorkspaceId == caller.WorkspaceId && s.Id == id, ct).ConfigureAwait(false);
         if (schedule is null)
         {
@@ -59,38 +64,33 @@ internal sealed class ScheduleCommands(SchedulingDbContext db, IntegrationEventR
         var now = clock.UtcNow;
         schedule.Update(spec, caller.UserId, now);
         db.AddIntegrationEvent(events, SchedulingAudit.ScheduleChange(caller, "update", schedule.Id, before, SchedulingAudit.Snapshot(schedule), now));
-        return await SaveAsync(schedule, ct).ConfigureAwait(false);
+        return await SaveAsync(transaction, state, caller, schedule, now, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Pauses every enabled schedule of the workspace, one audit request each. Returns how many it paused.</summary>
-    public async Task<CommandOutcome> PauseAllAsync(Caller caller, CancellationToken ct)
+    /// <summary>"Pause all" and its undo: a switch over every schedule that leaves their settings alone (ADR-0020 condition 4).</summary>
+    public async Task<CommandOutcome> SetPausedAsync(Caller caller, bool paused, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var state = await ledger.LockAsync(caller.WorkspaceId, ct).ConfigureAwait(false);
         var now = clock.UtcNow;
-        var enabled = await db.Schedules.Where(s => s.WorkspaceId == caller.WorkspaceId && s.Enabled).ToListAsync(ct).ConfigureAwait(false);
-        foreach (var schedule in enabled)
+        if (!(paused ? state.Pause(caller.UserId, now) : state.Resume(now)))
         {
-            var before = SchedulingAudit.Snapshot(schedule);
-            schedule.Pause(caller.UserId, now);
-            db.AddIntegrationEvent(events, SchedulingAudit.ScheduleChange(caller, "pause", schedule.Id, before, SchedulingAudit.Snapshot(schedule), now));
+            return CommandOutcome.Refused(paused ? "All schedules are already paused." : "Schedules are not paused.");
         }
 
-        try
-        {
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return CommandOutcome.Stale;
-        }
-
-        return CommandOutcome.Done(new { paused = enabled.Count });
+        db.AddIntegrationEvent(events, SchedulingAudit.PauseAll(caller, paused, now));
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return CommandOutcome.Done(new { paused });
     }
 
-    private async Task<CommandOutcome> SaveAsync(ScanSchedule schedule, CancellationToken ct)
+    private async Task<CommandOutcome> SaveAsync(
+        IDbContextTransaction transaction, ScheduleState state, Caller caller, ScanSchedule schedule, DateTimeOffset now, CancellationToken ct)
     {
         try
         {
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await ledger.RecordAsync(state, caller, now, restoredVersion: null, ct).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {

@@ -73,13 +73,13 @@ public sealed class ModulePersistenceTests(PostgresFixture db)
     [Fact]
     public async Task Settings_versions_are_unique_per_tab()
     {
-        var first = SettingsVersion.First(Guid.NewGuid(), "general", """{"name":"Demo"}""", "user:owner", Now);
+        var first = SettingsVersion.After(null, Guid.NewGuid(), "general", """{"name":"Demo"}""", "[]", "user:owner", Now);
         await SaveAsync<AccessDbContext>(c => c.SettingsVersions.Add(first));
 
         await using var services = TestServices.Build(db.ConnectionString);
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AccessDbContext>();
-        context.SettingsVersions.Add(SettingsVersion.First(first.WorkspaceId, "general", "{}", "user:owner", Now));
+        context.SettingsVersions.Add(SettingsVersion.After(null, first.WorkspaceId, "general", "{}", "[]", "user:owner", Now));
         await Db.AssertRejectedAsync(context, PostgresErrorCodes.UniqueViolation);
     }
 

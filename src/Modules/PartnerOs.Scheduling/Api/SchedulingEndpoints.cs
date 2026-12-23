@@ -37,7 +37,9 @@ internal static class SchedulingEndpoints
         edit.MapPut("/{id:guid}", (Guid id, ScheduleRequest body, HttpContext http, ScheduleCommands run) =>
             Answer(run.UpdateAsync(Caller(http), id, body, http.RequestAborted)));
         edit.MapPost("/pause-all", (HttpContext http, ScheduleCommands run) =>
-            Answer(run.PauseAllAsync(Caller(http), http.RequestAborted)));
+            Answer(run.SetPausedAsync(Caller(http), paused: true, http.RequestAborted)));
+        edit.MapPost("/resume-all", (HttpContext http, ScheduleCommands run) =>
+            Answer(run.SetPausedAsync(Caller(http), paused: false, http.RequestAborted)));
 
         var control = api.MapGroup("/runs").RequireCapability(Capabilities.RunScans);
         control.MapPost("", (ScanNowBody body, HttpContext http, RunCommands run) =>
@@ -68,7 +70,7 @@ internal static class SchedulingEndpoints
             CommandStatus.Invalid => Bad(outcome.Problem!),
             CommandStatus.NotFound => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Not found."),
             CommandStatus.Stale => Results.Problem(
-                statusCode: StatusCodes.Status409Conflict, title: "This schedule changed since you loaded it. Reload it and try again.",
+                statusCode: StatusCodes.Status409Conflict, title: "This schedule changed since you opened it. Load the latest copy and try again.",
                 type: "urn:partner-os:stale"),
             CommandStatus.Busy => Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: outcome.Problem),
             _ => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: outcome.Problem, type: "urn:partner-os:refused"),

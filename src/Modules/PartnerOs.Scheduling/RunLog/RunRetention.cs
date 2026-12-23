@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using PartnerOs.Access.Contracts;
 using PartnerOs.Persistence.Outbox;
 using PartnerOs.Scheduling.Api;
 using PartnerOs.Scheduling.Domain;
@@ -18,9 +19,13 @@ internal sealed record RetentionBatch(int Runs, int UnacknowledgedFailures, Date
 /// <summary>The two cutoffs of a pass: the normal window, and the later cap for failures nobody has acknowledged.</summary>
 internal sealed record RetentionWindow(int Days, DateTimeOffset Cutoff, int CapDays, DateTimeOffset CapCutoff)
 {
-    public static RetentionWindow From(SchedulingOptions options, DateTimeOffset now) => new(
-        options.RunRetentionDays, now.AddDays(-options.RunRetentionDays),
+    /// <param name="workspaceDays">The General tab's days, or null; never longer than the instance's (ADR-0010 §2).</param>
+    public static RetentionWindow From(SchedulingOptions options, int? workspaceDays, DateTimeOffset now)
+    {
+        var days = Math.Min(workspaceDays ?? options.RunRetentionDays, options.RunRetentionDays);
+        return new(days, now.AddDays(-days),
         options.UnacknowledgedRunCapDays, now.AddDays(-options.UnacknowledgedRunCapDays));
+    }
 }
 
 /// <summary>
@@ -31,7 +36,7 @@ internal sealed record RetentionWindow(int Days, DateTimeOffset Cutoff, int CapD
 /// request that says how many runs went and why, never what was in them.
 /// </summary>
 internal sealed class RunRetention(
-    SchedulingDbContext db, IntegrationEventRegistry events, IClock clock, IOptions<SchedulingOptions> options)
+    SchedulingDbContext db, IntegrationEventRegistry events, IClock clock, IOptions<SchedulingOptions> options, IWorkspaceSettings settings)
 {
     /// <summary>Runs deleted per transaction, so one pass never holds a long lock on the run log.</summary>
     internal const int BatchSize = 500;
@@ -41,13 +46,16 @@ internal sealed class RunRetention(
 
     public async Task<IReadOnlyList<RetentionResult>> PurgeAsync(CancellationToken ct)
     {
-        var window = RetentionWindow.From(options.Value, clock.UtcNow);
-        var workspaces = await db.Runs.AsNoTracking().Where(Expired(window))
+        // Any workspace with a run old enough for the shortest window someone can choose; its own window decides below.
+        var shortest = clock.UtcNow.AddDays(-SchedulingOptions.MinRetentionDays);
+        var workspaces = await db.Runs.AsNoTracking().Where(r => r.StartedAt < shortest && r.Status != ScanRunStatus.Running)
             .Select(r => r.WorkspaceId).Distinct().ToListAsync(ct).ConfigureAwait(false);
 
         var results = new List<RetentionResult>(workspaces.Count);
         foreach (var workspace in workspaces)
         {
+            var general = await settings.GeneralAsync(workspace, ct).ConfigureAwait(false);
+            var window = RetentionWindow.From(options.Value, general?.RunRetentionDays, clock.UtcNow);
             results.Add(await PurgeWorkspaceAsync(workspace, window, ct).ConfigureAwait(false));
         }
 

@@ -22,6 +22,8 @@ public sealed class ApiSurfaceTests
     [InlineData("/api/v1/schedules/next?cron=0%208%20*%20*%20*&timeZone=UTC")]
     [InlineData("/api/v1/runs")]
     [InlineData("/api/v1/runs/banner")]
+    [InlineData("/api/v1/settings/general")]
+    [InlineData("/api/v1/settings/schedules/versions")]
     public async Task Queue_and_capabilities_need_a_session(string path)
     {
         await using var factory = new HostFactory(Demo());
@@ -56,6 +58,9 @@ public sealed class ApiSurfaceTests
     [InlineData("POST", "/api/v1/schedules")]
     [InlineData("PUT", "/api/v1/schedules/00000000-0000-0000-0000-000000000001")]
     [InlineData("POST", "/api/v1/schedules/pause-all")]
+    [InlineData("POST", "/api/v1/schedules/resume-all")]
+    [InlineData("PUT", "/api/v1/settings/general")]
+    [InlineData("POST", "/api/v1/settings/schedules/restore")]
     [InlineData("POST", "/api/v1/runs")]
     [InlineData("POST", "/api/v1/runs/00000000-0000-0000-0000-000000000001/retry")]
     [InlineData("POST", "/api/v1/runs/00000000-0000-0000-0000-000000000001/cancel")]

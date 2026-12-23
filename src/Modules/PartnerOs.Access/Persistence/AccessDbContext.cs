@@ -36,4 +36,9 @@ internal sealed class AccessDbContext(DbContextOptions<AccessDbContext> options)
             entity.HasIndex(s => new { s.WorkspaceId, s.Tab, s.Version }).IsUnique();
         });
     }
+
+    /// <summary>The tab's current version, untracked; null when it was never saved.</summary>
+    public Task<SettingsVersion?> LatestSettingsAsync(Guid workspaceId, string tab, CancellationToken cancellationToken) =>
+        SettingsVersions.AsNoTracking().Where(s => s.WorkspaceId == workspaceId && s.Tab == tab)
+            .OrderByDescending(s => s.Version).FirstOrDefaultAsync(cancellationToken);
 }

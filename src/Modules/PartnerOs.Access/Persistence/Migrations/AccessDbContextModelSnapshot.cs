@@ -82,10 +82,18 @@ namespace PartnerOs.Access.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("diff");
 
+                    b.Property<int?>("RestoredFrom")
+                        .HasColumnType("integer")
+                        .HasColumnName("restored_from");
+
                     b.Property<string>("Snapshot")
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("snapshot");
+
+                    b.Property<int?>("SourceRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_revision");
 
                     b.Property<string>("Tab")
                         .IsRequired()

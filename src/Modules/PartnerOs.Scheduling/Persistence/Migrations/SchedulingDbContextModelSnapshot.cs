@@ -106,6 +106,10 @@ namespace PartnerOs.Scheduling.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("retry_of");
 
+                    b.Property<int?>("ScheduleRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("schedule_revision");
+
                     b.Property<DateTimeOffset?>("ScheduledFor")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("scheduled_for");
@@ -286,6 +290,10 @@ namespace PartnerOs.Scheduling.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset>("ActiveFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("active_from");
+
                     b.Property<TimeSpan>("CatchUpWindow")
                         .HasColumnType("interval")
                         .HasColumnName("catch_up_window");
@@ -295,6 +303,10 @@ namespace PartnerOs.Scheduling.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("cron");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
 
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean")
@@ -349,9 +361,40 @@ namespace PartnerOs.Scheduling.Persistence.Migrations
 
                     b.HasIndex("WorkspaceId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_scan_schedules_workspace_id_name");
+                        .HasDatabaseName("ix_scan_schedules_workspace_id_name")
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("scan_schedules", "scheduling");
+                });
+
+            modelBuilder.Entity("PartnerOs.Scheduling.Domain.ScheduleState", b =>
+                {
+                    b.Property<Guid>("WorkspaceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.Property<DateTimeOffset?>("PausedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paused_at");
+
+                    b.Property<string>("PausedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("paused_by");
+
+                    b.Property<DateTimeOffset?>("ResumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resumed_at");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.HasKey("WorkspaceId")
+                        .HasName("pk_schedule_states");
+
+                    b.ToTable("schedule_states", "scheduling");
                 });
 
             modelBuilder.Entity("PartnerOs.Scheduling.Domain.ScanRunEvent", b =>

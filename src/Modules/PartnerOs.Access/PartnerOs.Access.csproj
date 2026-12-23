@@ -10,6 +10,8 @@
     <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
     <ProjectReference Include="..\PartnerOs.Access.Contracts\PartnerOs.Access.Contracts.csproj" />
     <ProjectReference Include="..\PartnerOs.Audit.Contracts\PartnerOs.Audit.Contracts.csproj" />
+    <!-- Restoring the Schedules tab and the retention bounds of the General tab (ADR-0020). -->
+    <ProjectReference Include="..\PartnerOs.Scheduling.Contracts\PartnerOs.Scheduling.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Access.Tests" />

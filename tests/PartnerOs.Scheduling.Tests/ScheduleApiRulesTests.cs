@@ -39,13 +39,12 @@ public sealed class ScheduleApiRulesTests
 
         schedule.Update(Spec() with { Name = "Renamed" }, "lead", Now.AddDays(-1));
         var afterRename = schedule.FiresAfter;
-        Assert.True(schedule.Pause("lead", Now.AddHours(-1)));
-        Assert.False(schedule.Pause("lead", Now.AddHours(-1)));
+        schedule.Update(Spec() with { Name = "Renamed", Enabled = false }, "lead", Now.AddHours(-1));
         schedule.Update(Spec() with { Name = "Renamed" }, "lead", Now);
 
         Assert.Equal(Now.AddDays(-2), afterRename);
         Assert.Equal(Now, schedule.FiresAfter);
-        Assert.Equal(3, schedule.Revision);
+        Assert.Equal((3, Now.AddDays(-2)), (schedule.Revision, schedule.LastFiredAt));
     }
 
     [Theory]

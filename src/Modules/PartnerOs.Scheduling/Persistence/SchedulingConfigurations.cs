@@ -17,7 +17,18 @@ internal sealed class ScanScheduleConfiguration : IEntityTypeConfiguration<ScanS
         entity.Property(s => s.Sources).HasColumnType("text[]");
         entity.Property(s => s.UpdatedBy).HasMaxLength(200);
         entity.Property(s => s.Revision).IsConcurrencyToken();
-        entity.HasIndex(s => new { s.WorkspaceId, s.Name }).IsUnique();
+        entity.HasIndex(s => new { s.WorkspaceId, s.Name }).IsUnique().HasFilter("deleted_at IS NULL");
+        entity.HasQueryFilter(s => s.DeletedAt == null);
+    }
+}
+
+internal sealed class ScheduleStateConfiguration : IEntityTypeConfiguration<ScheduleState>
+{
+    public void Configure(EntityTypeBuilder<ScheduleState> entity)
+    {
+        entity.ToTable("schedule_states");
+        entity.HasKey(s => s.WorkspaceId);
+        entity.Property(s => s.PausedBy).HasMaxLength(200);
     }
 }
 

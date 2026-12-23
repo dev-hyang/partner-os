@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PartnerOs.Intake.Contracts;
@@ -31,7 +32,11 @@ internal sealed class ScanRunExecutor(
 
         var configured = ConfiguredSources();
         var requested = parameters.Sources.Count == 0 ? configured : parameters.Sources.Distinct(StringComparer.Ordinal).ToList();
-        parameters = parameters with { Sources = requested };
+        parameters = parameters with
+        {
+            Sources = requested,
+            ScheduleRevision = parameters.ScheduleRevision ?? await CurrentRevisionAsync(parameters.WorkspaceId, cancellationToken).ConfigureAwait(false),
+        };
 
         var held = new Dictionary<string, IAsyncDisposable>(StringComparer.Ordinal);
         try
@@ -57,6 +62,9 @@ internal sealed class ScanRunExecutor(
             }
         }
     }
+
+    private Task<int> CurrentRevisionAsync(Guid workspaceId, CancellationToken cancellationToken) =>
+        db.ScheduleStates.Where(s => s.WorkspaceId == workspaceId).Select(s => s.Revision).FirstOrDefaultAsync(cancellationToken);
 
     private async Task<ScanRun> RecordSkippedAsync(RunParameters parameters, List<string> configured, CancellationToken cancellationToken)
     {

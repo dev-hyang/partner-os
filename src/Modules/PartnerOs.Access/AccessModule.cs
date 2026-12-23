@@ -4,9 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using PartnerOs.Access.Authorization;
 using PartnerOs.Access.Contracts;
 using PartnerOs.Access.Persistence;
+using PartnerOs.Access.Settings;
 using PartnerOs.Audit.Contracts;
 using PartnerOs.Persistence;
 using PartnerOs.Persistence.Outbox;
+using PartnerOs.SharedKernel;
 
 namespace PartnerOs.Access;
 
@@ -18,6 +20,7 @@ public static class AccessModule
     /// <summary>The rate-limit policy the host registers for sign-in attempts.</summary>
     public const string SignInRateLimit = "sign-in";
 
+    /// <summary>Needs <c>IScheduleSettings</c> and <c>IRunRetentionLimits</c> (Scheduling contracts) registered by the host.</summary>
     public static IServiceCollection AddAccessModule(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -29,14 +32,20 @@ public static class AccessModule
             return new LocalAccount(options);
         });
         services.AddScoped<IAuthorizer, MemberAuthorizer>();
+        services.AddScoped<SettingsReader>();
+        services.AddScoped<IWorkspaceSettings>(provider => provider.GetRequiredService<SettingsReader>());
+        services.AddScoped<SettingsCommands>();
+        services.AddScoped<IIntegrationEventConsumer<SettingsChanged>, SettingsChangedConsumer>();
+        services.AddIntegrationEvent<SettingsChanged>(SettingsChanged.EventName);
         services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
         return services;
     }
 
-    /// <summary>Maps <c>/session</c>, <c>/antiforgery</c> and <c>/me/capabilities</c> on the API group.</summary>
+    /// <summary>Maps <c>/session</c>, <c>/antiforgery</c>, <c>/me/capabilities</c> and <c>/settings</c> on the API group.</summary>
     public static IEndpointRouteBuilder MapAccessEndpoints(this IEndpointRouteBuilder api)
     {
         AccessEndpoints.Map(api);
+        SettingsEndpoints.Map(api);
         return api;
     }
 

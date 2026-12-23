@@ -20,6 +20,7 @@ internal sealed class MemberAuthorizer(AccessDbContext db, IntegrationEventRegis
         [Capabilities.RunScans] = Role.Member,
         [Capabilities.EditSettings] = Role.Maintainer,
         [Capabilities.EditPolicy] = Role.Owner,
+        [Capabilities.RestoreSettings] = Role.Owner,
     };
 
     public async Task<AccessDecision> CheckAsync(string userId, Guid workspaceId, string capability, CancellationToken cancellationToken) =>

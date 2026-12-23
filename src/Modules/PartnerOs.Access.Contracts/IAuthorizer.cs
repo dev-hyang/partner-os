@@ -7,9 +7,14 @@ public static class Capabilities
     public const string ActOnItems = "queue.act";
     public const string RunScans = "scans.run";
     public const string EditSettings = "settings.edit";
+
+    /// <summary>The Owner's tabs: General, Members, Agents, Policy.</summary>
     public const string EditPolicy = "policy.edit";
 
-    public static readonly IReadOnlyList<string> All = [ViewQueue, ActOnItems, RunScans, EditSettings, EditPolicy];
+    /// <summary>Bring back an earlier version of any tab (ADR-0010 §3).</summary>
+    public const string RestoreSettings = "settings.restore";
+
+    public static readonly IReadOnlyList<string> All = [ViewQueue, ActOnItems, RunScans, EditSettings, EditPolicy, RestoreSettings];
 }
 
 /// <param name="Reason">Why not, for the UI's disabled control ("Requires Member"); null when allowed.</param>

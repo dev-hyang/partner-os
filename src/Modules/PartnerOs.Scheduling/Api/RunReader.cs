@@ -50,7 +50,8 @@ internal sealed class RunReader(SchedulingDbContext db, RunCancellation cancella
                 s.Retries, s.Error)).ToList(),
             events.Select(e => new RunEventView(e.At, Snake(e.Level), Snake(e.Step), e.Source, e.Message, e.TraceId)).ToList(),
             run.CanRetry,
-            run.Status == ScanRunStatus.Running && cancellations.IsRunning(run.Id));
+            run.Status == ScanRunStatus.Running && cancellations.IsRunning(run.Id),
+            run.ScheduleRevision);
     }
 
     /// <summary>Failed or partial runs nobody acknowledged: the queue page's banner (US-8).</summary>
@@ -95,7 +96,8 @@ internal sealed class RunReader(SchedulingDbContext db, RunCancellation cancella
             .GroupBy(e => e.RunId).Select(g => new { RunId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.RunId, g => g.Count, ct).ConfigureAwait(false);
         var scheduleIds = runs.Select(r => ScheduleId(r.Trigger)).OfType<Guid>().Distinct().ToList();
-        var names = await db.Schedules.AsNoTracking()
+        // Deleted schedules too: a run keeps the name of the schedule that started it.
+        var names = await db.Schedules.IgnoreQueryFilters().AsNoTracking()
             .Where(s => s.WorkspaceId == workspaceId && scheduleIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, s => s.Name, ct).ConfigureAwait(false);
         return runs.Select(r => new RunItem(

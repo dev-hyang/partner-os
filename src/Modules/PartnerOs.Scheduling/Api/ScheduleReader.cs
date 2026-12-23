@@ -27,11 +27,13 @@ internal sealed class ScheduleReader(SchedulingDbContext db, IClock clock, ISour
             .ToListAsync(ct)
             .ConfigureAwait(false);
         var byTrigger = lastRuns.ToDictionary(r => r.Trigger, r => new RunBrief(r.Id, RunReader.Snake(r.Status), r.StartedAt), StringComparer.Ordinal);
+        var state = await db.ScheduleStates.AsNoTracking().FirstOrDefaultAsync(s => s.WorkspaceId == workspaceId, ct).ConfigureAwait(false);
+        var paused = state?.PausedAt is { } at ? new PausedView(at, state.PausedBy!) : null;
         var now = clock.UtcNow;
         var views = schedules
-            .Select(s => View(s, now, byTrigger.GetValueOrDefault(ScanRun.ScheduleTrigger(s.Id))))
+            .Select(s => View(s, now, paused is not null, byTrigger.GetValueOrDefault(ScanRun.ScheduleTrigger(s.Id))))
             .ToList();
-        return new SchedulesView(views, scanner.Sources.Order(StringComparer.Ordinal).ToList());
+        return new SchedulesView(views, scanner.Sources.Order(StringComparer.Ordinal).ToList(), paused);
     }
 
     /// <summary>The next fire times of an expression being edited, or why it is invalid (US-7).</summary>
@@ -45,10 +47,10 @@ internal sealed class ScheduleReader(SchedulingDbContext db, IClock clock, ISour
         return (new NextFiresView(parsed!.Next(clock.UtcNow, NextFireCount)), null);
     }
 
-    private static ScheduleView View(ScanSchedule s, DateTimeOffset now, RunBrief? lastRun)
+    private static ScheduleView View(ScanSchedule s, DateTimeOffset now, bool allPaused, RunBrief? lastRun)
     {
-        // A disabled schedule fires never; a row saved before validation existed shows no fires rather than failing the page.
-        var fires = s.Enabled && CronSchedule.TryParse(s.Cron, s.TimeZone, out var cron, out _)
+        // A disabled or paused schedule fires never; a row saved before validation existed shows no fires rather than failing the page.
+        var fires = s.Enabled && !allPaused && CronSchedule.TryParse(s.Cron, s.TimeZone, out var cron, out _)
             ? cron!.Next(now, NextFireCount)
             : [];
         return new ScheduleView(

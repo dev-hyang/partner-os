@@ -22,13 +22,14 @@ public sealed class AccessTests
     [Fact]
     public void Each_save_creates_the_next_version_with_who_and_when()
     {
-        var first = SettingsVersion.First(Workspaces.Default, "general", """{"name":"Demo"}""", "user:owner", Now);
+        var first = SettingsVersion.After(null, Workspaces.Default, "general", """{"name":"Demo"}""", "[]", "user:owner", Now);
 
-        var second = first.Next("""{"name":"Fabrikam"}""", """{"name":["Demo","Fabrikam"]}""", "user:owner", Now.AddHours(1));
+        var second = SettingsVersion.After(
+            first, Workspaces.Default, "general", """{"name":"Fabrikam"}""", "[]", "user:owner", Now.AddHours(1), restoredFrom: 1);
 
         Assert.Equal(1, first.Version);
         Assert.Equal(2, second.Version);
-        Assert.Equal("general", second.Tab);
+        Assert.Equal(("general", (int?)1), (second.Tab, second.RestoredFrom));
         Assert.Equal(Now.AddHours(1), second.ChangedAt);
         Assert.NotEqual(first.Id, second.Id);
     }

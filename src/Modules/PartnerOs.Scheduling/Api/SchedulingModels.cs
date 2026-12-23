@@ -16,7 +16,10 @@ internal sealed record ScheduleView(
 internal sealed record RunBrief(Guid Id, string Status, DateTimeOffset StartedAt);
 
 /// <param name="Sources">The configured sources a schedule or a scan can name.</param>
-internal sealed record SchedulesView(IReadOnlyList<ScheduleView> Schedules, IReadOnlyList<string> Sources);
+/// <param name="Paused">Who paused every schedule and when; null while they run ("Pause all", ADR-0020 condition 4).</param>
+internal sealed record SchedulesView(IReadOnlyList<ScheduleView> Schedules, IReadOnlyList<string> Sources, PausedView? Paused);
+
+internal sealed record PausedView(DateTimeOffset At, string By);
 
 internal sealed record NextFiresView(IReadOnlyList<DateTimeOffset> Fires);
 
@@ -38,7 +41,9 @@ internal sealed record RunSourceView(
 
 internal sealed record RunEventView(DateTimeOffset At, string Level, string Step, string? Source, string Message, string? TraceId);
 
-internal sealed record RunDetail(RunItem Run, IReadOnlyList<RunSourceView> Sources, IReadOnlyList<RunEventView> Events, bool CanRetry, bool CanCancel);
+/// <param name="ScheduleRevision">Finds the Schedules settings version the run used; null for runs from before versioning.</param>
+internal sealed record RunDetail(
+    RunItem Run, IReadOnlyList<RunSourceView> Sources, IReadOnlyList<RunEventView> Events, bool CanRetry, bool CanCancel, int? ScheduleRevision);
 
 /// <param name="Count">Failed or partial runs nobody has acknowledged yet (PRD S1 US-8).</param>
 internal sealed record BannerView(int Count, RunItem? Latest);

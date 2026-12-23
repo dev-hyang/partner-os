@@ -39,6 +39,20 @@ internal static class SchedulingAudit
             now);
     }
 
+    /// <summary>"Pause all" and "Resume all": one entry for the workspace, since no schedule's settings change (ADR-0020 condition 4).</summary>
+    public static AuditRequested PauseAll(Caller caller, bool paused, DateTimeOffset now) =>
+        Request(
+            caller, paused ? "schedule.pause_all" : "schedule.resume_all", "schedules",
+            new() { ["paused"] = !paused }, new() { ["paused"] = paused }, now);
+
+    /// <summary>A restore of the whole set, with every schedule before and after (ADR-0020 condition 2).</summary>
+    public static AuditRequested Restore(Caller caller, int version, ScheduleSnapshot before, ScheduleSnapshot after, DateTimeOffset now) =>
+        Request(
+            caller, "settings.restore", "settings:schedules",
+            new() { ["schedules"] = before.Schedules },
+            new() { ["restoredVersion"] = version, ["schedules"] = after.Schedules },
+            now);
+
     /// <summary>Scan now, retry, cancel and acknowledge.</summary>
     public static AuditRequested RunControl(
         Caller caller, string action, string target, Dictionary<string, object?> before, Dictionary<string, object?> after, DateTimeOffset now) =>
