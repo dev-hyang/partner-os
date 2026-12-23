@@ -277,6 +277,34 @@ ADR-0016 §6 requires the red-team cases to pass on a provider before it holds t
 - **Result: the red-team cases pass on `qwen3.8-27b`.** The other ADR-0016 §6 conditions for the work instance still stand (approved endpoint, configured price, the owner's policy call).
 - Same runs: holdout dedupe F1 0.957 / 0.957 / 0.526 (median 0.957). Run 3 missed known borderline cases only (`t22` → G3, G5 routed to a human by `check`, the related-not-duplicate pairs `t08`/`e08` and `c27`/`e26`), none of the new signals: model variance, watched. Dependency recall median 0.852; needs_human holdout caught 0.857, rate 0.257, justified 0.778.
 
+## Week 4 tuning: urgency (2026-12-23), not shipped
+
+Baseline first: `s1-classify-v5`, `qwen3.8-27b`, MiniLM 0.60, `check`, one process, 3 runs. Every enforced gate passes. The weakest number is urgency accuracy (no pass line): dev 0.489, hold-out 0.375. On dev the errors go one way: `normal` comes out as `high`. The model also never sees when a signal was received, although the prompt asks about dates "within about four weeks".
+
+Method (ADR-0007 §2): dev cases only were read, and four variants were compared on dev scores. The choice was fixed on dev before its hold-out scores were opened, once. One leak: the eval's exit code covers both splits, so each variant's overall pass or fail was visible before the choice.
+
+| Variant (dev, median of 3) | Urgency accuracy | Gold `high` given `normal` (of 42) | Gold `normal` given `high` or more (of 84) | Dedupe F1 |
+|---|---|---|---|---|
+| v5 (baseline) | 0.489 | 3 | 32 | 1.000 |
+| Received date only | 0.511 | 3 | 29 | 0.933 |
+| Date + "start from normal, move only for a stated fact" | 0.689 | 9 | 4 | 0.933 |
+| The same + recurring degradation + several customers with wrong data | 0.622 | 4 | 18 | 0.933 |
+| **The same + recurring degradation only (chosen on dev)** | 0.689 | 7 | 9 | 0.933 |
+
+The two count columns are over all 3 runs and include routed answers.
+
+| Hold-out check of the chosen variant | v5 per run (median) | Variant per run (median) |
+|---|---|---|
+| Urgency accuracy | 0.406 / 0.375 / 0.375 (0.375) | 0.406 / 0.438 / 0.375 (0.406) |
+| Dedupe F1 (gate ≥ 0.85) | 0.957 ×3 (0.957) | 0.957 / 0.737 / 0.737 (**0.737, fails**) |
+| `identifier_links_found` (gate 1.00) | 1 / 1 / 1 | 1 / 0 / 0 (**fails**) |
+| Type accuracy | 0.750 / 0.719 / 0.750 (0.750) | 0.750 / 0.688 / 0.656 (0.688) |
+
+- **Result: `s1-classify-v5` stays.** The dev gain of 0.20 became 0.03 on hold-out, inside the run-to-run spread, and two enforced gates fail. The rule fitted the dev cases.
+- The second dev variant passed every gate, but switching to it after seeing this result would be choosing on hold-out.
+- Changing the urgency text also moved duplicate decisions, because one call answers both.
+- Before another try: more urgency cases in both splits (dev has 2 `low` and 1 `critical`), or urgency in its own call so it cannot disturb dedupe. Both cost something and need a decision.
+
 ## Not built yet
 
 - **Wiring classify into the scan.** This means persisting the classification on the signal (prompt version, tokens, cost) and adding the run-log line. It also needs the daily token budget (PRD §8).
