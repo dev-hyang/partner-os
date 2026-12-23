@@ -26,9 +26,18 @@ internal sealed class SchedulingOptions
     /// <summary>Days a run record is kept (PRD S1 §5.4: 90, configurable). The General settings tab narrows it per workspace in week 4.</summary>
     public int RunRetentionDays { get; set; } = 90;
 
+    /// <summary>
+    /// Days a failed or partial run nobody has acknowledged is kept (PRD S1 §5.4: 365). It outlives
+    /// <see cref="RunRetentionDays"/> so the queue banner stays, but not forever.
+    /// </summary>
+    public int UnacknowledgedRunCapDays { get; set; } = 365;
+
     /// <summary>How often the retention pass runs; the first pass runs at start-up.</summary>
     public TimeSpan RetentionInterval { get; set; } = TimeSpan.FromHours(24);
 
     /// <summary>Bounds for <see cref="RunRetentionDays"/>: at least a week, at most ten years.</summary>
     internal bool HasValidRetention => RunRetentionDays is >= 7 and <= 3650 && RetentionInterval >= TimeSpan.FromMinutes(1);
+
+    /// <summary>The cap never ends before the normal window, and has the same ten-year ceiling.</summary>
+    internal bool HasValidUnacknowledgedCap => UnacknowledgedRunCapDays >= RunRetentionDays && UnacknowledgedRunCapDays <= 3650;
 }

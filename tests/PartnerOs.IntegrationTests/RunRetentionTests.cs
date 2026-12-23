@@ -49,6 +49,30 @@ public sealed class RunRetentionTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task An_unacknowledged_failure_is_kept_until_the_cap_then_removed_and_counted_apart()
+    {
+        var workspace = Guid.NewGuid();
+        await using var services = TestServices.Build(db.ConnectionString);
+        var kept = Run(workspace, Now.AddDays(-200), ScanRunStatus.Failed);
+        var running = Run(workspace, Now.AddDays(-400), ScanRunStatus.Running);
+        var capped = Run(workspace, Now.AddDays(-400), ScanRunStatus.Failed);
+        var acknowledged = Run(workspace, Now.AddDays(-400), ScanRunStatus.Failed, acknowledge: true);
+        await SaveAsync(services, workspace, kept, running, capped, acknowledged);
+
+        Assert.Equal(2, await PurgeAsync(services, workspace));
+
+        await using var scope = services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<SchedulingDbContext>();
+        var left = await context.Runs.Where(r => r.WorkspaceId == workspace).Select(r => r.Id).ToListAsync(Ct);
+        Assert.Equal(new[] { kept.Id, running.Id }.Order(), left.Order());
+
+        var audit = Assert.Single(await AuditsAsync(context, workspace));
+        var before = JsonDocument.Parse(audit.GetProperty("Before").GetString()!).RootElement;
+        Assert.Equal((2, 1), (before.GetProperty("runs").GetInt32(), before.GetProperty("unacknowledgedFailures").GetInt32()));
+        Assert.Equal(365, JsonDocument.Parse(audit.GetProperty("After").GetString()!).RootElement.GetProperty("unacknowledgedCapDays").GetInt32());
+    }
+
+    [Fact]
     public async Task A_large_backlog_is_removed_in_batches_with_one_audit_each()
     {
         var workspace = Guid.NewGuid();
@@ -65,14 +89,17 @@ public sealed class RunRetentionTests(PostgresFixture db)
         Assert.Equal(2, (await AuditsAsync(context, workspace)).Count);
     }
 
-    [Fact]
-    public async Task A_retention_window_outside_its_bounds_is_refused()
+    [Theory]
+    [InlineData("RunRetentionDays", "3")]
+    [InlineData("UnacknowledgedRunCapDays", "89")]
+    [InlineData("UnacknowledgedRunCapDays", "3651")]
+    public async Task A_retention_setting_outside_its_bounds_is_refused(string setting, string value)
     {
-        var settings = new Dictionary<string, string?> { ["Scheduling:RunRetentionDays"] = "3" };
+        var settings = new Dictionary<string, string?> { [$"Scheduling:{setting}"] = value };
         await using var services = TestServices.BuildWithSources(db.ConnectionString, settings: settings);
 
         var error = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IOptions<SchedulingOptions>>().Value);
-        Assert.Contains("RunRetentionDays", error.Message, StringComparison.Ordinal);
+        Assert.Contains($"Scheduling:{setting}", error.Message, StringComparison.Ordinal);
     }
 
     private static ScanRun Run(Guid workspace, DateTimeOffset startedAt, ScanRunStatus status, bool acknowledge = false)

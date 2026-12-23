@@ -1,6 +1,7 @@
 using System.Text.Json;
 using PartnerOs.Audit.Contracts;
 using PartnerOs.Scheduling.Domain;
+using PartnerOs.Scheduling.RunLog;
 
 namespace PartnerOs.Scheduling.Api;
 
@@ -45,10 +46,9 @@ internal static class SchedulingAudit
 
     /// <summary>
     /// A retention pass removed run records (PRD S1 §5.4). Counts and dates only; the actor is the system, since a
-    /// configured window, not a person, decided it.
+    /// configured window, not a person, decided it. Failures removed by the cap are counted apart: nobody saw them.
     /// </summary>
-    public static AuditRequested Retention(
-        Guid workspaceId, int runs, DateTimeOffset oldest, DateTimeOffset newest, DateTimeOffset cutoff, int days, DateTimeOffset now) =>
+    public static AuditRequested Retention(Guid workspaceId, RetentionBatch batch, RetentionWindow window, DateTimeOffset now) =>
         new(
             Guid.CreateVersion7(),
             workspaceId,
@@ -58,8 +58,21 @@ internal static class SchedulingAudit
             "runs",
             Level,
             "allow",
-            JsonSerializer.Serialize(new { runs, oldestStartedAt = oldest, newestStartedAt = newest }, Json),
-            JsonSerializer.Serialize(new { runs = 0, retentionDays = days, cutoff }, Json),
+            JsonSerializer.Serialize(new
+            {
+                runs = batch.Runs,
+                unacknowledgedFailures = batch.UnacknowledgedFailures,
+                oldestStartedAt = batch.Oldest,
+                newestStartedAt = batch.Newest,
+            }, Json),
+            JsonSerializer.Serialize(new
+            {
+                runs = 0,
+                retentionDays = window.Days,
+                cutoff = window.Cutoff,
+                unacknowledgedCapDays = window.CapDays,
+                unacknowledgedCutoff = window.CapCutoff,
+            }, Json),
             System.Diagnostics.Activity.Current?.TraceId.ToString());
 
     private static AuditRequested Request(

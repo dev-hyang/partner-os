@@ -25,6 +25,7 @@ public static class SchedulingModule
         services.AddModuleDbContext<SchedulingDbContext>(Name, SchedulingDbContext.Schema);
         services.AddOptions<SchedulingOptions>().Bind(configuration.GetSection(SchedulingOptions.SectionName))
             .Validate(o => o.HasValidRetention, "Scheduling:RunRetentionDays must be 7 to 3650 and RetentionInterval at least 1 minute.")
+            .Validate(o => o.HasValidUnacknowledgedCap, "Scheduling:UnacknowledgedRunCapDays must be at least RunRetentionDays and at most 3650.")
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
 

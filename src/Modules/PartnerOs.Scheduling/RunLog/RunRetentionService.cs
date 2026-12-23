@@ -37,9 +37,10 @@ internal sealed partial class RunRetentionService(
             var retention = scope.ServiceProvider.GetRequiredService<RunRetention>();
             var results = await retention.PurgeAsync(stoppingToken).ConfigureAwait(false);
             var runs = results.Sum(r => r.Runs);
+            var unacknowledged = results.Sum(r => r.UnacknowledgedFailures);
             if (runs > 0)
             {
-                LogPurged(logger, runs, results.Count, options.Value.RunRetentionDays);
+                LogPurged(logger, runs, results.Count, options.Value.RunRetentionDays, unacknowledged);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -60,8 +61,8 @@ internal sealed partial class RunRetentionService(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Run retention removed {Runs} run(s) in {Workspaces} workspace(s), older than {Days} days")]
-    private static partial void LogPurged(ILogger logger, int runs, int workspaces, int days);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Run retention removed {Runs} run(s) in {Workspaces} workspace(s), older than {Days} days; {Unacknowledged} were failures nobody acknowledged")]
+    private static partial void LogPurged(ILogger logger, int runs, int workspaces, int days, int unacknowledged);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Run retention pass failed: {ErrorType}")]
     private static partial void LogPurgeFailed(ILogger logger, string errorType);
