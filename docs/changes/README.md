@@ -24,3 +24,4 @@ Status flow: Proposed → Accepted → Implemented, or Proposed → Rejected. A 
 | [CR-007](CR-007-dedupe-metric-pairwise-f1.md) | Gate dedupe on pairwise F1, not pairwise accuracy (accuracy passes with dedupe switched off) | S1 | Implemented (c74cc85) | 2026-12-14 | PRD S1 v0.5 §4 · ADR-0007 §4 |
 | [CR-008](CR-008-needs-human-from-measured-signals.md) | Decide "unsure" (US-2) from measured signals: the model never reports confidence below 0.85, so the 0.6 rule never fires | S1 | Implemented (9cb0341) | 2026-12-16 | PRD S1 v0.6 US-2, §4 |
 | [CR-009](CR-009-recalibrate-needs-human-targets.md) | Recalibrate needs_human routing targets: rate relative to the gold share; scoped two-call trial for the missed kinds | S1 | Implemented (052f017) | 2026-12-16 | PRD S1 v0.7 §4 |
+| [CR-010](CR-010-s1-settings-tab-scope.md) | What the Members, Sources, Agents and Policy tabs do in S1; source switch at Maintainer | S1 | Accepted | 2026-12-23 | PRD S1 v0.8 §5.6 |
