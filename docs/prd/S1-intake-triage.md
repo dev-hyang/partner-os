@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft v0.8: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006); v0.5 (2026-12-14) gates dedupe on pairwise F1 (§4, CR-007) and closes open questions 1–2; v0.6 (2026-12-16) defines "unsure" in US-2 from measured signals and adds a needs_human metric (§4, CR-008); v0.7 (2026-12-16) makes the routing-rate target relative to the gold needs_human share (§4, CR-009); v0.8 (2026-12-23) scopes the Members, Sources, Agents and Policy tabs for S1 (§5.6, CR-010) |
+| Status | Draft v0.9: v0.2 added scan schedules and the run log (§5.4, US-7, US-8); v0.3 added settings, members and roles (§5.6, US-9, US-10; CR-002); v0.4 (2026-12-14) rewords §5.7 out of scope (CR-006); v0.5 (2026-12-14) gates dedupe on pairwise F1 (§4, CR-007) and closes open questions 1–2; v0.6 (2026-12-16) defines "unsure" in US-2 from measured signals and adds a needs_human metric (§4, CR-008); v0.7 (2026-12-16) makes the routing-rate target relative to the gold needs_human share (§4, CR-009); v0.8 (2026-12-23) scopes the Members, Sources, Agents and Policy tabs for S1 (§5.6, CR-010); v0.9 (2026-12-23) scopes the remaining Settings tabs for S1 (§5.6, CR-011) |
 | Owner | Tech Lead (author) |
 | Slice | S1 of Partner OS |
 | Related | ADR-0001 … ADR-0015, migration plan `docs/migration/legacy-notion-queue.md`, `path101/03_Partner_Scrum_Agent_System.md` |
@@ -113,7 +113,7 @@ These targets are starting points. Recalibrate them after the first full evaluat
 | **Evaluation** | Pass lines, which suites run in CI, latest report | Maintainer |
 | **Audit** | Read-only: settings history, permission denials, agent actions | Viewer can see their own actions; Maintainer and above see all |
 
-**S1 scope (CR-010).** In S1, **Members & roles** is read-only (one local account until ADR-0021 option 3). **Sources** shows each source with its status and last scan, and its only edit is an on/off switch per source (Maintainer, versioned, audited, read at the next scan); adding or editing a source and "test connection" come later. **Agents** and **Policy & approvals** are read-only until S2, where actions exist.
+**S1 scope (CR-010).** In S1, **Members & roles** is read-only (one local account until ADR-0021 option 3). **Sources** shows each source with its status and last scan, and its only edit is an on/off switch per source (Maintainer, versioned, audited, read at the next scan); adding or editing a source and "test connection" come later. **Agents** and **Policy & approvals** are read-only until S2, where actions exist. **Classification** and **Catalog** are read-only; **Notifications** and **Evaluation** are not tabs in S1 (CR-011). **Audit** lists time, actor, action, target and decision with stored (tokenized) values only; Viewer and Member see their own rows, Maintainer and Owner see all, including `system` and `access.denied` rows.
 
 **Roles (human).**
 
