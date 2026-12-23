@@ -20,6 +20,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     private PostgreSqlContainer? container;
     private NpgsqlConnectionStringBuilder? server;
     private string? throwawayName;
+    private readonly List<string> extra = [];
 
     public string ConnectionString { get; private set; } = string.Empty;
 
@@ -40,13 +41,24 @@ public sealed class PostgresFixture : IAsyncLifetime
             ConnectionString = new NpgsqlConnectionStringBuilder(server.ConnectionString) { Database = throwawayName }.ConnectionString;
         }
 
-        await MigrateAllAsync();
+        await MigrateAllAsync(ConnectionString);
+    }
+
+    /// <summary>A second migrated database for a test that empties tables; dropped with the run.</summary>
+    public async Task<string> CreateSeparateAsync()
+    {
+        var name = $"{ThrowawayPrefix}{Guid.NewGuid():N}";
+        await ExecuteOnServerAsync($"CREATE DATABASE \"{name}\"");
+        extra.Add(name);
+        var connection = new NpgsqlConnectionStringBuilder(ConnectionString) { Database = name }.ConnectionString;
+        await MigrateAllAsync(connection);
+        return connection;
     }
 
     /// <summary>Applies every module's real migrations once, as the host does at startup.</summary>
-    private async Task MigrateAllAsync()
+    private static async Task MigrateAllAsync(string connectionString)
     {
-        await using var services = TestServices.Build(ConnectionString);
+        await using var services = TestServices.Build(connectionString);
         foreach (var database in services.GetServices<IModuleDatabase>())
         {
             await database.MigrateAsync(CancellationToken.None);
@@ -63,8 +75,11 @@ public sealed class PostgresFixture : IAsyncLifetime
         if (throwawayName is not null && throwawayName.StartsWith(ThrowawayPrefix, StringComparison.Ordinal))
         {
             NpgsqlConnection.ClearAllPools();
-            // Removes only the database this run created (name prefix checked above).
-            await ExecuteOnServerAsync($"DROP DATABASE IF EXISTS \"{throwawayName}\" WITH (FORCE)");
+            // Removes only the databases this run created (name prefix checked above; CreateSeparateAsync uses it too).
+            foreach (var name in extra.Append(throwawayName))
+            {
+                await ExecuteOnServerAsync($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+            }
         }
     }
 
@@ -82,7 +97,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     private async Task ExecuteOnServerAsync(string sql)
     {
-        await using var connection = new NpgsqlConnection(server!.ConnectionString);
+        await using var connection = new NpgsqlConnection(server?.ConnectionString ?? ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();

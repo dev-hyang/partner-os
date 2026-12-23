@@ -52,6 +52,11 @@ try
         return await app.RunCorrectionsExportAsync(args[2..]);
     }
 
+    if (args.Length > 1 && args[0] == "demo" && args[1] == "reset")
+    {
+        return await app.RunDemoResetAsync(args[2..]);
+    }
+
     if (args.Length > 0 && args[0] == "scan")
     {
         return await app.RunScanCommandAsync(args[1..]);

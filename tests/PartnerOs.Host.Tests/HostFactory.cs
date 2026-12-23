@@ -40,10 +40,14 @@ internal sealed class HostFactory(Dictionary<string, string?> settings, bool dat
         public Task MigrateAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<bool> CanConnectAsync(CancellationToken cancellationToken) => Task.FromResult(up);
+
+        public Task ClearAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class FakeSeedProbe(bool found) : IIntakeSeedProbe
     {
         public Task<bool> HasFixtureSignalsAsync(CancellationToken cancellationToken) => Task.FromResult(found);
+
+        public Task<bool> HasRealSignalsAsync(CancellationToken cancellationToken) => Task.FromResult(false);
     }
 }

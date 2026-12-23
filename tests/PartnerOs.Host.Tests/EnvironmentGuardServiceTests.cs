@@ -59,5 +59,7 @@ public sealed class EnvironmentGuardServiceTests
     private sealed class SeedProbe(bool found) : IIntakeSeedProbe
     {
         public Task<bool> HasFixtureSignalsAsync(CancellationToken cancellationToken) => Task.FromResult(found);
+
+        public Task<bool> HasRealSignalsAsync(CancellationToken cancellationToken) => Task.FromResult(false);
     }
 }
