@@ -114,10 +114,6 @@ namespace PartnerOs.Scheduling.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("scheduled_for");
 
-                    b.Property<Guid?>("SettingsVersionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("settings_version_id");
-
                     b.PrimitiveCollection<List<string>>("Sources")
                         .IsRequired()
                         .HasColumnType("text[]")

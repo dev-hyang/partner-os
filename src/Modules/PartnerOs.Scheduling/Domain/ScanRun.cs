@@ -58,9 +58,6 @@ internal sealed class ScanRun
     /// </summary>
     public int? ScheduleRevision { get; private set; }
 
-    /// <summary>Never set: replaced by <see cref="ScheduleRevision"/>. The column stays until its removal is approved.</summary>
-    public Guid? SettingsVersionId { get; private set; }
-
     public static string ScheduleTrigger(Guid scheduleId) => $"schedule:{scheduleId}";
 
     public static ScanRun Start(Guid workspaceId, string trigger, IEnumerable<string> sources, DateTimeOffset now) =>

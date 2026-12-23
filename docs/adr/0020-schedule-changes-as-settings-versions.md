@@ -58,7 +58,7 @@ All four conditions are built (12c43d3 API, 6e3ef31 UI). Details the conditions 
 - **Late events:** a revision that arrives after a newer one is dropped, as condition 1 says, so the history can miss a version; the latest is always right.
 - **Restore:** a removed schedule is kept as a hidden row (`deleted_at`), so its fire position and its name in the run log survive, and undoing the restore brings back the same schedule.
 - **Pause all:** a workspace switch with "Resume all". Fires that pass during the pause are neither recorded as missed nor caught up. Schedules disabled one by one stay disabled.
-- **Run revision:** `ScanRun.ScheduleRevision`. `settings_version_id` is unused and stays until its removal is approved.
+- **Run revision:** `ScanRun.ScheduleRevision`. The unused `settings_version_id` column is dropped (lead approval, 2026-12-23); the migration stops if any row holds a value.
 
 ## How we will know it was wrong
 
