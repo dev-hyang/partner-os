@@ -13,6 +13,9 @@ internal enum SkipReason
 {
     AlreadyRunning,
     NotConfigured,
+
+    /// <summary>An Owner turned it off in Settings → Sources.</summary>
+    TurnedOff,
 }
 
 /// <summary>
@@ -28,7 +31,7 @@ internal sealed partial class RunEventWriter(SchedulingDbContext db, IClock cloc
             Invariant($"Run started by {Code(run.Trigger)} for {run.Sources.Count} source(s)."));
 
     public void SourceSkipped(ScanRun run, string source, SkipReason reason) =>
-        Add(run, RunEventLevel.Warn, RunStep.Poll, source, $"Source skipped: {Describe(reason)}.");
+        Add(run, reason == SkipReason.TurnedOff ? RunEventLevel.Info : RunEventLevel.Warn, RunStep.Poll, source, $"Source skipped: {Describe(reason)}.");
 
     public void StepCompleted(ScanRun run, string source, ScanStepReport report)
     {
@@ -144,10 +147,11 @@ internal sealed partial class RunEventWriter(SchedulingDbContext db, IClock cloc
         _ => RunStep.Group,
     };
 
-    private static string Describe(SkipReason reason) => reason switch
+    internal static string Describe(SkipReason reason) => reason switch
     {
         SkipReason.AlreadyRunning => "already running",
         SkipReason.NotConfigured => "not configured",
+        SkipReason.TurnedOff => "turned off in settings",
         _ => "unknown",
     };
 

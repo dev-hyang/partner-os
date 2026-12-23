@@ -8,7 +8,7 @@ public static class Capabilities
     public const string RunScans = "scans.run";
     public const string EditSettings = "settings.edit";
 
-    /// <summary>The Owner's tabs: General, Members, Agents, Policy.</summary>
+    /// <summary>The Owner's tabs: General, Sources, Members, Agents, Policy.</summary>
     public const string EditPolicy = "policy.edit";
 
     /// <summary>Bring back an earlier version of any tab (ADR-0010 §3).</summary>

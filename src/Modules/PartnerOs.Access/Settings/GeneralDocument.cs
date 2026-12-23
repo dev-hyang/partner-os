@@ -36,6 +36,18 @@ internal static class GeneralDocument
         }
     }
 
+    /// <summary>The document to store, trimmed and checked.</summary>
+    public static PreparedDocument Prepare(string json, IRunRetentionLimits limits)
+    {
+        if (Parse(json) is not { } parsed)
+        {
+            return PreparedDocument.Refused("A field is missing or has the wrong type.");
+        }
+
+        var document = parsed with { Name = parsed.Name.Trim() };
+        return Problem(document, limits) is { } problem ? PreparedDocument.Refused(problem) : PreparedDocument.Ready(ToJson(document));
+    }
+
     /// <summary>Why it cannot be saved, naming the field; null when it can.</summary>
     public static string? Problem(GeneralSettings settings, IRunRetentionLimits limits)
     {

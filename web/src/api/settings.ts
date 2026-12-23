@@ -1,6 +1,8 @@
 // Shapes of /api/v1/settings (src/Modules/PartnerOs.Access/Settings).
 
-export type SettingsTab = 'general' | 'schedules';
+import type { RunSource } from './scheduling';
+
+export type SettingsTab = 'general' | 'schedules' | 'sources';
 
 export interface GeneralDocument {
   name: string;
@@ -18,6 +20,33 @@ export interface GeneralView {
   document: GeneralDocument;
   minRetentionDays: number;
   maxRetentionDays: number;
+}
+
+export interface SourceView {
+  name: string;
+  enabled: boolean;
+  /** Null when no scan of it is in the run log. */
+  lastScan: { runId: string; status: RunSource['status']; startedAt: string } | null;
+}
+
+export interface SourcesView {
+  /** Sent back with a change; a stale one gets 409. 0 = nobody has changed a switch. */
+  version: number;
+  sources: SourceView[];
+}
+
+export interface MembersView {
+  members: { userId: string; role: string; joinedAt: string }[];
+}
+
+/** GET /api/v1/triage/setup: what the Agents and Policy tabs show. */
+export interface TriageSetup {
+  model: string;
+  promptVersion: string;
+  secondOpinion: string;
+  /** from: the least confidence batch accept takes for this model; null = it takes none. */
+  batchAccept: { model: string; from: number | null }[];
+  redactionEnabled: boolean;
 }
 
 export interface SettingsChange {

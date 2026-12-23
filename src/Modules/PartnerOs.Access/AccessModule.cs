@@ -20,7 +20,7 @@ public static class AccessModule
     /// <summary>The rate-limit policy the host registers for sign-in attempts.</summary>
     public const string SignInRateLimit = "sign-in";
 
-    /// <summary>Needs <c>IScheduleSettings</c> and <c>IRunRetentionLimits</c> (Scheduling contracts) registered by the host.</summary>
+    /// <summary>Needs <c>IScheduleSettings</c>, <c>ISourceScans</c> and <c>IRunRetentionLimits</c> (Scheduling contracts) registered by the host.</summary>
     public static IServiceCollection AddAccessModule(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -34,6 +34,7 @@ public static class AccessModule
         services.AddScoped<IAuthorizer, MemberAuthorizer>();
         services.AddScoped<SettingsReader>();
         services.AddScoped<IWorkspaceSettings>(provider => provider.GetRequiredService<SettingsReader>());
+        services.AddScoped<SourcesReader>();
         services.AddScoped<SettingsCommands>();
         services.AddScoped<IIntegrationEventConsumer<SettingsChanged>, SettingsChangedConsumer>();
         services.AddIntegrationEvent<SettingsChanged>(SettingsChanged.EventName);

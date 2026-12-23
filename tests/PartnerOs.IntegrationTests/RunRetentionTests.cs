@@ -87,9 +87,9 @@ public sealed class RunRetentionTests(PostgresFixture db)
         {
             var commands = scope.ServiceProvider.GetRequiredService<SettingsCommands>();
             var caller = new SettingsCaller(workspace, "owner", null);
-            var tooLong = await commands.SaveGeneralAsync(caller, 0, General(61), Ct);
+            var tooLong = await commands.SaveAsync(caller, SettingsTabs.General, 0, General(61), Ct);
             Assert.StartsWith("runRetentionDays:", tooLong.Problem, StringComparison.Ordinal);
-            Assert.Equal(SettingsStatus.Saved, (await commands.SaveGeneralAsync(caller, 0, General(30), Ct)).Status);
+            Assert.Equal(SettingsStatus.Saved, (await commands.SaveAsync(caller, SettingsTabs.General, 0, General(30), Ct)).Status);
         }
 
         Assert.Equal(1, await PurgeAsync(services, workspace));

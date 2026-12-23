@@ -29,10 +29,12 @@ internal sealed record SettingsCaller(Guid WorkspaceId, string UserId, string? T
 /// which owns the rows (ADR-0020).
 /// </summary>
 internal sealed class SettingsCommands(
-    AccessDbContext db, IntegrationEventRegistry events, IClock clock, IRunRetentionLimits limits, IScheduleSettings schedules)
+    AccessDbContext db, IntegrationEventRegistry events, IClock clock, IRunRetentionLimits limits, IScheduleSettings schedules,
+    ISourceScans scans)
 {
-    public Task<SettingsOutcome> SaveGeneralAsync(SettingsCaller caller, int baseVersion, string json, CancellationToken ct) =>
-        StoreGeneralAsync(caller, baseVersion, json, restoredFrom: null, ct);
+    /// <param name="tab">A tab whose document Access owns: General or Sources.</param>
+    public Task<SettingsOutcome> SaveAsync(SettingsCaller caller, string tab, int baseVersion, string json, CancellationToken ct) =>
+        StoreAsync(caller, tab, baseVersion, json, restoredFrom: null, ct);
 
     public async Task<SettingsOutcome> RestoreAsync(SettingsCaller caller, string tab, int version, int baseVersion, CancellationToken ct)
     {
@@ -46,7 +48,7 @@ internal sealed class SettingsCommands(
 
         return tab == SettingsTabs.Schedules
             ? await RestoreSchedulesAsync(caller, wanted, seen, ct).ConfigureAwait(false)
-            : await StoreGeneralAsync(caller, baseVersion, wanted.Snapshot, version, ct).ConfigureAwait(false);
+            : await StoreAsync(caller, tab, baseVersion, wanted.Snapshot, version, ct).ConfigureAwait(false);
     }
 
     /// <summary>The new version arrives through the outbox, like any other schedule change.</summary>
@@ -62,26 +64,23 @@ internal sealed class SettingsCommands(
         };
     }
 
-    private async Task<SettingsOutcome> StoreGeneralAsync(SettingsCaller caller, int baseVersion, string json, int? restoredFrom, CancellationToken ct)
+    private async Task<SettingsOutcome> StoreAsync(SettingsCaller caller, string tab, int baseVersion, string json, int? restoredFrom, CancellationToken ct)
     {
-        if (GeneralDocument.Parse(json) is not { } parsed)
+        var latest = await db.LatestSettingsAsync(caller.WorkspaceId, tab, ct).ConfigureAwait(false);
+        var prepared = tab == SettingsTabs.Sources
+            ? SourcesDocument.Prepare(json, latest?.Snapshot ?? Defaults(tab), scans.Sources, restoring: restoredFrom is not null)
+            : GeneralDocument.Prepare(json, limits);
+        if (prepared.Json is null)
         {
-            return new SettingsOutcome(SettingsStatus.Invalid, "A field is missing or has the wrong type.");
+            return new SettingsOutcome(SettingsStatus.Invalid, prepared.Problem);
         }
 
-        var document = parsed with { Name = parsed.Name.Trim() };
-        if (GeneralDocument.Problem(document, limits) is { } problem)
-        {
-            return new SettingsOutcome(SettingsStatus.Invalid, problem);
-        }
-
-        var latest = await db.LatestSettingsAsync(caller.WorkspaceId, SettingsTabs.General, ct).ConfigureAwait(false);
         if ((latest?.Version ?? 0) != baseVersion)
         {
             return new SettingsOutcome(SettingsStatus.Stale);
         }
 
-        AddGeneral(caller, latest ?? AddDefaults(caller.WorkspaceId), GeneralDocument.ToJson(document), restoredFrom);
+        AddVersion(caller, latest ?? AddDefaults(caller.WorkspaceId, tab), prepared.Json, restoredFrom);
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
@@ -95,25 +94,29 @@ internal sealed class SettingsCommands(
     }
 
     /// <summary>The defaults become version 1 with the first save, so that save can be undone like any other.</summary>
-    private SettingsVersion AddDefaults(Guid workspaceId)
+    private SettingsVersion AddDefaults(Guid workspaceId, string tab)
     {
-        var json = GeneralDocument.ToJson(GeneralDocument.Default(limits));
+        var json = Defaults(tab);
         var version = SettingsVersion.After(
-            null, workspaceId, SettingsTabs.General, json, SettingsDiff.ToJson(SettingsDiff.Between(null, json)), "system", clock.UtcNow);
+            null, workspaceId, tab, json, SettingsDiff.ToJson(SettingsDiff.Between(null, json)), "system", clock.UtcNow);
         db.SettingsVersions.Add(version);
         return version;
     }
 
-    private void AddGeneral(SettingsCaller caller, SettingsVersion previous, string json, int? restoredFrom)
+    private string Defaults(string tab) => tab == SettingsTabs.Sources
+        ? SourcesDocument.Default(scans.Sources)
+        : GeneralDocument.ToJson(GeneralDocument.Default(limits));
+
+    private void AddVersion(SettingsCaller caller, SettingsVersion previous, string json, int? restoredFrom)
     {
         var now = clock.UtcNow;
         var actor = $"user:{caller.UserId}";
         var changes = SettingsDiff.Between(previous.Snapshot, json);
         db.SettingsVersions.Add(SettingsVersion.After(
-            previous, caller.WorkspaceId, SettingsTabs.General, json, SettingsDiff.ToJson(changes), actor, now, restoredFrom: restoredFrom));
+            previous, caller.WorkspaceId, previous.Tab, json, SettingsDiff.ToJson(changes), actor, now, restoredFrom: restoredFrom));
         db.AddIntegrationEvent(events, new AuditRequested(
             Guid.CreateVersion7(), caller.WorkspaceId, now, actor, restoredFrom is null ? "settings.save" : "settings.restore",
-            $"settings:{SettingsTabs.General}", Level: 1, Decision: "allow",
+            $"settings:{previous.Tab}", Level: 1, Decision: "allow",
             Before: JsonSerializer.Serialize(changes.ToDictionary(c => c.Path, c => c.Before)),
             After: JsonSerializer.Serialize(changes.ToDictionary(c => c.Path, c => c.After)),
             caller.TraceId));

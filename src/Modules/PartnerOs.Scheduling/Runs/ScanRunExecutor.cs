@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using PartnerOs.Access.Contracts;
 using PartnerOs.Intake.Contracts;
 using PartnerOs.Scheduling.Domain;
 using PartnerOs.Scheduling.Persistence;
@@ -13,7 +14,7 @@ namespace PartnerOs.Scheduling.Runs;
 /// <summary>
 /// Executes one run: lock each source, scan it with retries, and write the run, per-source rows and step events
 /// as it goes so the UI can show live progress (ADR-0009 §3–§7). A source another run holds is skipped and
-/// recorded; one failing source makes the run partial, not failed.
+/// recorded, and so is one turned off in settings; one failing source makes the run partial, not failed.
 /// </summary>
 internal sealed class ScanRunExecutor(
     SchedulingDbContext db,
@@ -22,7 +23,8 @@ internal sealed class ScanRunExecutor(
     RunEventWriter events,
     IClock clock,
     IOptions<SchedulingOptions> options,
-    RunCancellation cancellations)
+    RunCancellation cancellations,
+    IWorkspaceSettings settings)
 {
     public async Task<ScanRun> ExecuteAsync(RunParameters parameters, CancellationToken cancellationToken)
     {
@@ -30,8 +32,9 @@ internal sealed class ScanRunExecutor(
         using var activity = PartnerOsTelemetry.Source.StartActivity("scan.run");
         activity?.SetTag("partneros.trigger", parameters.Trigger);
 
-        var configured = ConfiguredSources();
-        var requested = parameters.Sources.Count == 0 ? configured : parameters.Sources.Distinct(StringComparer.Ordinal).ToList();
+        var sources = new SourceSet(
+            ConfiguredSources(), await settings.TurnedOffSourcesAsync(parameters.WorkspaceId, cancellationToken).ConfigureAwait(false));
+        var requested = parameters.Sources.Count == 0 ? sources.Configured : parameters.Sources.Distinct(StringComparer.Ordinal).ToList();
         parameters = parameters with
         {
             Sources = requested,
@@ -41,7 +44,7 @@ internal sealed class ScanRunExecutor(
         var held = new Dictionary<string, IAsyncDisposable>(StringComparer.Ordinal);
         try
         {
-            foreach (var source in requested.Where(configured.Contains))
+            foreach (var source in requested.Where(sources.CanScan))
             {
                 var handle = await locks.TryAcquireAsync(parameters.WorkspaceId, source, cancellationToken).ConfigureAwait(false);
                 if (handle is not null)
@@ -51,8 +54,8 @@ internal sealed class ScanRunExecutor(
             }
 
             return held.Count == 0
-                ? await RecordSkippedAsync(parameters, configured, cancellationToken).ConfigureAwait(false)
-                : await RunAsync(parameters, configured, held.Keys.ToList(), cancellationToken).ConfigureAwait(false);
+                ? await RecordSkippedAsync(parameters, sources, cancellationToken).ConfigureAwait(false)
+                : await RunAsync(parameters, sources, held.Keys.ToList(), cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -66,24 +69,23 @@ internal sealed class ScanRunExecutor(
     private Task<int> CurrentRevisionAsync(Guid workspaceId, CancellationToken cancellationToken) =>
         db.ScheduleStates.Where(s => s.WorkspaceId == workspaceId).Select(s => s.Revision).FirstOrDefaultAsync(cancellationToken);
 
-    private async Task<ScanRun> RecordSkippedAsync(RunParameters parameters, List<string> configured, CancellationToken cancellationToken)
+    private async Task<ScanRun> RecordSkippedAsync(RunParameters parameters, SourceSet sources, CancellationToken cancellationToken)
     {
-        var anyConfigured = parameters.Sources.Any(configured.Contains);
-        var run = ScanRun.Skip(parameters, anyConfigured ? "already running" : "no configured source", clock.UtcNow);
+        var run = ScanRun.Skip(parameters, sources.WhyNothingRan(parameters.Sources), clock.UtcNow);
         db.Runs.Add(run);
-        AddSkippedSources(run, parameters.Sources, configured, held: []);
+        AddSkippedSources(run, parameters.Sources, sources, held: []);
         events.RunFinished(run);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return run;
     }
 
     private async Task<ScanRun> RunAsync(
-        RunParameters parameters, List<string> configured, List<string> held, CancellationToken cancellationToken)
+        RunParameters parameters, SourceSet sources, List<string> held, CancellationToken cancellationToken)
     {
         var run = ScanRun.Start(parameters, clock.UtcNow);
         db.Runs.Add(run);
         events.RunStarted(run);
-        AddSkippedSources(run, parameters.Sources, configured, held);
+        AddSkippedSources(run, parameters.Sources, sources, held);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         var outcomes = new List<ScanRunSourceStatus>();
@@ -191,13 +193,12 @@ internal sealed class ScanRunExecutor(
         return scope.ServiceProvider.GetRequiredService<ISourceScanner>().Sources.ToList();
     }
 
-    private void AddSkippedSources(ScanRun run, IReadOnlyList<string> requested, List<string> configured, List<string> held)
+    private void AddSkippedSources(ScanRun run, IReadOnlyList<string> requested, SourceSet sources, List<string> held)
     {
         foreach (var source in requested.Where(s => !held.Contains(s)))
         {
-            var reason = configured.Contains(source) ? SkipReason.AlreadyRunning : SkipReason.NotConfigured;
-            var text = reason == SkipReason.AlreadyRunning ? "already running" : "not configured";
-            db.RunSources.Add(ScanRunSource.Skipped(run.WorkspaceId, run.Id, source, text));
+            var reason = sources.WhySkipped(source);
+            db.RunSources.Add(ScanRunSource.Skipped(run.WorkspaceId, run.Id, source, RunEventWriter.Describe(reason)));
             events.SourceSkipped(run, source, reason);
         }
     }

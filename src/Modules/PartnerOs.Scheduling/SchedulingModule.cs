@@ -36,6 +36,7 @@ public static class SchedulingModule
         services.AddScoped<ScanRunExecutor>();
         services.AddScoped<ScheduleTicker>();
         services.AddScoped<IScanService, ScanService>();
+        services.AddScoped<ISourceScans, SourceScans>();
         services.AddSingleton<RunCancellation>();
         services.AddScoped<ScheduleReader>();
         services.AddScoped<ScheduleCommands>();

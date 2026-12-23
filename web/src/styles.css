@@ -128,3 +128,8 @@ input:disabled, fieldset:disabled input { background: var(--panel); color: var(-
 .banner.paused { background: var(--warn-bg); color: var(--warn-fg); border-color: #e0c06a; }
 .row + .queue { margin-top: 0.75rem; }
 .action-form + .queue { margin-top: 0.75rem; }
+.source-row { display: flex; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+button.switch { min-width: 4.5rem; background: var(--bg); color: var(--fg); border-color: #8c959f; }
+button.switch[aria-checked="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.fact { display: contents; }
+@media (max-width: 480px) { .facts { grid-template-columns: 1fr; } .facts dd { margin-bottom: 0.5rem; } }

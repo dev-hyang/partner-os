@@ -50,6 +50,30 @@ public sealed class SettingsDocumentTests
         Assert.StartsWith("runRetentionDays:", Problem(Valid with { RunRetentionDays = 91 }), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_source_that_a_saved_or_restored_document_does_not_name_keeps_its_switch()
+    {
+        const string current = """{"sources":[{"id":"chat","enabled":false},{"id":"gone","enabled":false}]}""";
+        const string wanted = """{"sources":[{"id":"email","enabled":false}]}""";
+        const string merged = """{"sources":[{"id":"chat","enabled":false},{"id":"email","enabled":false},{"id":"gone","enabled":false},{"id":"mr","enabled":true}]}""";
+
+        Assert.Equal(merged, SourcesDocument.Prepare(wanted, current, ["chat", "email", "mr"], restoring: false).Json);
+        Assert.Equal(merged, SourcesDocument.Prepare(wanted, current, ["chat", "email", "mr"], restoring: true).Json);
+    }
+
+    [Theory]
+    [InlineData("""{"sources":[{"id":"pager","enabled":true}]}""", "not a configured source")]
+    [InlineData("""{"sources":[{"id":"chat","enabled":true},{"id":"chat","enabled":false}]}""", "once")]
+    [InlineData("""{"sources":[{"id":"chat"}]}""", "missing")]
+    [InlineData("""{"sources":[null]}""", "missing")]
+    public void An_invalid_sources_document_is_refused(string json, string problem)
+    {
+        var prepared = SourcesDocument.Prepare(json, SourcesDocument.Default(["chat"]), ["chat"], restoring: false);
+
+        Assert.Null(prepared.Json);
+        Assert.Contains(problem, prepared.Problem, StringComparison.Ordinal);
+    }
+
     private static string? Problem(GeneralSettings settings) => GeneralDocument.Problem(settings, new Limits());
 
     private sealed class Limits : IRunRetentionLimits

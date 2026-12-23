@@ -24,9 +24,9 @@ public sealed class GeneralSettingsTests(PostgresFixture db)
         var defaults = await reader.GeneralViewAsync(caller.WorkspaceId, Ct);
         var changed = GeneralDocument.ToJson(defaults.Document with { Name = " Demo team ", RunRetentionDays = 30 });
 
-        Assert.Equal(SettingsStatus.Saved, (await commands.SaveGeneralAsync(caller, 0, changed, Ct)).Status);
-        Assert.Equal(SettingsStatus.Stale, (await commands.SaveGeneralAsync(caller, 0, changed, Ct)).Status);
-        Assert.Equal(SettingsStatus.Invalid, (await commands.SaveGeneralAsync(caller, 2, "{}", Ct)).Status);
+        Assert.Equal(SettingsStatus.Saved, (await commands.SaveAsync(caller, SettingsTabs.General, 0, changed, Ct)).Status);
+        Assert.Equal(SettingsStatus.Stale, (await commands.SaveAsync(caller, SettingsTabs.General, 0, changed, Ct)).Status);
+        Assert.Equal(SettingsStatus.Invalid, (await commands.SaveAsync(caller, SettingsTabs.General, 2, "{}", Ct)).Status);
         var saved = await reader.GeneralViewAsync(caller.WorkspaceId, Ct);
         Assert.Equal(SettingsStatus.Stale, (await commands.RestoreAsync(caller, SettingsTabs.General, 1, 1, Ct)).Status);
         Assert.Equal(SettingsStatus.Saved, (await commands.RestoreAsync(caller, SettingsTabs.General, 1, 2, Ct)).Status);

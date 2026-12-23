@@ -26,7 +26,7 @@ function capabilities(role: 'owner' | 'maintainer' | 'viewer'): AccessDecision[]
 }
 
 function show(path: string, role: 'owner' | 'maintainer' | 'viewer' = 'owner') {
-  render(
+  return render(
     <SessionContext.Provider value={session(capabilities(role))}>
       <MemoryRouter initialEntries={[path]}><Routes><Route path="/settings/*" element={<SettingsPage />} /></Routes></MemoryRouter>
     </SessionContext.Provider>,
@@ -77,6 +77,80 @@ describe('Settings (PRD S1 §5.6, US-9, US-10)', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveAccessibleDescription('Editing unavailable: Requires Owner.');
     expect(screen.getByText('History unavailable: Requires Maintainer.')).toBeInTheDocument();
     expect(calls.some((c) => c.url.endsWith('/versions'))).toBe(false);
+  });
+
+  const sources = {
+    version: 2,
+    sources: [
+      { name: 'chat', enabled: false, lastScan: null },
+      { name: 'email', enabled: true, lastScan: { runId: 'r1', status: 'succeeded', startedAt: '2026-12-22T10:00:00Z' } },
+    ],
+  };
+
+  it('turns one source off, based on the version shown, and says when it takes effect', async () => {
+    let off = false;
+    const calls = mockFetch(({ url, method }) => {
+      if (url.endsWith('/antiforgery')) return csrf;
+      if (url.endsWith('/versions')) return { status: 200, body: { versions: [] } };
+      if (method === 'PUT') { off = true; return { status: 204 }; }
+      return { status: 200, body: off ? { version: 3, sources: sources.sources.map((s) => ({ ...s, enabled: false })) } : sources };
+    });
+    show('/settings/sources');
+
+    const email = await screen.findByRole('switch', { name: 'Scan email' });
+    expect(email).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Scan chat' })).not.toBeChecked();
+    fireEvent.click(email);
+
+    expect(await screen.findByText(/Scans skip it from the next one on/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Scan email' })).not.toBeChecked();
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ baseVersion: 2, document: { sources: [{ id: 'email', enabled: false }] } });
+  });
+
+  it('loads the latest switches after a conflict', async () => {
+    mockFetch(({ url, method }) => {
+      if (url.endsWith('/antiforgery')) return csrf;
+      if (url.endsWith('/versions')) return { status: 200, body: { versions: [] } };
+      return method === 'PUT' ? { status: 409, body: { title: 'stale' } } : { status: 200, body: sources };
+    });
+    show('/settings/sources');
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Scan email' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This item changed since you opened it.');
+  });
+
+  it('shows a maintainer the sources without letting them switch one', async () => {
+    mockFetch(({ url }) => ({ status: 200, body: url.endsWith('/versions') ? { versions: [] } : sources }));
+    show('/settings/sources', 'maintainer');
+
+    const email = await screen.findByRole('switch', { name: 'Scan email' });
+    expect(email).toBeDisabled();
+    expect(email).toHaveAccessibleDescription('Changing sources unavailable: Requires Owner.');
+  });
+
+  it('shows members, agents and policy without any control', async () => {
+    const setup = {
+      model: 'small-model', promptVersion: 'v5', secondOpinion: 'check', redactionEnabled: true,
+      batchAccept: [{ model: 'other-model', from: 0.9 }, { model: 'small-model', from: null }],
+    };
+    mockFetch(({ url }) => ({
+      status: 200, body: url.endsWith('/members') ? { members: [{ userId: 'local', role: 'Owner', joinedAt: '2026-12-01T10:00:00Z' }] } : setup,
+    }));
+
+    const { unmount } = show('/settings/members');
+    expect(await screen.findByRole('heading', { name: 'local' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    unmount();
+    const agents = show('/settings/agents');
+    expect(await screen.findByText('small-model')).toBeInTheDocument();
+    expect(screen.getByText(/^Check:/)).toBeInTheDocument();
+    agents.unmount();
+    show('/settings/policy');
+    expect(await screen.findByText(/If redaction fails, the signal is not sent/)).toBeInTheDocument();
+    expect(screen.getByText('small-model (in use)').nextElementSibling).toHaveTextContent('Off: no reliable threshold measured');
+    expect(screen.getByText('other-model').nextElementSibling).toHaveTextContent('On from 90% confidence');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('restores a schedule version after confirming, based on the newest version listed', async () => {

@@ -31,4 +31,5 @@ public static class SettingsTabs
 {
     public const string General = "general";
     public const string Schedules = "schedules";
+    public const string Sources = "sources";
 }

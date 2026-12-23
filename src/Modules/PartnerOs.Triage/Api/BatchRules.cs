@@ -68,10 +68,15 @@ internal sealed class BatchThresholds(IReadOnlyDictionary<string, double> byMode
                 continue;
             }
 
-            var fake = catalog.Endpoints.TryGetValue(model.Endpoint, out var endpoint) && endpoint.Kind == "fake";
-            byModel[fake ? FakeClassifierChatClient.ModelId : model.ProviderModel ?? id] = from;
+            byModel[StoredName(catalog, id, model)] = from;
         }
 
         return new BatchThresholds(byModel);
     }
+
+    /// <summary>The name a classification records for a catalog model.</summary>
+    public static string StoredName(ModelCatalogOptions catalog, string id, AiModel model) =>
+        catalog.Endpoints.TryGetValue(model.Endpoint, out var endpoint) && endpoint.Kind == "fake"
+            ? FakeClassifierChatClient.ModelId
+            : model.ProviderModel ?? id;
 }

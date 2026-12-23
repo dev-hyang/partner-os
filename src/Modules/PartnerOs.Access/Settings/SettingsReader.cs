@@ -27,6 +27,19 @@ internal sealed class SettingsReader(AccessDbContext db, IRunRetentionLimits lim
             ? GeneralDocument.Parse(latest.Snapshot)
             : null;
 
+    /// <summary>Throws when the stored document cannot be read: better no scan than one of a source someone turned off.</summary>
+    public async Task<IReadOnlySet<string>> TurnedOffSourcesAsync(Guid workspaceId, CancellationToken cancellationToken)
+    {
+        var latest = await db.LatestSettingsAsync(workspaceId, SettingsTabs.Sources, cancellationToken).ConfigureAwait(false);
+        if (latest is null)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        var document = SourcesDocument.Parse(latest.Snapshot) ?? throw new InvalidOperationException("The stored Sources settings cannot be read.");
+        return document.Sources.Where(s => !s.Enabled).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+    }
+
     public async Task<GeneralView> GeneralViewAsync(Guid workspaceId, CancellationToken cancellationToken)
     {
         var latest = await db.LatestSettingsAsync(workspaceId, SettingsTabs.General, cancellationToken).ConfigureAwait(false);

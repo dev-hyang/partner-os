@@ -23,13 +23,23 @@ internal static class SettingsEndpoints
         settings.MapGet("/general", async (HttpContext http, SettingsReader reader) =>
             Results.Ok(await reader.GeneralViewAsync(CurrentUser.Workspace(http), http.RequestAborted).ConfigureAwait(false)))
             .RequireCapability(Capabilities.ViewQueue);
-        settings.MapPut("/general", async (Save body, HttpContext http, SettingsCommands run) =>
+        settings.MapGet("/sources", async (HttpContext http, SourcesReader reader) =>
+            Results.Ok(await reader.SourcesAsync(CurrentUser.Workspace(http), http.RequestAborted).ConfigureAwait(false)))
+            .RequireCapability(Capabilities.ViewQueue);
+        settings.MapGet("/members", async (HttpContext http, SourcesReader reader) =>
+            Results.Ok(await reader.MembersAsync(CurrentUser.Workspace(http), http.RequestAborted).ConfigureAwait(false)))
+            .RequireCapability(Capabilities.ViewQueue);
+        settings.MapPut("/{tab:regex(^(" + SettingsTabs.General + "|" + SettingsTabs.Sources + ")$)}", async (string tab, Save body, HttpContext http, SettingsCommands run) =>
             body is { BaseVersion: { } version, Document: { } document }
-                ? Answer(await run.SaveGeneralAsync(Caller(http), version, document.GetRawText(), http.RequestAborted).ConfigureAwait(false))
+                ? Answer(await run.SaveAsync(Caller(http), tab, version, document.GetRawText(), http.RequestAborted).ConfigureAwait(false))
                 : Bad("Send baseVersion and document."))
             .RequireCapability(Capabilities.EditPolicy);
+        MapHistory(settings);
+    }
 
-        const string tab = "/{tab:regex(^(" + SettingsTabs.General + "|" + SettingsTabs.Schedules + ")$)}";
+    private static void MapHistory(RouteGroupBuilder settings)
+    {
+        const string tab = "/{tab:regex(^(" + SettingsTabs.General + "|" + SettingsTabs.Schedules + "|" + SettingsTabs.Sources + ")$)}";
         settings.MapGet(tab + "/versions", async (string tab, HttpContext http, SettingsReader reader) =>
             Results.Ok(await reader.VersionsAsync(CurrentUser.Workspace(http), tab, http.RequestAborted).ConfigureAwait(false)))
             .RequireCapability(Capabilities.EditSettings);

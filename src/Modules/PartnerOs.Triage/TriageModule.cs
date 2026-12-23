@@ -72,6 +72,13 @@ public static class TriageModule
             configuration.GetSection(ModelCatalogOptions.Section).Bind(catalog);
             return BatchThresholds.From(catalog);
         });
+        services.AddSingleton(p =>
+        {
+            var catalog = new ModelCatalogOptions();
+            configuration.GetSection(ModelCatalogOptions.Section).Bind(catalog);
+            return new TriageSetup(
+                catalog, p.GetRequiredService<ClassifierOptions>(), p.GetRequiredService<BatchThresholds>(), p.GetRequiredService<RedactionOptions>());
+        });
         services.AddScoped<ICorrectionSource, CorrectionSource>();
         services.AddIntegrationEvent<AuditRequested>(AuditRequested.EventName);
         return services;
@@ -81,6 +88,7 @@ public static class TriageModule
     public static IEndpointRouteBuilder MapTriageEndpoints(this IEndpointRouteBuilder api)
     {
         TriageEndpoints.Map(api);
+        TriageSetup.Map(api);
         ActionEndpoints.Map(api);
         ActionEndpoints.MapBatch(api);
         return api;
