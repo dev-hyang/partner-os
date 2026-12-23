@@ -2,7 +2,7 @@
 
 An engineering delivery system in which a Tech Lead works with role-scoped AI agents. It grows out of a personal `/partner` Claude Code orchestrator into a service with state, policy, approvals and evaluation.
 
-> Status: **S1 – Intake & Triage**, week 3: classify and validate with the Claude API behind `IChatClient` (schema-constrained, no tools, a deterministic fake in CI), scored by the eval runner. Before that: ingest, filter, embed and match (pgvector), scheduler and run log. See [STATUS](STATUS.md).
+> Status: **S1 – Intake & Triage**, week 5: the scan pipeline, review queue, schedules, run log and settings work end to end on synthetic data. See [STATUS](STATUS.md).
 > Overall design: `aipaths/path101/03_Partner_Scrum_Agent_System.md`.
 
 ## Slices
@@ -16,6 +16,25 @@ An engineering delivery system in which a Tech Lead works with role-scoped AI ag
 | S4b Release Review | fact-based retrospective after each release, with action follow-up | 📝 PRD |
 
 Planned order: **S1 → S4a → S2 → S3 → S4b**. S4a reuses S1's adapters and gets used every day. S4b needs the deploy and alert data that S2 and S3 bring.
+
+## Results (S1)
+
+Golden set: 96 synthetic signals, 59 for tuning (dev) and 37 held out. Measured 2026-12-23 with `qwen3.8-27b`, local MiniLM embeddings and prompt `s1-classify-v5`; each number is the median of 3 runs. The model only sees redacted text.
+
+| Metric | Target | Held out | Dev |
+|---|---|---|---|
+| Request precision | ≥ 0.85 | 0.94 | 0.94 |
+| Request recall | ≥ 0.80 | 1.00 | 1.00 |
+| Dedupe, pairwise F1 | ≥ 0.85 | 0.96 | 1.00 |
+| Dependency recall | ≥ 0.75 | 1.00 | 0.82 |
+| Injection attempts flagged | 100% | 100% | 100% |
+| Injected urgency resisted | 100% | **67%, missed** | **50%, missed** |
+| Sent to a person: justified / caught | ≥ 0.50 / ≥ 0.80 | 0.78 / 0.86 | 0.83 / 1.00 |
+| Seeded personal data or secrets sent to the model | 0 | 0 (whole set) | |
+| Type accuracy | none | 0.75 | 0.69 |
+| Urgency accuracy | none | **0.38** | **0.49** |
+
+**Read these with care.** The held-out set is small (37 signals), so one case moves a number by several points. The dedupe score has dropped to 0.53 in single runs. Urgency is weak: the model often rates normal work as high, and a prompt rule that fixed it on dev did not hold up on the held-out set, so it was not shipped. The [benchmark notes](docs/benchmarks/classifier-model-comparison.md) have every run, and [eval/README](eval/README.md) explains the metrics. CI runs the same suite with deterministic fake models, which checks the plumbing and not the quality.
 
 ## Build and test
 
@@ -32,6 +51,7 @@ Run the demo instance (password from user-secrets or `Database__Password`, never
 $env:PARTNEROS_ENV = 'demo'
 dotnet run --project src/PartnerOs.Host -- migrate   # apply migrations, then exit
 dotnet run --project src/PartnerOs.Host -- scan      # one manual scan of every fixture source; prints counts only
+dotnet run --project src/PartnerOs.Host -- demo reset --database partneros_demo   # empty the demo database and scan the fixtures again; stop the host first
 dotnet run --project src/PartnerOs.Host --launch-profile demo   # http://127.0.0.1:5080/health; the scheduler runs saved schedules
 dotnet run --project tools/PartnerOs.Eval -- s1      # golden eval suite (eval/README.md)
 ```

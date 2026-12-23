@@ -1,13 +1,13 @@
 # Partner OS · Status
 
-> Updated **2026-12-23** by the S1 build session · Current: **S1 week 4 done: all six Settings tabs (General, Schedules and the source switch are editable; Members, Agents and Policy are read-only in S1); tuning tried and not shipped, so prompt `s1-classify-v5` stays.** Before that, week 3: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); needs_human meets all three PRD §4 targets on holdout with the `check` second call (kept, ADR-0015 §7), so the needs_human filter may be demoed; ADR-0008 §2 lexical channel built; redaction masks names inside tokens (ADR-0018 §3); **review queue with its actions built (ADR-0019)**; eval judges real models on the median of 3 runs (ADR-0007 §4); prompt `s1-classify-v5` passes it (holdout dedupe F1 0.957, dev 0.933, median of 3) after G10 folded into G3; corrections and batch accept built (batch accept off for qwen: rule not met); **schedules page and run log UI built**; **red-team cases done**: 12 golden injection cases, ADR-0006 rules flag all 12 (enforced gate), they pass on `qwen3.8-27b`; **90-day run retention built** (CR-001 implemented)
+> Updated **2026-12-23** by the S1 build session · Current: **S1 week 5 in progress: instance banner, demo reset and README results done; the remaining Settings tabs wait for CR-011.** **Week 4 done: all six Settings tabs (General, Schedules and the source switch are editable; Members, Agents and Policy are read-only in S1); tuning tried and not shipped, so prompt `s1-classify-v5` stays.** Before that, week 3: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); needs_human meets all three PRD §4 targets on holdout with the `check` second call (kept, ADR-0015 §7), so the needs_human filter may be demoed; ADR-0008 §2 lexical channel built; redaction masks names inside tokens (ADR-0018 §3); **review queue with its actions built (ADR-0019)**; eval judges real models on the median of 3 runs (ADR-0007 §4); prompt `s1-classify-v5` passes it (holdout dedupe F1 0.957, dev 0.933, median of 3) after G10 folded into G3; corrections and batch accept built (batch accept off for qwen: rule not met); **schedules page and run log UI built**; **red-team cases done**: 12 golden injection cases, ADR-0006 rules flag all 12 (enforced gate), they pass on `qwen3.8-27b`; **90-day run retention built** (CR-001 implemented)
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
 
 | Slice | Progress | State |
 |---|---|---|
-| **S1** Intake & Triage | ▓▓▓▓▓▓▓▓▓░ ~90% | Weeks 1–2 ✔. Week 3 ✔: pipeline in the scan, review queue, actions, corrections, batch accept, schedules and run log UI, red-team cases, run retention. Week 4 ✔: Settings tabs, tuning measured (no prompt change) |
+| **S1** Intake & Triage | ▓▓▓▓▓▓▓▓▓░ ~93% | Weeks 1–2 ✔. Week 3 ✔: pipeline in the scan, review queue, actions, corrections, batch accept, schedules and run log UI, red-team cases, run retention. Week 4 ✔: Settings tabs, tuning measured (no prompt change). Week 5: instance banner, demo reset, README results ✔ |
 | S4a Team Cadence | ░░░░░░░░░░ 0% | PRD + ADR ✔, starts after S1 |
 | S2 Ticket-to-Release | — | Not designed yet |
 | S3 Ops Loop | — | Not designed yet |
@@ -22,7 +22,7 @@
 | 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ✔ (classify, validate and group run in the scan since 2026-12-16) |
 | 3 | Review queue UI; schedules page and run log UI; red-team cases | ✔ (run retention done 2026-12-22) |
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ✔ six tabs; tuning measured on hold-out, no change shipped |
-| 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ☐ |
+| 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ◐ demo reset, instance banner and README results ✔; remaining tabs need CR-011 |
 
 Week 1 skeleton: 5 modules with one schema each (ADR-0014), outbox (ADR-0013), `PARTNEROS_ENV` guard + `/health`, fixture adapter, `scripts/ci.ps1` (commit 2b59cd5).
 
@@ -62,9 +62,14 @@ Week 4 (local CI green, 599 tests: 559 .NET, 40 web):
 - **Schedule versions (ADR-0020, 12c43d3):** workspace revision on every change, ordered and idempotent `SettingsChanged` events, safe restore (409 when stale, whole set, all or nothing, Owner only, audited), runs record the revision, Pause all / Resume all outside the history. Migrations `ScheduleVersions` (scheduling) and `SettingsHistory` (access).
 - **General tab (12c43d3):** an Access document with name, time zone, working hours and retention days (7 to the instance's `RunRetentionDays`). Only the retention days act on anything so far; schedules keep their own time zone, and digests are S4.
 - **Settings UI (6e3ef31):** `/settings` with history in words, confirmed restore, reasons on disabled controls; one status banner per action and the prototype's 409 wording on the schedules page. Checked at 390 and 1280 px.
-- **Members, Sources, Agents, Policy (lead's decisions 2026-12-23, 83ad402):** Sources shows status and last scan; an Owner turns a source on or off (read at the next scan, no restart, versioned, restorable, audited). A source that is off is recorded in the run as skipped and does not make it partial. Members, Agents and Policy are read-only. Checked at 390 and 1280 px; the 409 and non-Owner views by web tests only.
+- **Members, Sources, Agents, Policy (lead's decisions 2026-12-23, 83ad402):** Sources shows status and last scan; a Maintainer turns a source on or off (CR-010; 235e763) (read at the next scan, no restart, versioned, restorable, audited). A source that is off is recorded in the run as skipped and does not make it partial. Members, Agents and Policy are read-only. Checked at 390 and 1280 px; the 409 and non-Owner views by web tests only.
 - **Column drop (338398e):** `scheduling.scan_runs.settings_version_id` removed; the migration stops if any row holds a value. Applied on demo (0 rows). The work database has no app tables yet, so its first migrate creates and drops the column.
 - **Tuning (urgency):** the best variant on dev (0.489 → 0.689) gave 0.375 → 0.406 on hold-out and failed the dedupe gate (0.957 → 0.737), so `s1-classify-v5` stays. v5 again passes every enforced gate. Details in `docs/benchmarks/classifier-model-comparison.md`.
+
+Week 5 so far (local CI green, 615 tests: 571 .NET, 44 web):
+- **Instance banner (0fce730):** every page, sign-in included, says demo or work (ADR-0011 §5). Checked at 390 and 1280 px.
+- **Demo reset (c501de5):** `PartnerOs.Host demo reset --database <name>` empties every module's tables and scans the fixtures again. It refuses on work, on any database but the configured one, and when a signal came from a real source. Clearing and reseeding are tested on throwaway databases; the whole command has not run on a real demo database yet (see Blocked).
+- **README results:** the 2026-12-23 numbers with targets, misses and caveats.
 
 ## Blocked / needs a decision
 
@@ -73,6 +78,8 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Urgency is right for only 0.44 of requests with `qwen3.8-27b` (hold-out 0.375; no pass line). A prompt rule did not generalize | Accept for S1, add urgency golden cases and retune, or move urgency to its own call (extra cost, needs an ADR) | Requirements session | Before the work-instance pilot |
+| Remaining Settings tabs: most edits have nothing safe behind them in S1 ([CR-011](docs/changes/CR-011-s1-remaining-settings-tabs.md), Proposed) | Accept or change the scope: Audit, Classification and Catalog read-only; no Notifications or Evaluation tab in S1 | Requirements session | To finish week 5 |
+| First real run of `demo reset`: it runs `TRUNCATE` on every table of `partneros_demo` (5433), then scans the fixtures | Approve one run (synthetic data only; schedules, settings and review actions there are lost) | Lead | Before the demo is shown |
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
 | Throwaway database `partneros_uicheck` on the demo server (5433), made for the UI check | Approve `DROP DATABASE partneros_uicheck;` (synthetic fixtures only; nothing else uses it) | Lead | Any time |
@@ -106,16 +113,16 @@ Each line gives what is blocked → the ask → who → by when.
 - Watched: dependency recall (median 0.852; flag below 0.80) and holdout dedupe variance (one run in three at 0.526 on 2026-12-17).
 - Gap found while wiring (build item, no requirement change): the Host does not read the local `ai.json` yet, so a scan uses the committed catalog (fake models) unless an instance's `appsettings.<instance>.local.json` sets the `Ai` roles.
 - Optional, from the ADR-0017 review: in the run log, split a source's own new signals from backlog picked up; consider a lower `Triage:MaxPerCall` default (200 at about 1 s each adds 3+ minutes to a run).
-- Week 5: demo seed and reset, README results, the remaining Settings tabs. PRD §5.6 still gives Maintainer as the minimum role for Sources; the decision is Owner only (for the requirements session). Fold in the laptop prototype's response patterns (2026-12-22) where a change touches a screen: one status banner per action with the next step, the 409 wording, Dismiss disabled until a reason, Correct says the model value becomes an eval example, disabled reasons as text, signal text as a plain quoted block. The phone prototype and "Mobile sync" wait for ADR-0021.
+- Week 5: the remaining Settings tabs once CR-011 is decided, the work backup script (CR-003), then the pilot. Fold in the laptop prototype's response patterns (2026-12-22) where a change touches a screen: one status banner per action with the next step, the 409 wording, Dismiss disabled until a reason, Correct says the model value becomes an eval example, disabled reasons as text, signal text as a plain quoted block. The phone prototype and "Mobile sync" wait for ADR-0021.
 - After S1: ADR-0021 mobile companion with an end-to-end-encrypted cloud inbox (accepted 4f117b5), demo first, then work. Option 3 (multi-user, sharing, assignment) stays pending until the lead promotes it.
 
 ## Changes
 
-| Open CRs | none |
+| Open CRs | CR-011 remaining Settings tabs (Proposed) |
 |---|---|
-| Implemented | CR-001 schedules and run log (0cb8c37: 90-day retention last) · CR-009 relative rate target + second-call trial (052f017; keep-or-drop with the lead) · CR-008 needs_human from rules + per-model threshold (9cb0341; targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
-| Accepted, partly built | CR-002 settings and roles (General, Schedules, history and restore: 12c43d3, 6e3ef31; Members, Sources, Agents, Policy: 83ad402) |
-| Accepted, not built | CR-003 instance guard ✔, seed and reset, UI banner · CR-004 Notion importer · CR-005 S4 |
+| Implemented | CR-010 S1 scope of four Settings tabs (83ad402, 235e763) · CR-001 schedules and run log (0cb8c37: 90-day retention last) · CR-009 relative rate target + second-call trial (052f017; keep-or-drop with the lead) · CR-008 needs_human from rules + per-model threshold (9cb0341; targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
+| Accepted, partly built | CR-003 instances (guard, banner, demo reset ✔; work backup left) · CR-002 settings and roles (General, Schedules, history and restore: 12c43d3, 6e3ef31; Members, Sources, Agents, Policy: 83ad402) |
+| Accepted, not built | CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)
 
