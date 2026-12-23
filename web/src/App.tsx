@@ -9,6 +9,7 @@ import { QueuePage } from './queue/QueuePage';
 import { RunPage } from './runs/RunPage';
 import { RunsPage } from './runs/RunsPage';
 import { SchedulesPage } from './schedules/SchedulesPage';
+import { SettingsPage } from './settings/SettingsPage';
 
 /** Moves focus to the main region after navigation, so screen-reader users hear the new page. */
 function useFocusOnNavigate() {
@@ -41,6 +42,7 @@ function Shell() {
           <NavLink to="/" end>Queue</NavLink>
           <NavLink to="/schedules">Schedules</NavLink>
           <NavLink to="/runs">Run log</NavLink>
+          <NavLink to="/settings">Settings</NavLink>
         </nav>
         <span className="who">Signed in as {me.userId}</span>
         <button type="button" className="link" onClick={() => void signOut()}>Sign out</button>
@@ -52,6 +54,7 @@ function Shell() {
         <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/runs" element={<RunsPage />} />
         <Route path="/runs/:id" element={<RunPage />} />
+        <Route path="/settings/*" element={<SettingsPage />} />
         <Route path="*" element={<main id="main" tabIndex={-1}><h1>Not found</h1></main>} />
       </Routes>
     </>

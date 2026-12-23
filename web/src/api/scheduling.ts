@@ -29,6 +29,8 @@ export interface Schedule {
 export interface SchedulesView {
   schedules: Schedule[];
   sources: string[];
+  /** Set while "Pause all" is on. */
+  paused: { at: string; by: string } | null;
 }
 
 export interface ScheduleInput {
@@ -94,6 +96,8 @@ export interface RunDetail {
   events: RunEvent[];
   canRetry: boolean;
   canCancel: boolean;
+  /** Finds the Schedules settings version the run used; null for runs from before versioning. */
+  scheduleRevision: number | null;
 }
 
 export interface Banner {

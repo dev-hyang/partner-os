@@ -17,14 +17,14 @@ export function ScheduleCard({ schedule, blocked, onEdit }: Props) {
       <article aria-labelledby={`schedule-${schedule.id}`}>
         <h3 id={`schedule-${schedule.id}`} className="row-title">{schedule.name}</h3>
         <ul className="badges">
-          <li className={`badge ${schedule.enabled ? 'ok' : 'warn'}`}>{schedule.enabled ? '● enabled' : '❚❚ paused'}</li>
+          <li className={`badge ${schedule.enabled ? 'ok' : 'warn'}`}>{schedule.enabled ? '● enabled' : '❚❚ disabled'}</li>
           <li className="badge"><code>{schedule.cron}</code></li>
           <li className="badge">{schedule.timeZone}</li>
         </ul>
         <dl className="facts">
           <dt>Sources</dt><dd>{schedule.sources.length ? schedule.sources.join(', ') : 'all'}</dd>
           <dt>Next fires</dt>
-          <dd>{schedule.nextFires.length ? schedule.nextFires.map((f) => inZone(f, schedule.timeZone)).join(' · ') : 'none while paused'}</dd>
+          <dd>{schedule.nextFires.length ? schedule.nextFires.map((f) => inZone(f, schedule.timeZone)).join(' · ') : schedule.enabled ? 'none while all are paused' : 'none while disabled'}</dd>
           <dt>Last run</dt>
           <dd>
             {schedule.lastRun

@@ -116,3 +116,15 @@ nav[aria-label="Main"] a.active { font-weight: 700; text-decoration: none; }
 .timeline li.level-warn { border-left-color: #e0c06a; }
 .timeline li.level-error { border-left-color: #f0a8a2; }
 .event-message { overflow-wrap: anywhere; }
+
+/* Settings (PRD S1 §5.6) and the shared status banner */
+.status-banner { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0 0 1rem; }
+.status-banner p { margin: 0; flex: 1 1 14rem; overflow-wrap: anywhere; }
+.subnav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.subnav a { min-height: 44px; display: inline-flex; align-items: center; border-bottom: 3px solid transparent; }
+.subnav a.active { font-weight: 700; text-decoration: none; border-bottom-color: var(--accent); }
+.changes { margin: 0.25rem 0 0.5rem; padding-left: 1.25rem; font-size: 0.9rem; overflow-wrap: anywhere; }
+input:disabled, fieldset:disabled input { background: var(--panel); color: var(--muted); }
+.banner.paused { background: var(--warn-bg); color: var(--warn-fg); border-color: #e0c06a; }
+.row + .queue { margin-top: 0.75rem; }
+.action-form + .queue { margin-top: 0.75rem; }

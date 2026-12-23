@@ -35,6 +35,9 @@ export function RunPage() {
         <dt>Tokens · cost</dt><dd>{run.tokens} · {usd(run.costUsd)}</dd>
         {run.reason && <><dt>Note</dt><dd>{run.reason}</dd></>}
         {run.retryOf && <><dt>Retry of</dt><dd><Link to={`/runs/${run.retryOf}`}>earlier run</Link></dd></>}
+        {detail.scheduleRevision !== null && detail.scheduleRevision !== undefined && (
+          <><dt>Schedules</dt><dd><Link to={`/settings/schedules?revision=${detail.scheduleRevision}`}>settings at revision {detail.scheduleRevision}</Link></dd></>
+        )}
         {run.acknowledgedAt && <><dt>Acknowledged</dt><dd>{local(run.acknowledgedAt)}</dd></>}
       </dl>
       {blocked && <p className="muted" id="run-blocked">Run controls unavailable: {blocked}.</p>}

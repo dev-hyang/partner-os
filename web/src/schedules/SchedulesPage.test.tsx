@@ -28,7 +28,7 @@ describe('Schedules page (PRD S1 §5.4, US-7)', () => {
   beforeEach(() => resetAntiforgery());
 
   it('shows the next three fires in the schedule time zone and the last run', async () => {
-    mockFetch(({ url }) => (url.endsWith('/schedules') ? { status: 200, body: { schedules: [schedule], sources: ['chat', 'email'] } } : undefined));
+    mockFetch(({ url }) => (url.endsWith('/schedules') ? { status: 200, body: { schedules: [schedule], sources: ['chat', 'email'], paused: null } } : undefined));
     showPage();
 
     expect(await screen.findByRole('heading', { name: 'Weekday mornings' })).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('Schedules page (PRD S1 §5.4, US-7)', () => {
       if (url.endsWith('/antiforgery')) return { status: 200, body: { token: 'csrf' } };
       if (url.includes('/schedules/next')) return { status: 200, body: { fires: schedule.nextFires } };
       if (method === 'PUT') return { status: 400, body: { title: 'cron: Invalid cron expression: Months field is out of range' } };
-      if (url.endsWith('/schedules')) return { status: 200, body: { schedules: [schedule], sources: ['chat', 'email'] } };
+      if (url.endsWith('/schedules')) return { status: 200, body: { schedules: [schedule], sources: ['chat', 'email'], paused: null } };
       return undefined;
     });
     showPage();
@@ -59,7 +59,7 @@ describe('Schedules page (PRD S1 §5.4, US-7)', () => {
   });
 
   it('shows editing and scanning disabled with the reason for a viewer', async () => {
-    mockFetch(({ url }) => (url.endsWith('/schedules') ? { status: 200, body: { schedules: [schedule], sources: ['email'] } } : undefined));
+    mockFetch(({ url }) => (url.endsWith('/schedules') ? { status: 200, body: { schedules: [schedule], sources: ['email'], paused: null } } : undefined));
     showPage([
       { capability: 'queue.view', allowed: true, reason: null },
       { capability: 'settings.edit', allowed: false, reason: 'Requires Maintainer' },
@@ -69,5 +69,40 @@ describe('Schedules page (PRD S1 §5.4, US-7)', () => {
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'New schedule' })).toHaveAccessibleDescription('Editing unavailable: Requires Maintainer.');
     expect(screen.getByRole('button', { name: 'Scan now' })).toHaveAccessibleDescription('Scan now unavailable: Requires Member.');
+  });
+
+  it('reopens the form on the newer copy after a conflict', async () => {
+    let saved = false;
+    mockFetch(({ url, method }) => {
+      if (url.endsWith('/antiforgery')) return { status: 200, body: { token: 'csrf' } };
+      if (url.includes('/schedules/next')) return { status: 200, body: { fires: [] } };
+      if (method === 'PUT') { saved = true; return { status: 409, body: { title: 'stale' } }; }
+      return { status: 200, body: { schedules: [saved ? { ...schedule, name: 'Renamed elsewhere', revision: 3 } : schedule], sources: ['email'], paused: null } };
+    });
+    showPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The latest copy is loaded; check it and try again.');
+    expect(screen.getByLabelText('Name')).toHaveValue('Renamed elsewhere');
+  });
+
+  it('shows who paused everything and resumes', async () => {
+    let paused = true;
+    const calls = mockFetch(({ url, method }) => {
+      if (url.endsWith('/antiforgery')) return { status: 200, body: { token: 'csrf' } };
+      if (method === 'POST') { paused = false; return { status: 200, body: { paused: false } }; }
+      return { status: 200, body: { schedules: [{ ...schedule, nextFires: [] }], sources: ['email'], paused: paused ? { at: '2026-12-23T09:00:00Z', by: 'lead' } : null } };
+    });
+    showPage();
+
+    expect(await screen.findByText(/by lead. Nothing runs on its own/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pause all' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume all' }));
+
+    expect(await screen.findByText('Schedules resumed.')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.url).toContain('/schedules/resume-all');
+    expect(screen.getByRole('button', { name: 'Pause all' })).toBeEnabled();
   });
 });

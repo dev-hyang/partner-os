@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import type { ScheduleInput, SchedulesView } from '../api/scheduling';
+import { CHANGED, failed, type Status } from '../ui/StatusBanner';
 
 function message(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
+
+export type SaveResult = { kind: 'saved' } | { kind: 'stale'; latest: SchedulesView | null } | { kind: 'problem'; problem: string };
+
+const PAUSED: Status = { tone: 'ok', title: 'All schedules paused.', text: 'Audited. Nothing runs on its own until you choose Resume all.' };
+const RESUMED: Status = { tone: 'ok', title: 'Schedules resumed.', text: 'Audited. Fires that passed during the pause are not caught up.' };
 
 /**
  * The schedules page's data (PRD S1 §5.4): the list, and the calls that change it. Each change reloads the list,
@@ -14,34 +20,36 @@ export function useSchedules() {
   const [view, setView] = useState<SchedulesView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(() => api<SchedulesView>('/schedules').then(
-    (next) => { setView(next); setError(null); },
-    (e: unknown) => setError(message(e, 'Could not load the schedules.')),
+  const reload = useCallback((): Promise<SchedulesView | null> => api<SchedulesView>('/schedules').then(
+    (next) => { setView(next); setError(null); return next; },
+    (e: unknown) => { setError(message(e, 'Could not load the schedules.')); return null; },
   ), []);
 
   useEffect(() => { void reload(); }, [reload]);
 
-  /** Saves and reloads; returns the problem to show next to the form, or null when it saved. */
-  const save = useCallback(async (input: ScheduleInput, id?: string): Promise<string | null> => {
+  /** Saves and reloads. A conflict returns the newer list, for the form to load; a problem is shown in the form. */
+  const save = useCallback(async (input: ScheduleInput, id?: string): Promise<SaveResult> => {
     try {
       await (id ? api(`/schedules/${id}`, 'PUT', input) : api('/schedules', 'POST', input));
       await reload();
-      return null;
+      return { kind: 'saved' };
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) await reload();
-      return message(e, 'Saving failed.');
+      if (e instanceof ApiError && e.status === 409) return { kind: 'stale', latest: await reload() };
+      return { kind: 'problem', problem: message(e, 'Saving failed.') };
     }
   }, [reload]);
 
-  const pauseAll = useCallback(async (): Promise<string> => {
+  const setPaused = useCallback(async (paused: boolean): Promise<Status> => {
     try {
-      const result = await api<{ paused: number }>('/schedules/pause-all', 'POST', {});
+      await api(`/schedules/${paused ? 'pause-all' : 'resume-all'}`, 'POST', {});
       await reload();
-      return `Paused ${result.paused} schedule${result.paused === 1 ? '' : 's'}.`;
+      return paused ? PAUSED : RESUMED;
     } catch (e) {
-      return message(e, 'Pausing failed.');
+      if (!(e instanceof ApiError && e.status === 409)) return failed(e, 'That could not be changed.');
+      await reload();
+      return { ...CHANGED, title: 'Nothing changed.' };
     }
   }, [reload]);
 
-  return { view, error, reload, save, pauseAll };
+  return { view, error, reload, save, setPaused };
 }
