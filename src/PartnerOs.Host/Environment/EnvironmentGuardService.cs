@@ -26,8 +26,11 @@ internal sealed class EnvironmentGuardService(
             models = scope.ServiceProvider.GetService<IOutboundModels>()?.List() ?? [];
         }
 
+        // Work only: the demo refuses the source kind itself and must not create folders.
+        IReadOnlyList<string> readable = kind == InstanceKind.Work ? ReadableInboxFolders() : [];
+
         var approved = configuration.GetSection("Ai:ApprovedEndpoints").Get<string[]>() ?? [];
-        var violations = EnvironmentGuard.Violations(new GuardInput(environment, sources, seedFound, models, approved, ListenUrls()));
+        var violations = EnvironmentGuard.Violations(new GuardInput(environment, sources, seedFound, models, approved, ListenUrls(), readable));
         if (violations.Count > 0)
         {
             throw new EnvironmentGuardException(string.Join(" ", violations));
@@ -46,6 +49,12 @@ internal sealed class EnvironmentGuardService(
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private IReadOnlyList<string> ReadableInboxFolders()
+    {
+        using var scope = scopes.CreateScope();
+        return scope.ServiceProvider.GetService<IInboxStatus>()?.FoldersOthersCanRead() ?? [];
+    }
 
     private async Task<bool> ProbeFixtureSeedAsync(CancellationToken cancellationToken)
     {

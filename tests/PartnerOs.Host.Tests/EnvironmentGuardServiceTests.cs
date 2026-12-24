@@ -46,14 +46,34 @@ public sealed class EnvironmentGuardServiceTests
         Assert.Equal(InstanceKind.Demo, service.Instance);
     }
 
-    private static EnvironmentGuardService NewService(Dictionary<string, string?> settings, bool seedFound)
+    [Theory]
+    [InlineData("work", true)]
+    [InlineData("demo", false)]
+    public async Task Only_work_checks_who_can_read_the_inbox(string instance, bool refused)
+    {
+        var service = NewService(new() { [EnvironmentGuard.VariableName] = instance }, seedFound: false, readableFolder: "/inbox/email");
+
+        var error = await Record.ExceptionAsync(() => service.StartAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(refused, error is EnvironmentGuardException);
+    }
+
+    private static EnvironmentGuardService NewService(Dictionary<string, string?> settings, bool seedFound, string? readableFolder = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection()
             .AddScoped<IIntakeSeedProbe>(_ => new SeedProbe(seedFound))
+            .AddSingleton<IInboxStatus>(new Inbox(readableFolder is null ? [] : [readableFolder]))
             .BuildServiceProvider();
         return new EnvironmentGuardService(
             configuration, services.GetRequiredService<IServiceScopeFactory>(), NullLogger<EnvironmentGuardService>.Instance);
+    }
+
+    private sealed class Inbox(IReadOnlyList<string> readable) : IInboxStatus
+    {
+        public IReadOnlyList<string> FoldersOthersCanRead() => readable;
+
+        public IReadOnlyList<MissedExport> MissedExports() => [];
     }
 
     private sealed class SeedProbe(bool found) : IIntakeSeedProbe

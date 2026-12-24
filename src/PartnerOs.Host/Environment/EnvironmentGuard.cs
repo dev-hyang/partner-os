@@ -17,12 +17,13 @@ internal sealed record GuardInput(
     bool FixtureSeedFound,
     IReadOnlyList<OutboundModel>? Models = null,
     IReadOnlyList<string>? ApprovedEndpoints = null,
-    IReadOnlyList<string>? ListenUrls = null);
+    IReadOnlyList<string>? ListenUrls = null,
+    IReadOnlyList<string>? ReadableInboxFolders = null);
 
 /// <summary>
 /// The PARTNEROS_ENV guard (ADR-0011 §5): demo runs on fixtures only, and work never sees the fixture seed. In work,
 /// every model endpoint off the device must be behind the redaction layer and on the instance's approved list
-/// (ADR-0016, ADR-0018 §1).
+/// (ADR-0016, ADR-0018 §1), and no one else may read the connector bridge's inbox (ADR-0022 §5).
 /// Pure function so every rule is unit-tested; <see cref="EnvironmentGuardService"/> feeds it at startup.
 /// </summary>
 internal static class EnvironmentGuard
@@ -84,6 +85,8 @@ internal static class EnvironmentGuard
             violations.Add("work database contains fixture (demo seed) signals.");
         }
 
+        violations.AddRange((input.ReadableInboxFolders ?? []).Select(folder =>
+            $"other users can read the inbox folder '{folder}'; remove their access."));
         violations.AddRange(OutboundViolations(input));
         return violations;
     }

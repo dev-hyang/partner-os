@@ -36,6 +36,23 @@ public sealed class EnvironmentGuardTests
     }
 
     [Fact]
+    public void Only_work_accepts_a_drop_folder_source()
+    {
+        ConfiguredSource[] sources = [new("email", "drop-folder")];
+
+        Assert.Empty(EnvironmentGuard.Violations(new GuardInput("work", sources, false)));
+        Assert.Contains("email", Assert.Single(EnvironmentGuard.Violations(new GuardInput("demo", sources, false))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Work_refuses_to_start_when_others_can_read_the_inbox()
+    {
+        var violations = EnvironmentGuard.Violations(new GuardInput("work", [], false, ReadableInboxFolders: ["C:/inbox/email"]));
+
+        Assert.Contains("C:/inbox/email", Assert.Single(violations), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Work_with_a_fixture_source_refuses_to_start()
     {
         Assert.Single(EnvironmentGuard.Violations(new GuardInput("work", [Fixture, Mcp], false)));
