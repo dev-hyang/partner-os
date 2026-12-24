@@ -1,13 +1,13 @@
 # Partner OS · Status
 
-> Updated **2026-12-24** by the S1 build session · Current: **S1 week 5: the lead decided the pilot (CR-012, CR-013). The parts that need no real source are built; the four real sources wait for ADR-0022 (see Blocked).** **Week 4 done: all six Settings tabs (General, Schedules and the source switch are editable; Members, Agents and Policy are read-only in S1); tuning tried and not shipped, so prompt `s1-classify-v5` stays.** Before that, week 3: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); needs_human meets all three PRD §4 targets on holdout with the `check` second call (kept, ADR-0015 §7), so the needs_human filter may be demoed; ADR-0008 §2 lexical channel built; redaction masks names inside tokens (ADR-0018 §3); **review queue with its actions built (ADR-0019)**; eval judges real models on the median of 3 runs (ADR-0007 §4); prompt `s1-classify-v5` passes it (holdout dedupe F1 0.957, dev 0.933, median of 3) after G10 folded into G3; corrections and batch accept built (batch accept off for qwen: rule not met); **schedules page and run log UI built**; **red-team cases done**: 12 golden injection cases, ADR-0006 rules flag all 12 (enforced gate), they pass on `qwen3.8-27b`; **90-day run retention built** (CR-001 implemented)
+> Updated **2026-12-24** by the S1 build session · Current: **S1 week 5: the lead decided the pilot (CR-012, CR-013). ADR-0022 is decided: a connector bridge first. The bridge's repository part is built; next is the export skill, with the lead.** **Week 4 done: all six Settings tabs (General, Schedules and the source switch are editable; Members, Agents and Policy are read-only in S1); tuning tried and not shipped, so prompt `s1-classify-v5` stays.** Before that, week 3: the scan runs the whole pipeline (ADR-0017 accepted; overlapping runs no longer triage a signal twice); ADR-0018 outbound redaction built (fail closed, leak gate 0 in CI); needs_human meets all three PRD §4 targets on holdout with the `check` second call (kept, ADR-0015 §7), so the needs_human filter may be demoed; ADR-0008 §2 lexical channel built; redaction masks names inside tokens (ADR-0018 §3); **review queue with its actions built (ADR-0019)**; eval judges real models on the median of 3 runs (ADR-0007 §4); prompt `s1-classify-v5` passes it (holdout dedupe F1 0.957, dev 0.933, median of 3) after G10 folded into G3; corrections and batch accept built (batch accept off for qwen: rule not met); **schedules page and run log UI built**; **red-team cases done**: 12 golden injection cases, ADR-0006 rules flag all 12 (enforced gate), they pass on `qwen3.8-27b`; **90-day run retention built** (CR-001 implemented)
 > Build sessions update this file at each milestone and whenever they hit a blocker. It should fit on one screen.
 
 ## Progress
 
 | Slice | Progress | State |
 |---|---|---|
-| **S1** Intake & Triage | ▓▓▓▓▓▓▓▓▓░ ~96% | Weeks 1–2 ✔. Week 3 ✔: pipeline in the scan, review queue, actions, corrections, batch accept, schedules and run log UI, red-team cases, run retention. Week 4 ✔: Settings tabs, tuning measured (no prompt change). Week 5: all S1 Settings tabs, instance banner, demo reset, README results, work backup ✔; pilot: `ai.json` in the host, advisory urgency and newest-first sort ✔, real sources left |
+| **S1** Intake & Triage | ▓▓▓▓▓▓▓▓▓░ ~96% | Weeks 1–2 ✔. Week 3 ✔: pipeline in the scan, review queue, actions, corrections, batch accept, schedules and run log UI, red-team cases, run retention. Week 4 ✔: Settings tabs, tuning measured (no prompt change). Week 5: all S1 Settings tabs, instance banner, demo reset, README results, work backup ✔; pilot: `ai.json` in the host, advisory urgency and newest-first sort ✔, connector bridge (inbox files, `DropFolderSource`) ✔; export skill and first real ingest left |
 | S4a Team Cadence | ░░░░░░░░░░ 0% | PRD + ADR ✔, starts after S1 |
 | S2 Ticket-to-Release | — | Not designed yet |
 | S3 Ops Loop | — | Not designed yet |
@@ -22,7 +22,7 @@
 | 2 | Ingest → filter → embed → classify → validate pipeline with traces; scheduler and run log backend; first eval run | ✔ (classify, validate and group run in the scan since 2026-12-16) |
 | 3 | Review queue UI; schedules page and run log UI; red-team cases | ✔ (run retention done 2026-12-22) |
 | 4 | Settings tabs and role-based UI; tuning on hold-out | ✔ six tabs; tuning measured on hold-out, no change shipped |
-| 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ◐ all ✔ except the pilot: real sources wait for ADR-0022 |
+| 5 | Remaining settings tabs; demo seed and reset; README results; then work-instance pilot | ◐ all ✔ except the pilot: bridge built (ADR-0022), export skill next |
 
 Week 1 skeleton: 5 modules with one schema each (ADR-0014), outbox (ADR-0013), `PARTNEROS_ENV` guard + `/health`, fixture adapter, `scripts/ci.ps1` (commit 2b59cd5).
 
@@ -79,7 +79,8 @@ Each line gives what is blocked → the ask → who → by when.
 
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
-| Real sources for the work pilot (CR-012): Jira, GitLab, Outlook, Teams | Accept or change ADR-0022 (Proposed). Then: a Jira token, a GitLab `read_api` token, one Graph sign-in, and whether the tenant allows `Mail.Read` and `Chat.Read` | Lead | Before the first adapter |
+| Export skill for the pilot (ADR-0022, CR-012) | Go-ahead to draft `/partner-export` and its read-only run settings; then review them and run it once per source | Lead | Before the first real ingest |
+| Work instance setup before the first real ingest | Classifier role, redaction lists, your own identities, a sign-in account, and the classifier's price (ADR-0016 §6) | Lead | Before the first real ingest |
 | Urgency calendar values (CR-013) | Answer the five questions in CR-013 | Lead | Before the pilot review |
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
@@ -113,7 +114,7 @@ Each line gives what is blocked → the ask → who → by when.
 - Watched: dependency recall (median 0.852; flag below 0.80) and holdout dedupe variance (one run in three at 0.526 on 2026-12-17).
 - Gap found while wiring (build item, no requirement change): the Host does not read the local `ai.json` yet, so a scan uses the committed catalog (fake models) unless an instance's `appsettings.<instance>.local.json` sets the `Ai` roles.
 - Optional, from the ADR-0017 review: in the run log, split a source's own new signals from backlog picked up; consider a lower `Triage:MaxPerCall` default (200 at about 1 s each adds 3+ minutes to a run).
-- Pilot (CR-012), once ADR-0022 is accepted: Jira, GitLab, Outlook, Teams, in that order; CR-013 starts after the first two. Before the first real scan: run `scripts/work-backup.sh`, set the work instance's classifier role, redaction lists, own identities and sign-in account, and add the classifier's price (ADR-0016 §6 condition, still missing).
+- Pilot (CR-012): export skill with the lead, one manual run per source, then the scheduled run. CR-013 starts after the first two sources. Before the first real ingest: run `scripts/work-backup.sh` and finish the work instance setup (see Blocked).
 - Fold in the laptop prototype's response patterns (2026-12-22) where a change touches a screen: one status banner per action with the next step, the 409 wording, Dismiss disabled until a reason, Correct says the model value becomes an eval example, disabled reasons as text, signal text as a plain quoted block. The phone prototype and "Mobile sync" wait for ADR-0021.
 - After S1: ADR-0021 mobile companion with an end-to-end-encrypted cloud inbox (accepted 4f117b5), demo first, then work. Option 3 (multi-user, sharing, assignment) stays pending until the lead promotes it.
 
@@ -122,7 +123,7 @@ Each line gives what is blocked → the ask → who → by when.
 | Open CRs | none |
 |---|---|
 | Implemented | CR-011 remaining S1 Settings tabs (a4deea0) · CR-003 demo and work instances (ff2b7f1 last) · CR-010 S1 scope of four Settings tabs (83ad402, 235e763) · CR-001 schedules and run log (0cb8c37: 90-day retention last) · CR-009 relative rate target + second-call trial (052f017; keep-or-drop with the lead) · CR-008 needs_human from rules + per-model threshold (9cb0341; targets not met on holdout, see Blocked) · CR-007 F1 gate (c74cc85: enforced when both models are real) |
-| Accepted, partly built | CR-012 work pilot (`ai.json` in the host, advisory urgency, newest-first sort; sources wait for ADR-0022) · CR-002 settings and roles (every S1 tab is built; General, Schedules, history and restore: 12c43d3, 6e3ef31; Members, Sources, Agents, Policy: 83ad402) |
+| Accepted, partly built | CR-012 work pilot (`ai.json` in the host, advisory urgency, newest-first sort; bridge built, export skill next) · CR-002 settings and roles (every S1 tab is built; General, Schedules, history and restore: 12c43d3, 6e3ef31; Members, Sources, Agents, Policy: 83ad402) |
 | Accepted, not built | CR-013 urgency from deadlines and the sprint calendar (after the first two sources) · CR-004 Notion importer · CR-005 S4 |
 
 Index: [docs/changes](docs/changes/README.md)

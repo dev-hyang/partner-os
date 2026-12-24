@@ -71,6 +71,7 @@ Layout: `src/PartnerOs.Host` (API + workers), `src/Modules/*` (one project and o
 - [PRD – S4 Team Cadence & Reports](docs/prd/S4-cadence-reports.md)
 - [ADR index](docs/adr/README.md)
 - [Evaluation: S1 golden set](eval/README.md)
+- [Inbox file format (connector bridge)](docs/inbox/README.md)
 - [Migration plan: legacy Notion queue → work instance](docs/migration/legacy-notion-queue.md)
 
 ## Instances
