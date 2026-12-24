@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using PartnerOs.Access.Contracts;
+using PartnerOs.Intake.Contracts;
 using PartnerOs.Scheduling.Domain;
 using PartnerOs.Scheduling.Persistence;
 using PartnerOs.Scheduling.Runs;
@@ -12,7 +14,8 @@ namespace PartnerOs.Scheduling.Api;
 /// the executor: counts, cost, codes and redacted errors. Nothing here is model output, so there is nothing to
 /// re-identify (ADR-0019 cond. 3), and no signal text exists to leak (ADR-0009 §6).
 /// </summary>
-internal sealed class RunReader(SchedulingDbContext db, RunCancellation cancellations)
+internal sealed class RunReader(
+    SchedulingDbContext db, RunCancellation cancellations, IInboxStatus inbox, IWorkspaceSettings settings)
 {
     public const int PageSize = 50;
 
@@ -54,14 +57,27 @@ internal sealed class RunReader(SchedulingDbContext db, RunCancellation cancella
             run.ScheduleRevision);
     }
 
-    /// <summary>Failed or partial runs nobody acknowledged: the queue page's banner (US-8).</summary>
+    /// <summary>The queue page's banner: failed or partial runs nobody acknowledged (US-8), and exports that stopped (ADR-0022).</summary>
     public async Task<BannerView> BannerAsync(Guid workspaceId, CancellationToken ct)
     {
         var open = db.Runs.AsNoTracking().Where(r => r.WorkspaceId == workspaceId && r.AcknowledgedAt == null
             && (r.Status == ScanRunStatus.Failed || r.Status == ScanRunStatus.Partial));
         var count = await open.CountAsync(ct).ConfigureAwait(false);
         var latest = await open.OrderByDescending(r => r.StartedAt).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        return new BannerView(count, latest is null ? null : (await ItemsAsync(workspaceId, [latest], ct).ConfigureAwait(false))[0]);
+        return new BannerView(count, latest is null ? null : (await ItemsAsync(workspaceId, [latest], ct).ConfigureAwait(false))[0],
+            await MissedExportsAsync(workspaceId, ct).ConfigureAwait(false));
+    }
+
+    private async Task<IReadOnlyList<MissedExport>> MissedExportsAsync(Guid workspaceId, CancellationToken ct)
+    {
+        var missed = inbox.MissedExports();
+        if (missed.Count == 0)
+        {
+            return missed;
+        }
+
+        var off = await settings.TurnedOffSourcesAsync(workspaceId, ct).ConfigureAwait(false);
+        return missed.Where(m => !off.Contains(m.Source)).ToList();
     }
 
     public static string Snake<TEnum>(TEnum value)

@@ -5,9 +5,10 @@ import type { Banner } from '../api/scheduling';
 import { blockedReason } from '../auth/blocked';
 import { useSession } from '../auth/session';
 import { local } from './format';
+import { MissedExports } from './MissedExports';
 import { useRunControls } from './useRunControls';
 
-/** The queue page's banner for failed or partial runs, until someone acknowledges them (PRD S1 US-8). */
+/** The queue page's banners: exports that stopped, and failed or partial runs until someone acknowledges them (PRD S1 US-8). */
 export function RunBanner() {
   const session = useSession();
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -16,18 +17,22 @@ export function RunBanner() {
   const controls = useRunControls(() => void reload());
   const blocked = blockedReason(session, 'scans.run');
   const latest = banner?.latest;
-  if (!latest) return null;
+  const missed = <MissedExports missed={banner?.missedExports ?? []} />;
+  if (!latest) return missed;
 
   return (
-    <div role="alert" className="banner">
-      <p>
-        <span aria-hidden="true">✕ </span>
-        {banner.count === 1 ? 'A scan' : `${banner.count} scans`} did not finish cleanly. Latest: {latest.status} at {local(latest.startedAt)}.{' '}
-        <Link to={`/runs/${latest.id}`}>Open the run</Link>
-      </p>
-      <button type="button" className="secondary" disabled={controls.busy || blocked !== null}
-        title={blocked ?? undefined} onClick={() => void controls.run(latest.id, 'acknowledge')}>Acknowledge latest</button>
-      {blocked && <span className="meta"> Acknowledge unavailable: {blocked}.</span>}
-    </div>
+    <>
+      {missed}
+      <div role="alert" className="banner">
+        <p>
+          <span aria-hidden="true">✕ </span>
+          {banner.count === 1 ? 'A scan' : `${banner.count} scans`} did not finish cleanly. Latest: {latest.status} at {local(latest.startedAt)}.{' '}
+          <Link to={`/runs/${latest.id}`}>Open the run</Link>
+        </p>
+        <button type="button" className="secondary" disabled={controls.busy || blocked !== null}
+          title={blocked ?? undefined} onClick={() => void controls.run(latest.id, 'acknowledge')}>Acknowledge latest</button>
+        {blocked && <span className="meta"> Acknowledge unavailable: {blocked}.</span>}
+      </div>
+    </>
   );
 }

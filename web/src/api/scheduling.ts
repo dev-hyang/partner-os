@@ -100,7 +100,15 @@ export interface RunDetail {
   scheduleRevision: number | null;
 }
 
+/** A source fed by the connector export whose last two exports did not run (ADR-0022). */
+export interface MissedExport {
+  source: string;
+  /** Null when no export has ever been seen. */
+  lastExportAt: string | null;
+}
+
 export interface Banner {
   count: number;
   latest: RunItem | null;
+  missedExports: MissedExport[];
 }

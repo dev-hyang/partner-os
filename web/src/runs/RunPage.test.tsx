@@ -57,7 +57,7 @@ describe('Run log (PRD S1 §5.4, US-8)', () => {
     mockFetch(({ url }) => {
       if (url.endsWith('/antiforgery')) return { status: 200, body: { token: 't' } };
       if (url.endsWith('/acknowledge')) { acknowledged = true; return { status: 200, body: {} }; }
-      if (url.endsWith('/runs/banner')) return { status: 200, body: acknowledged ? { count: 0, latest: null } : { count: 2, latest: run } };
+      if (url.endsWith('/runs/banner')) return { status: 200, body: acknowledged ? { count: 0, latest: null, missedExports: [] } : { count: 2, latest: run, missedExports: [] } };
       return undefined;
     });
     render(<SessionContext.Provider value={session(member)}><MemoryRouter><RunBanner /></MemoryRouter></SessionContext.Provider>);
@@ -66,6 +66,17 @@ describe('Run log (PRD S1 §5.4, US-8)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Acknowledge latest' }));
     await screen.findByText((_, el) => el?.tagName === 'BODY' && !el.textContent?.includes('did not finish'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('warns when the export of a source stopped, with nothing to acknowledge', async () => {
+    const missedExports = [{ source: 'chat', lastExportAt: null }, { source: 'email', lastExportAt: '2026-12-14T09:00:00Z' }];
+    mockFetch(({ url }) => (url.endsWith('/runs/banner') ? { status: 200, body: { count: 0, latest: null, missedExports } } : undefined));
+    render(<SessionContext.Provider value={session(member)}><MemoryRouter><RunBanner /></MemoryRouter></SessionContext.Provider>);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('chat (never exported), email (last');
+    expect(alert).toHaveTextContent('Check that the export task ran');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('says a run removed by retention is gone instead of a bare Not Found', async () => {

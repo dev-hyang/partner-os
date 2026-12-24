@@ -1,3 +1,5 @@
+using PartnerOs.Intake.Contracts;
+
 namespace PartnerOs.Scheduling.Api;
 
 // Shapes of /api/v1/schedules and /api/v1/runs (PRD S1 §5.4). Durations are whole minutes; times are UTC.
@@ -46,6 +48,7 @@ internal sealed record RunDetail(
     RunItem Run, IReadOnlyList<RunSourceView> Sources, IReadOnlyList<RunEventView> Events, bool CanRetry, bool CanCancel, int? ScheduleRevision);
 
 /// <param name="Count">Failed or partial runs nobody has acknowledged yet (PRD S1 US-8).</param>
-internal sealed record BannerView(int Count, RunItem? Latest);
+/// <param name="MissedExports">Bridge sources that are on and whose export missed two intervals (ADR-0022).</param>
+internal sealed record BannerView(int Count, RunItem? Latest, IReadOnlyList<MissedExport> MissedExports);
 
 internal sealed record Caller(Guid WorkspaceId, string UserId, string? TraceId);
