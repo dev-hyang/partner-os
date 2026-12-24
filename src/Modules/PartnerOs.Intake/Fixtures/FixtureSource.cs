@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using PartnerOs.Intake.Contracts;
+using PartnerOs.Intake.Mapping;
 using PartnerOs.SharedKernel;
 
 namespace PartnerOs.Intake.Fixtures;
@@ -11,6 +12,8 @@ namespace PartnerOs.Intake.Fixtures;
 /// </summary>
 internal sealed class FixtureSource(string source, string filePath, IClock clock, int pageSize = 50) : ISignalSource
 {
+    public const string FixtureVersion = "1";
+
     public string Source { get; } = source;
 
     public string Origin => SignalOrigins.Fixture;
@@ -43,8 +46,14 @@ internal sealed class FixtureSource(string source, string filePath, IClock clock
 
         var fetchedAt = clock.UtcNow;
         return root.GetProperty("items").EnumerateArray()
-            .Select(item => FixtureMapper.Map(Source, item, fetchedAt))
+            .Select(item => SourceItemMapper.Map(Source, item, Provenance(item, fetchedAt)))
             .ToList();
+    }
+
+    private SourceProvenance Provenance(JsonElement item, DateTimeOffset fetchedAt)
+    {
+        var id = item.GetProperty("id").GetString() ?? string.Empty;
+        return new SourceProvenance(Source, id, FixtureVersion, new Uri($"fixture://{Source}/{id}"), fetchedAt, SignalOrigins.Fixture);
     }
 
     private static int ParseCursor(string? cursor, int count)

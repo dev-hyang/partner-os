@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "source": "email",
+  "id": "msg-1001",
+  "version": "2026-12-14T09:05:00Z",
+  "url": "https://mail.example.com/messages/msg-1001",
+  "threadId": "conv-77",
+  "from": "lena.park@contoso.example.com",
+  "to": [
+    "jordan.lee@fabrikam.example.com"
+  ],
+  "receivedAt": "2026-12-14T09:05:00Z",
+  "subject": "Settlement report is missing yesterday's refunds",
+  "body": "Hi Jordan,\n\nThe settlement report for 13 December has no refunds. Can you check before Friday?\n\nThanks,\nLena",
+  "headers": {
+    "Precedence": "normal"
+  }
+}

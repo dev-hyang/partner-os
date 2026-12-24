@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "source": "tracker",
+  "id": "INT-140-c3",
+  "version": "2026-12-14T11:00:00Z",
+  "url": "https://tracker.example.com/browse/INT-140",
+  "event": "comment_added",
+  "issue": {
+    "key": "INT-140",
+    "summary": "Refund events are processed late",
+    "type": "bug",
+    "priority": "High"
+  },
+  "author": "priya.n",
+  "isBot": false,
+  "created": "2026-12-14T11:00:00Z",
+  "body": "Jordan, can you confirm the retry limit for refund events?"
+}

@@ -41,6 +41,15 @@ public sealed record SourceScanResult(
 /// <param name="Breakdown">Counts per rule code, for example {"bot_author": 3}. Keys are codes, not text.</param>
 public sealed record ScanStepReport(string Step, int Items, IReadOnlyDictionary<string, int> Breakdown);
 
+/// <summary>Codes in the poll step's breakdown that the run log words specially (ADR-0022 §5).</summary>
+public static class PollCodes
+{
+    public const string NoNewFiles = "no_new_files";
+    public const string Rejected = "rejected";
+    public const string Busy = "busy";
+    public const string NotCleared = "not_cleared";
+}
+
 /// <summary>Pipeline step names shared by Intake and the run log (PRD S1 §5.4).</summary>
 public static class ScanSteps
 {

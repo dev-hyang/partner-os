@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "source": "chat",
+  "id": "m-2001",
+  "version": "2026-12-14T10:12:30Z",
+  "url": "https://chat.example.com/teams/integrations/m-2001",
+  "channel": "#integrations-oncall",
+  "threadId": "t-9001",
+  "user": "sam.ortiz",
+  "ts": "2026-12-14T18:12:30+08:00",
+  "mentions": [
+    "jordan.lee"
+  ],
+  "isBot": false,
+  "text": "@jordan.lee refund events are piling up in card-sync again, can you look today?"
+}

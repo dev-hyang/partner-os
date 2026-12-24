@@ -30,6 +30,8 @@ internal static class RepoPaths
 {
     public static string Sources { get; } = Path.Combine(FindRoot(), "eval", "scenarios", "s1", "sources");
 
+    public static string Inbox { get; } = Path.Combine(FindRoot(), "docs", "inbox");
+
     public static string Catalog { get; } = Path.Combine(FindRoot(), "eval", "scenarios", "s1", "catalog.json");
 
     private static string FindRoot()

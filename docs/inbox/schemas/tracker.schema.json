@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Partner OS inbox file: tracker",
+  "description": "One issue event or comment, fields copied as the connector returns them (ADR-0022 §2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "source",
+    "id",
+    "version",
+    "url",
+    "issue",
+    "author",
+    "created",
+    "body"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "source": {
+      "type": "string",
+      "const": "tracker"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The item's id in the source system."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Changes when the item changes: its version or updated time. The same id and version is stored once."
+    },
+    "url": {
+      "type": "string",
+      "format": "http-url",
+      "maxLength": 2000,
+      "description": "Link to the item in the source system."
+    },
+    "event": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "summary"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "summary": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "priority": {
+          "type": "string",
+          "maxLength": 100
+        }
+      }
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "isBot": {
+      "type": "boolean",
+      "description": "True when the source marks the author as a bot or app."
+    },
+    "created": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 with an offset, for example 2026-12-09T13:20:00Z."
+    },
+    "body": {
+      "type": "string"
+    }
+  }
+}

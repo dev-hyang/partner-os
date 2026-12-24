@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Partner OS inbox file: email",
+  "description": "One mail message, fields copied as the connector returns them (ADR-0022 §2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "source",
+    "id",
+    "version",
+    "url",
+    "threadId",
+    "from",
+    "receivedAt",
+    "subject",
+    "body"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "source": {
+      "type": "string",
+      "const": "email"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The item's id in the source system."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Changes when the item changes: its version or updated time. The same id and version is stored once."
+    },
+    "url": {
+      "type": "string",
+      "format": "http-url",
+      "maxLength": 2000,
+      "description": "Link to the item in the source system."
+    },
+    "threadId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "from": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "to": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Recipient addresses."
+    },
+    "receivedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 with an offset, for example 2026-12-09T13:20:00Z."
+    },
+    "subject": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "headers": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Only the mail headers the noise filter reads, spelled exactly like this.",
+      "properties": {
+        "Auto-Submitted": {
+          "type": "string"
+        },
+        "List-Id": {
+          "type": "string"
+        },
+        "List-Unsubscribe": {
+          "type": "string"
+        },
+        "Precedence": {
+          "type": "string"
+        },
+        "X-Autoreply": {
+          "type": "string"
+        },
+        "X-Autorespond": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

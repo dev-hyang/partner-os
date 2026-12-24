@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using PartnerOs.Intake.Contracts;
 using PartnerOs.Intake.Filtering;
 using PartnerOs.Intake.Fixtures;
+using PartnerOs.Intake.Inbox;
 using PartnerOs.Intake.Matching;
 using PartnerOs.Intake.Persistence;
 using PartnerOs.Intake.Pipeline;
@@ -28,7 +29,11 @@ public static class IntakeModule
 
         // Bound lazily: sources are built from the final configuration when first resolved.
         services.Configure<IntakeOptions>(configuration.GetSection(IntakeOptions.SectionName));
+        services.AddOptions<BridgeOptions>().Bind(configuration.GetSection(BridgeOptions.SectionName))
+            .Validate(o => o.IsValid, "Sources:Bridge needs an InboxPath, KeepIngestedDays from 0 to 365 and an ExportInterval from 1 minute to 30 days.")
+            .ValidateOnStart();
         services.AddSingleton<SignalSourceRegistry>();
+        services.AddSingleton<IInboxStatus, InboxStatus>();
 
         services.AddSingleton(p => new SignalFilter(p.GetRequiredService<IOptions<IntakeOptions>>().Value.SelfIdentities));
         services.AddSingleton(p => new SimilarityMatcher(p.GetRequiredService<IOptions<IntakeOptions>>().Value.Matching));

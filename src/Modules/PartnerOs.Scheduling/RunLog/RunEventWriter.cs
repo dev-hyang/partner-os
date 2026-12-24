@@ -36,6 +36,12 @@ internal sealed partial class RunEventWriter(SchedulingDbContext db, IClock cloc
     public void StepCompleted(ScanRun run, string source, ScanStepReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
+        if (report.Breakdown.GetValueOrDefault(PollCodes.NoNewFiles) > 0)
+        {
+            Add(run, RunEventLevel.Info, ToStep(report.Step), source, Invariant($"{Code(report.Step)}: no new files."));
+            return;
+        }
+
         var message = new StringBuilder(Invariant($"{Code(report.Step)}: {report.Items} item(s)"));
         var parts = report.Breakdown
             .Where(kv => kv.Value > 0)
@@ -48,7 +54,8 @@ internal sealed partial class RunEventWriter(SchedulingDbContext db, IClock cloc
             message.Append(" (").AppendJoin(", ", parts).Append(')');
         }
 
-        Add(run, RunEventLevel.Info, ToStep(report.Step), source, message.Append('.').ToString());
+        var needsLook = report.Breakdown.GetValueOrDefault(PollCodes.Rejected) + report.Breakdown.GetValueOrDefault(PollCodes.NotCleared) > 0;
+        Add(run, needsLook ? RunEventLevel.Warn : RunEventLevel.Info, ToStep(report.Step), source, message.Append('.').ToString());
     }
 
     /// <summary>The classify and group steps of one source (ADR-0017 §4): counts, error types and the budget stop.</summary>

@@ -15,6 +15,10 @@
     <ProjectReference Include="..\..\PartnerOs.Persistence\PartnerOs.Persistence.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The published inbox contract is also what the code checks files against (ADR-0022). -->
+    <EmbeddedResource Include="..\..\..\docs\inbox\schemas\*.schema.json" LogicalName="inbox.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="PartnerOs.Intake.Tests" />
     <InternalsVisibleTo Include="PartnerOs.IntegrationTests" />
     <!-- The eval runner (ADR-0007 §3) runs the same pipeline code against the fixtures. -->

@@ -2,6 +2,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using PartnerOs.Intake.Fixtures;
+using PartnerOs.Intake.Inbox;
 
 namespace PartnerOs.Intake.Tests;
 
@@ -19,7 +20,7 @@ public sealed class SignalSourceRegistryTests
                 new SourceOptions { Name = "mail-real", Kind = "mcp" },
             ],
         });
-        var registry = new SignalSourceRegistry(options, new TestHost(RepoPaths.Root), new FakeClock(DateTimeOffset.UnixEpoch));
+        var registry = new SignalSourceRegistry(options, Options.Create(new BridgeOptions()), new TestHost(RepoPaths.Root), new FakeClock(DateTimeOffset.UnixEpoch));
 
         var source = Assert.Single(registry.Sources);
         var page = await source.PollAsync(null, TestContext.Current.CancellationToken);

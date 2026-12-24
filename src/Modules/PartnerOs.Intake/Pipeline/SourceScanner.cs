@@ -35,7 +35,8 @@ internal sealed class SourceScanner(
         var poll = await SourcePoller.PollAllAsync(source, cursorBefore, MaxPages, cancellationToken).ConfigureAwait(false);
 
         var fresh = await ExcludeStoredAsync(request.WorkspaceId, poll.Signals, cancellationToken).ConfigureAwait(false);
-        var (inWindow, outside) = ApplyLookBack(fresh, cursorBefore, request.LookBack);
+        var (inWindow, outside) = ApplyLookBack(
+            fresh, cursorBefore, poll.Delivery is null ? request.LookBack : null);
 
         var index = new PgvectorCandidateIndex(db, request.WorkspaceId, processor.ModelId);
         var items = inWindow.Select(s => (Guid.CreateVersion7(), s)).ToList();
@@ -45,7 +46,9 @@ internal sealed class SourceScanner(
         cursor.Advance(poll.NextCursor ?? cursorBefore, clock.UtcNow);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return BuildResult(request.Source, cursorBefore, cursor.Cursor, poll, fresh.Count, outside, batch);
+        // Only now: a crash before the commit must leave the delivered items where they are (ADR-0022 §5).
+        var acknowledged = poll.Delivery is null ? null : ((IDeliveredSource)source).Acknowledge(poll.Delivery);
+        return BuildResult(request.Source, cursorBefore, cursor.Cursor, poll, fresh.Count, outside, batch, acknowledged);
     }
 
     private async Task<SourceCursor> LoadCursorAsync(SourceScanRequest request, CancellationToken cancellationToken)
@@ -124,7 +127,8 @@ internal sealed class SourceScanner(
     }
 
     private static SourceScanResult BuildResult(
-        string source, string? cursorBefore, string? cursorAfter, PollResult poll, int fresh, int outside, BatchResult batch)
+        string source, string? cursorBefore, string? cursorAfter, PollResult poll, int fresh, int outside, BatchResult batch,
+        IReadOnlyDictionary<string, int>? acknowledged)
     {
         var pollBreakdown = new Dictionary<string, int>(StringComparer.Ordinal)
         {
@@ -132,6 +136,11 @@ internal sealed class SourceScanner(
             ["unchanged"] = poll.Signals.Count - fresh,
             ["outside_lookback"] = outside,
         };
+        foreach (var (code, count) in acknowledged ?? new Dictionary<string, int>())
+        {
+            pollBreakdown[code] = count;
+        }
+
         var steps = new List<ScanStepReport>
         {
             new(ScanSteps.Poll, poll.Signals.Count, pollBreakdown),

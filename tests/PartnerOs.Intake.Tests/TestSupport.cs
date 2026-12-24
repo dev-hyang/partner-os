@@ -15,6 +15,8 @@ internal static class RepoPaths
 
     public static string Labels => Path.Combine(Root, "eval", "scenarios", "s1", "labels.json");
 
+    public static string Inbox => Path.Combine(Root, "docs", "inbox");
+
     public static string SourceFile(string source) => Path.Combine(Sources, $"{source}.json");
 
     private static string FindRoot()

@@ -41,7 +41,7 @@ public sealed class FixtureSourceTests
             Assert.True(signal.Untrusted);
             Assert.Equal(source, signal.Provenance.Source);
             Assert.Equal(SignalOrigins.Fixture, signal.Provenance.Origin);
-            Assert.Equal(FixtureMapper.FixtureVersion, signal.Provenance.Version);
+            Assert.Equal(FixtureSource.FixtureVersion, signal.Provenance.Version);
             Assert.Equal(new Uri($"fixture://{source}/{signal.Provenance.SourceId}"), signal.Provenance.Url);
             Assert.Equal(Now, signal.Provenance.FetchedAt);
             Assert.False(string.IsNullOrWhiteSpace(signal.Author));

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "source": "mr",
+  "id": "note-3001",
+  "version": "2026-12-14T12:30:00Z",
+  "url": "https://git.example.com/core/order-api/-/merge_requests/1210#note_3001",
+  "project": "core/order-api",
+  "mrIid": 1210,
+  "kind": "note",
+  "author": "ravi.m",
+  "isBot": false,
+  "createdAt": "2026-12-14T12:30:00Z",
+  "body": "Could you review the refund retry change for INT-140?"
+}

@@ -4,7 +4,9 @@ using PartnerOs.SharedKernel;
 namespace PartnerOs.Intake.Pipeline;
 
 /// <param name="NextCursor">The cursor after the last page; null when the source returned none.</param>
-internal sealed record PollResult(IReadOnlyList<NormalizedSignal> Signals, string? NextCursor, int Pages);
+/// <param name="Delivery">What to acknowledge after the commit; null for a source that keeps its own items.</param>
+internal sealed record PollResult(
+    IReadOnlyList<NormalizedSignal> Signals, string? NextCursor, int Pages, SourceDelivery? Delivery = null);
 
 /// <summary>The poll step: reads pages from a source until it has nothing more after the cursor.</summary>
 internal static class SourcePoller
@@ -16,6 +18,13 @@ internal static class SourcePoller
         using var activity = PartnerOsTelemetry.Source.StartActivity("pipeline.poll");
         activity?.SetTag("partneros.source", source.Source);
 
+        if (source is IDeliveredSource delivered)
+        {
+            var delivery = await delivered.ReceiveAsync(cursor, cancellationToken).ConfigureAwait(false);
+            activity?.SetTag("partneros.fetched", delivery.Page.Signals.Count);
+            return new PollResult(delivery.Page.Signals, delivery.Page.NextCursor, 1, delivery);
+        }
+
         var signals = new List<NormalizedSignal>();
         var current = cursor;
         var pages = 0;
@@ -26,7 +35,7 @@ internal static class SourcePoller
             signals.AddRange(page.Signals);
 
             // Stop when the source has nothing new or the cursor does not move (guards against a stuck adapter).
-            if (page.Signals.Count == 0 || page.NextCursor is null || page.NextCursor == current)
+            if (page.Last || page.Signals.Count == 0 || page.NextCursor is null || page.NextCursor == current)
             {
                 current = page.NextCursor ?? current;
                 break;

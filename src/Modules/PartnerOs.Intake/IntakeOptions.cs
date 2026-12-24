@@ -20,10 +20,10 @@ internal sealed class SourceOptions
 {
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Adapter family: "fixture" or "mcp" (see SignalOrigins).</summary>
+    /// <summary>Adapter family: "fixture", "drop-folder" or "mcp" (see SignalOrigins).</summary>
     public string Kind { get; set; } = string.Empty;
 
-    /// <summary>Fixture file name, relative to <see cref="IntakeOptions.FixtureBasePath"/>.</summary>
+    /// <summary>Fixture file name, relative to <see cref="IntakeOptions.FixtureBasePath"/>. A drop-folder source uses its name as the folder.</summary>
     public string Path { get; set; } = string.Empty;
 
     public int PageSize { get; set; } = 50;

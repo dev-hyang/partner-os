@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Partner OS inbox file: chat",
+  "description": "One chat message, fields copied as the connector returns them (ADR-0022 §2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "source",
+    "id",
+    "version",
+    "url",
+    "channel",
+    "threadId",
+    "user",
+    "ts",
+    "text"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "source": {
+      "type": "string",
+      "const": "chat"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The item's id in the source system."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Changes when the item changes: its version or updated time. The same id and version is stored once."
+    },
+    "url": {
+      "type": "string",
+      "format": "http-url",
+      "maxLength": 2000,
+      "description": "Link to the item in the source system."
+    },
+    "channel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "description": "Channel or chat name; the title in the queue."
+    },
+    "threadId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "user": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 with an offset, for example 2026-12-09T13:20:00Z."
+    },
+    "mentions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Handles the message mentions."
+    },
+    "isBot": {
+      "type": "boolean",
+      "description": "True when the source marks the author as a bot or app."
+    },
+    "text": {
+      "type": "string"
+    }
+  }
+}
