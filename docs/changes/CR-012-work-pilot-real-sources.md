@@ -51,3 +51,9 @@ Accepted by the lead on 2026-12-24:
 ## Implementation
 
 Build session S1, in the order of Change §2, then set this CR to Implemented with the commits.
+
+**Built 2026-12-24** (no dependency on ADR-0022):
+
+- §1: the endpoint is in the work instance's git-ignored `appsettings.work.local.json`.
+- §3: the host reads `ai.json` over `appsettings.json` and under the instance's own file, environment variables and the command line. `PARTNEROS_AI_SETTINGS` names another file, or `none` for the committed settings only (the tests use `none`).
+- §4: the queue and the candidate page label urgency "advisory". The queue offers "Sort by: Newest message", which orders by when the newest member message was received. "Last updated" would not work here, because a first scan updates every Candidate at once. Urgency stays the default order.
