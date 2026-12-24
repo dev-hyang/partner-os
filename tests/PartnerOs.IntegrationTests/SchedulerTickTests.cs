@@ -8,7 +8,10 @@ using PartnerOs.SharedKernel;
 
 namespace PartnerOs.IntegrationTests;
 
-/// <summary>Scheduler ticks against Postgres with a fake clock (ADR-0009 §2, PRD S1 US-7 and US-8).</summary>
+/// <summary>
+/// Scheduler ticks against Postgres with a fake clock (ADR-0009 §2, PRD S1 US-7 and US-8). A tick handles every schedule
+/// in the database, so a test that ticks has its own; on the shared one it would record fires for other tests' schedules.
+/// </summary>
 [Trait("Category", "Integration")]
 public sealed class SchedulerTickTests(PostgresFixture db)
 {
@@ -20,7 +23,7 @@ public sealed class SchedulerTickTests(PostgresFixture db)
     public async Task A_due_fire_queues_one_scheduled_run_and_the_next_tick_queues_nothing()
     {
         var clock = new MutableClock(Created);
-        await using var services = TestServices.BuildWithSources(db.ConnectionString, s => s.AddSingleton<IClock>(clock));
+        await using var services = TestServices.BuildWithSources(await db.CreateSeparateAsync(), s => s.AddSingleton<IClock>(clock));
         var schedule = await CreateScheduleAsync(services, Guid.NewGuid(), TimeSpan.FromHours(1));
 
         clock.UtcNow = new DateTimeOffset(2026, 12, 14, 10, 0, 20, TimeSpan.Zero);
@@ -36,7 +39,7 @@ public sealed class SchedulerTickTests(PostgresFixture db)
     public async Task After_downtime_missed_fires_are_recorded_and_exactly_one_catch_up_is_queued()
     {
         var clock = new MutableClock(Created);
-        await using var services = TestServices.BuildWithSources(db.ConnectionString, s => s.AddSingleton<IClock>(clock));
+        await using var services = TestServices.BuildWithSources(await db.CreateSeparateAsync(), s => s.AddSingleton<IClock>(clock));
         var workspace = Guid.NewGuid();
         var schedule = await CreateScheduleAsync(services, workspace, catchUpWindow: TimeSpan.FromHours(1));
 
@@ -73,7 +76,6 @@ public sealed class SchedulerTickTests(PostgresFixture db)
         return await scope.ServiceProvider.GetRequiredService<ScheduleTicker>().TickAsync(Ct);
     }
 
-    /// <summary>Other tests' schedules share the database, so only this schedule's runs are kept.</summary>
     private static List<RunParameters> Drain(ServiceProvider services, Guid scheduleId)
     {
         var queue = services.GetRequiredService<ScanQueue>();

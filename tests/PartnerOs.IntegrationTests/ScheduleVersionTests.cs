@@ -27,7 +27,9 @@ public sealed class ScheduleVersionTests(PostgresFixture db) : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ServiceProvider Services => built ??= TestServices.BuildWithSources(db.ConnectionString, s => s.AddSingleton<IClock>(clock));
+    private ServiceProvider Services => built ??= Build(db.ConnectionString);
+
+    private ServiceProvider Build(string connection) => TestServices.BuildWithSources(connection, s => s.AddSingleton<IClock>(clock));
 
     private Caller Lead => new(workspace, "lead", null);
 
@@ -172,6 +174,7 @@ public sealed class ScheduleVersionTests(PostgresFixture db) : IAsyncDisposable
     [Fact]
     public async Task Pause_all_stops_fires_without_a_version_and_paused_time_is_neither_missed_nor_caught_up()
     {
+        built = Build(await db.CreateSeparateAsync()); // A tick handles every schedule in the database, so not the shared one.
         var id = await CreateAsync("Hourly", "0 * * * *");
         await PauseAsync(true);
         Assert.Equal(CommandStatus.Refused, (await PauseAsync(true)).Status);
