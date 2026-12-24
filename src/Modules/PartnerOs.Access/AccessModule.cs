@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +50,9 @@ public static class AccessModule
         SettingsEndpoints.Map(api);
         return api;
     }
+
+    /// <summary>For the host's cookie options: ends a session whose account or membership is gone (cookie cleared, 401).</summary>
+    public static Task ValidateSessionAsync(CookieValidatePrincipalContext context) => SessionCheck.ValidateAsync(context);
 
     /// <summary>Prints a hash for <c>Auth:LocalAccount:PasswordHash</c>; the password itself is never stored.</summary>
     public static string HashPassword(string password) => LocalAccount.Hash(password);

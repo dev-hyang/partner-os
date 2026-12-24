@@ -27,6 +27,7 @@ export function session(capabilities: AccessDecision[] = me.capabilities): Sessi
   return {
     me: { userId: 'local', capabilities },
     loading: false,
+    ended: false,
     signIn: async () => {},
     signOut: async () => {},
     can: (name) => capabilities.some((c) => c.capability === name && c.allowed),

@@ -13,6 +13,15 @@ export class ApiError extends Error {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 let antiforgeryToken: string | null = null;
+let sessionLost: (() => void) | null = null;
+
+/** Calls the listener whenever a call answers 401: the session expired, or its account is gone (a demo reset). */
+export function onSessionLost(listener: () => void): () => void {
+  sessionLost = listener;
+  return () => {
+    sessionLost = null;
+  };
+}
 
 /** Fetches a fresh token. Call after sign-in and sign-out: the token is bound to who is signed in. */
 export async function refreshAntiforgery(): Promise<void> {
@@ -51,6 +60,10 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
+    if (response.status === 401) {
+      antiforgeryToken = null; // bound to the user who is no longer signed in
+      sessionLost?.();
+    }
     throw new ApiError(response.status, await problemTitle(response));
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T);

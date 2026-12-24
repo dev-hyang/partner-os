@@ -3,7 +3,7 @@ import { ApiError } from '../api/client';
 import { useSession } from './session';
 
 export function SignInPage() {
-  const { signIn } = useSession();
+  const { signIn, ended } = useSession();
   const [userId, setUserId] = useState('local');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +27,7 @@ export function SignInPage() {
     <main id="main" className="sign-in">
       <h1>Partner OS</h1>
       <p className="muted">Sign in to the review queue.</p>
+      {ended && !error && <p role="alert">Your session ended. Sign in again.</p>}
       <form onSubmit={submit} aria-describedby={error ? 'sign-in-error' : undefined}>
         <label htmlFor="user">User</label>
         <input id="user" autoComplete="username" value={userId} onChange={(e) => setUserId(e.target.value)} required />

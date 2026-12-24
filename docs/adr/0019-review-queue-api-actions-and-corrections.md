@@ -85,6 +85,7 @@ These override the decision above where they differ.
   - `POST /api/v1/candidates/batch-accept` with the token and a subset of its items. Anything outside the token, a missing or expired token, another user or more than 20 answers 400. Each item is re-checked on fresh data; a changed one is skipped with its reason. Audit action `candidate.batch_accept`.
   - Excluded: not open; any `needs_human` reason or unclassified member; a second-opinion disagreement; any injection value other than `none`; a duplicate or related relation to another Candidate's signal; a model grouping of several signals that no merge confirmed; confidence below the model's `BatchAcceptFrom` in the catalog. A model without that value qualifies nothing. The demo's fake model has 0.9; real models need a value measured with the eval.
 - **Refused calls (2026-12-17).** The capability filter records each 403 as an audit event through the Access outbox: action `access.denied`, decision `deny`, target the method and route pattern (never the path, so no ids or query values), and the capability and reason in `After`.
+- **Stale sessions (2026-12-23).** Every `/api` call checks that the cookie's account is still configured and still a member. If not (a demo reset, a removed member), the server clears the cookie and answers 401, with no `access.denied` row because there is no session to audit. The web app then shows sign-in with "Your session ended. Sign in again." A member who lacks a role still gets 403.
 - Migration `Corrections` (triage).
 
 ## Options considered

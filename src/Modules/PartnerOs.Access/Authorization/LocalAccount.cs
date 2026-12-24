@@ -27,10 +27,13 @@ internal sealed class LocalAccount(LocalAccountOptions options)
 
     public bool Configured => !string.IsNullOrWhiteSpace(options.PasswordHash);
 
+    /// <summary>True when this is the configured account; false for everyone when no hash is set.</summary>
+    public bool Is(string userId) => Configured && string.Equals(userId, options.UserId, StringComparison.Ordinal);
+
     /// <summary>True only for the configured user with the right password; false when no hash is set.</summary>
     public bool Verify(string userId, string password)
     {
-        if (!Configured || !string.Equals(userId, options.UserId, StringComparison.Ordinal) || string.IsNullOrEmpty(password))
+        if (!Is(userId) || string.IsNullOrEmpty(password))
         {
             return false;
         }

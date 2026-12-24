@@ -27,6 +27,7 @@ internal static class ApiSetup
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; // plain http on 127.0.0.1 only
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
+            options.Events.OnValidatePrincipal = AccessModule.ValidateSessionAsync;
             options.Events.OnRedirectToLogin = context => Status(context.Response, StatusCodes.Status401Unauthorized);
             options.Events.OnRedirectToAccessDenied = context => Status(context.Response, StatusCodes.Status403Forbidden);
         });

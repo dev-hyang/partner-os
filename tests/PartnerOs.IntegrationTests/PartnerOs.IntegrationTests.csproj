@@ -6,8 +6,11 @@
   <!-- Database tests (Category=Integration): Testcontainers, or a throwaway database on the demo server. -->
   <ItemGroup>
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <!-- StaleSessionTests runs the real host over HTTP. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\PartnerOs.Host\PartnerOs.Host.csproj" />
     <ProjectReference Include="..\..\src\Modules\PartnerOs.Intake\PartnerOs.Intake.csproj" />
     <ProjectReference Include="..\..\src\Modules\PartnerOs.Triage\PartnerOs.Triage.csproj" />
     <ProjectReference Include="..\..\src\Modules\PartnerOs.Scheduling\PartnerOs.Scheduling.csproj" />
