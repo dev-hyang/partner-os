@@ -1,6 +1,6 @@
-# ADR-0022: Real-source adapters for the work instance
+# ADR-0022: Real sources for the work instance through a connector bridge
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 - Deciders: Tech Lead
 - Related: ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0011, ADR-0018; CR-012
@@ -9,56 +9,62 @@
 
 The work-instance pilot needs real signals from all four kinds of source: email, chat, tracker and merge requests (CR-012). Today every source in the repository is a `FixtureSource`.
 
-ADR-0004 planned an `McpSource` that reuses the MCP servers the old `/partner` command uses. That assumption does not hold for a standalone app:
+ADR-0004 planned an `McpSource` that reuses the MCP servers the old `/partner` command uses. That only partly holds for a standalone app:
 
-- The Microsoft 365 and Atlassian connectors used by `/partner` are hosted by the Claude app and signed in there. A .NET process on the laptop cannot call them.
-- GitLab's MCP server and the systems' own REST APIs can be called directly with a personal token.
+- **Outlook, Teams and Jira:** the connectors `/partner` uses are hosted by the Claude app and signed in there. A .NET process on the laptop cannot call them.
+- **GitLab:** reached through a company-hosted MCP server that a .NET MCP client could call directly.
+- **Direct vendor APIs:** they need credentials the lead does not have today: a Jira API token, and a Microsoft Entra app registration for Graph. The Entra registration usually needs IT approval.
 
-ADR-0005 §3 also puts every real-source adapter outside the repository. Its reason is employer data and private configuration. A client for a vendor's public API contains neither, and keeping it out of the repository would leave it without CI.
+The connectors already work inside Claude Code, under the lead's company account, and `/partner` already reads all four systems that way.
 
 ## Decision
 
-1. **Code and configuration are split.**
-   - Adapters for vendors' public APIs (Jira Cloud REST, GitLab REST, Microsoft Graph) live in this repository. They are tested only against synthetic recorded payloads.
-   - Hosts, project keys, mailbox and channel scopes, and credentials live only in the work instance's local configuration. This amends ADR-0005 §3.
-   - The ADR-0005 §4 blocklist check keeps guarding the repository.
-2. **One adapter per system, each behind `ISignalSource`.** Each is read-only and maps fields only (ADR-0004 §4, ADR-0006). Each is a separate source with its own cursor and its own on/off switch (CR-010).
-
-| Source | API and auth | What it reads | Cursor |
-|---|---|---|---|
-| tracker | Jira Cloud REST v3. Personal API token, read only. | Issues where I am assignee, reporter or watcher, or that mention me, updated since the cursor; their comments | `updated` time plus issue key |
-| mr | GitLab REST v4. Personal access token with `read_api` only. | My to-do items (mentions, review requests, assignments) and the MRs and notes they point to | to-do id |
-| email | Microsoft Graph, delegated sign-in with the device-code flow. `Mail.Read` only. | Configured folders (default Inbox) since the cursor | Graph delta link |
-| chat | Microsoft Graph, delegated. `Chat.Read`, plus `ChannelMessage.Read.All` only for configured channels. | 1:1 and group chats, and configured channels, since the cursor | delta link or last-modified time per chat |
-
-3. **Credentials** are stored with Windows DPAPI (current user) under `%USERPROFILE%\.partner-os\work\secrets\`. They are never in the database, logs, audit, settings history or repository. Graph refresh tokens are kept the same way. The app refuses to start the work instance if a credential file is readable by other users.
-4. **Every call is an L0 read through the Tool Gateway** (ADR-0003). The host and scope must be in the work instance's `ApprovedEndpoints`. Anything else is refused at start.
-5. **The first scan of a new source** uses a short look-back (default 7 days) and a hard page limit, so a misconfigured scope cannot flood the queue.
-6. **Fallback if the tenant blocks Graph consent.** Email and chat then use a `DropFolderSource`: it reads JSON files in the fixture shape from a local folder, which the `/partner` command (or a manual export) writes using the connectors it already has. Jira and GitLab do not depend on this.
+1. **Bridge first.** A Claude Code skill, `/partner-export`, reads the four systems through the connectors the lead already has. It writes **one JSON file per item** in the fixture shape to a local inbox folder (default `%USERPROFILE%\.partner-os\work\inbox\<source>\`). partner-os reads that folder with a `DropFolderSource`, one per source kind. Each has its own cursor and its own on/off switch (CR-010).
+2. **The export copies; it does not interpret.**
+   - Fields are copied as the connector returns them: id, version or updated time, author, received time, subject or title, body, thread or issue key, and a link.
+   - There are no summaries, no rewording and no urgency guesses (ADR-0004 §4, ADR-0006).
+   - Its cursor (last item time or id per source) lives next to the inbox. A rerun is idempotent: same id and version, same file name.
+3. **The export runs read-only.**
+   - The scheduled run is `claude -p "/partner-export"`. It allows only the connectors' read tools and writes inside the inbox folder.
+   - Every send, post, comment, create, update or transition tool is denied in that run's settings, not only by the prompt. This matters because the content it reads is untrusted and could carry an instruction (ADR-0006).
+4. **Where the parts live.**
+   - The skill, its scopes and its schedule live in the lead's own Claude configuration, outside this repository (ADR-0005 §3).
+   - This repository holds `DropFolderSource`, the JSON schema of an inbox file, and synthetic sample files with contract tests. Neither part contains employer data.
+5. **The inbox on disk.**
+   - The folder is readable by the current user only, and the work instance refuses to start otherwise.
+   - After a file is ingested it is deleted. With `Sources:Bridge:KeepIngestedDays` set, it is moved to `processed\` for that many days instead.
+   - A file that fails the schema is moved to `rejected\` with a reason. It is counted in the run log and never half-ingested.
+6. **First scan.** The export's first run per source looks back 7 days with a hard item limit, so a wrong scope cannot flood the queue.
+7. **Direct adapters later, one source at a time,** when the credential exists. A source can move from the bridge to a direct adapter without changes elsewhere, because both implement `ISignalSource`.
+   - **GitLab:** an `McpSource` on the company GitLab MCP server.
+   - **Jira:** REST with a personal API token.
+   - **Outlook and Teams:** Graph, only if IT approves an app registration.
+   - **Credentials:** a direct adapter keeps its credential encrypted with Windows DPAPI under `%USERPROFILE%\.partner-os\work\secrets\`, and its host must be in `ApprovedEndpoints`.
 
 ## Options considered
 
 | Option | Pros | Cons |
 |---|---|---|
-| Direct vendor APIs, code in the repository (chosen) | CI-tested; no dependency on the Claude app; least privilege per source | Graph sign-in may need tenant consent |
-| `McpSource` through the Claude-hosted connectors | Reuses approved access | Not callable from a standalone app |
-| Drop folder only, fed by `/partner` | No new credentials at all | Depends on a Claude session running; slower; two moving parts |
-| Adapters in a private repository | Matches ADR-0005 §3 literally | No CI; the code holds no employer data anyway |
+| Connector bridge first (chosen) | No new credentials or IT approval; reuses access the lead already uses; about 2 days to build | Up to one schedule interval of delay; needs the laptop on and Claude Code signed in; content is read by the company's Claude on the way, as `/partner` already does |
+| Direct vendor APIs now | Lower delay; no second moving part | Blocked on a Jira token and an Entra app registration |
+| `McpSource` for every source | Matches ADR-0004 | Only GitLab's server is callable from the app |
 
 ## Consequences
 
 - Positive:
-  - All four sources can be built and tested now with synthetic payloads.
-  - Each source can be switched off on its own if it behaves oddly.
+  - The pilot can start as soon as the skill and `DropFolderSource` exist.
+  - All four sources arrive at once, and each can be switched off on its own.
 - Negative / accepted costs:
-  - The lead creates and rotates four credentials.
-  - Graph may need an app registration or admin consent. Until then, email and chat use the drop folder.
+  - Two moving parts: the schedule and the app.
+  - If the export stops, the run log shows the source as "no new files". The queue banner warns after 2 missed intervals.
+  - Raw company content sits briefly in a local folder before ingest.
 - Follow-ups:
-  - Recorded synthetic payloads per API, with contract tests.
-  - A `sources test` host command that signs in, reads one page and prints counts only.
+  - The JSON schema and synthetic samples per source, with contract tests.
+  - The export skill and its read-only settings, built with the lead.
+  - A Windows Task Scheduler entry, which the lead registers.
 
 ## How we will know it was wrong
 
-- The tenant blocks both Graph consent and the drop-folder export.
-- An adapter needs to interpret content to decide what to fetch.
-- Payload shapes drift faster than the recorded contracts catch.
+- The export cannot be kept read-only by settings.
+- The connectors cannot return the fields triage needs.
+- The delay or the export's cost per run is too high for the pilot. Then move the busiest source to a direct adapter first.

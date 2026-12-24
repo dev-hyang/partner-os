@@ -23,6 +23,6 @@
 | [0019](0019-review-queue-api-actions-and-corrections.md) | Review queue: REST API per module, Candidate actions in Triage, audit via the outbox, corrections as local eval feedback, web app in `web/` | Accepted with conditions |
 | [0020](0020-schedule-changes-as-settings-versions.md) | Schedule changes become Schedules-tab settings versions through an event to Access | Accepted with conditions |
 | [0021](0021-mobile-companion-e2e-encrypted-inbox.md) | Mobile companion: the laptop stays the engine; an end-to-end-encrypted cloud inbox per instance | Accepted (option 3 pending) |
-| [0022](0022-real-source-adapters-work-instance.md) | Real-source adapters for the work instance: vendor-API clients in the repo, configuration and credentials only on the laptop | Proposed |
+| [0022](0022-real-source-adapters-work-instance.md) | Real sources for the work instance through a connector bridge: Claude Code exports to a local inbox, partner-os reads it; direct adapters later | Accepted |
 
 Template: [0000-template.md](0000-template.md). A new ADR takes the next number and is added to this table.

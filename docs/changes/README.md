@@ -26,5 +26,5 @@ Status flow: Proposed → Accepted → Implemented, or Proposed → Rejected. A 
 | [CR-009](CR-009-recalibrate-needs-human-targets.md) | Recalibrate needs_human routing targets: rate relative to the gold share; scoped two-call trial for the missed kinds | S1 | Implemented (052f017) | 2026-12-16 | PRD S1 v0.7 §4 |
 | [CR-010](CR-010-s1-settings-tab-scope.md) | What the Members, Sources, Agents and Policy tabs do in S1; source switch at Maintainer | S1 | Implemented (235e763) | 2026-12-23 | PRD S1 v0.8 §5.6 |
 | [CR-011](CR-011-s1-remaining-settings-tabs.md) | What the Classification, Catalog, Notifications, Evaluation and Audit tabs do in S1 | S1 | Implemented (a4deea0) | 2026-12-23 | PRD S1 v0.9 §5.6 |
-| [CR-012](CR-012-work-pilot-real-sources.md) | Work pilot with all four real sources; gateway approved; the app reads `ai.json` | S1 | Accepted | 2026-12-24 | ADR-0022 |
+| [CR-012](CR-012-work-pilot-real-sources.md) | Work pilot with all four real sources; gateway approved; connector bridge first; the app reads `ai.json` | S1 | Accepted | 2026-12-24 | ADR-0022 |
 | [CR-013](CR-013-urgency-from-deadlines-and-sprint-calendar.md) | Urgency from deadlines, impact and the sprint calendar; learned from pilot samples first | S1 | Accepted (values after the pilot review) | 2026-12-24 | PRD S1 §5.2, §5.6 |

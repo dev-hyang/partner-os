@@ -19,9 +19,10 @@ Everything in S1 is built except the work-instance pilot. It was blocked on thre
 ## Change
 
 1. **Gateway approved.** The lead approved, on 2026-12-24, sending redacted company content to the classifier gateway. The gateway is added to the work instance's own `ApprovedEndpoints`. Per ADR-0018 its name is recorded there, not in this repository.
-2. **All four sources**, built as ADR-0022 describes: Jira (tracker), GitLab (MR), Outlook mail (email) and Teams (chat).
-   - Build order: Jira and GitLab first (personal tokens), then Outlook, then Teams (Graph sign-in).
-   - The pilot starts as soon as the first source works. Each later source is switched on when ready.
+2. **All four sources**, through the connector bridge of ADR-0022: Jira (tracker), GitLab (MR), Outlook mail (email) and Teams (chat).
+   - The lead's `/partner-export` Claude Code skill writes one JSON file per item to a local inbox, and partner-os reads it with `DropFolderSource`. No new tokens or app registrations are needed.
+   - Build order: `DropFolderSource` with the inbox schema and synthetic samples; then the export skill, built with the lead and run by hand once per source; then the scheduled run.
+   - The pilot starts when the first source's files ingest cleanly. Direct adapters replace the bridge later, one source at a time, when a credential exists (ADR-0022 §7). This was the lead's choice on 2026-12-24: "Yes, bridge first".
    - Every source has its own switch, so any one can be turned off at once if its results look wrong.
 3. **The app reads `%USERPROFILE%\.partner-os\ai.json`** with the same precedence as the eval. In the work instance, the start-up rules of ADR-0016 and ADR-0018 still apply.
 4. **Urgency is advisory during the pilot.** CR-013 defines how urgency is improved from real samples. Until then the queue shows urgency with "advisory", and a sort by recency is offered.
@@ -35,10 +36,10 @@ Everything in S1 is built except the work-instance pilot. It was blocked on thre
 | Area | Impact |
 |---|---|
 | PRD sections | none; §5.1 already lists the four sources |
-| ADRs | ADR-0022 (new, Proposed); amends ADR-0005 §3 and ADR-0004 §2 once accepted |
-| Code | four adapters, a credential store, `sources test`, `ai.json` loading in the host |
-| Schedule | about 1 to 1.5 weeks: Jira and GitLab about 2 days, Outlook and Teams about 3 days, plus Graph consent |
-| Lead actions | create a Jira API token and a GitLab token (`read_api`); sign in to Graph once with the device code; check whether the tenant allows `Mail.Read` and `Chat.Read` consent |
+| ADRs | ADR-0022 (Accepted 2026-12-24, bridge first); narrows ADR-0004 §2 for the work instance |
+| Code | `DropFolderSource`, the inbox JSON schema and samples, a "no new files" warning, `ai.json` loading in the host; outside the repo: the export skill and its read-only settings |
+| Schedule | about 2 days for the bridge; then the pilot |
+| Lead actions | try the export skill by hand once per source; register the Windows Task Scheduler entry; no tokens or app registrations for the pilot |
 
 ## Decision
 
