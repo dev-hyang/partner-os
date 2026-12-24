@@ -70,7 +70,7 @@ Week 5 so far (local CI green, 626 tests: 579 .NET, 47 web):
 - **Audit, Classification, Catalog tabs (a4deea0, CR-011):** read-only. Below Maintainer the server returns only the account's own audit rows, never `system` or `access.denied`; values are shown as stored. Checked at 390 and 1280 px.
 - **Work backup (ff2b7f1):** `scripts/work-backup.sh`, newest 7 kept in a local Docker volume, restore only into a new database. Tested on a throwaway container; not yet run on work.
 - **Instance banner (0fce730):** every page, sign-in included, says demo or work (ADR-0011 §5). Checked at 390 and 1280 px.
-- **Demo reset (c501de5):** `PartnerOs.Host demo reset --database <name>` empties every module's tables and scans the fixtures again. It refuses on work, on any database but the configured one, and when a signal came from a real source. Clearing and reseeding are tested on throwaway databases; the whole command has not run on a real demo database yet (see Blocked).
+- **Demo reset (c501de5):** `PartnerOs.Host demo reset --database <name>` empties every module's tables and scans the fixtures again. It refuses on work, on any database but the configured one, and when a signal came from a real source. First real run on `partneros_demo` 2026-12-23 (approved by the lead): exit 0, 96 fixture items stored, 87 candidates (9 filtered), 10 need a human; the queue loads and the banner says demo. That database was empty before, so clearing filled tables is still proven only by the integration test. Found: a browser signed in before a reset keeps "Signed in as local" and shows "Not a member of this workspace" instead of the sign-in page; signing out and in fixes it.
 - **README results:** the 2026-12-23 numbers with targets, misses and caveats.
 
 ## Blocked / needs a decision
@@ -80,7 +80,6 @@ Each line gives what is blocked → the ask → who → by when.
 | Item | Ask | Who | Needed by |
 |---|---|---|---|
 | Urgency is right for only 0.44 of requests with `qwen3.8-27b` (hold-out 0.375; no pass line). A prompt rule did not generalize | Accept for S1, add urgency golden cases and retune, or move urgency to its own call (extra cost, needs an ADR) | Requirements session | Before the work-instance pilot |
-| First real run of `demo reset`: it runs `TRUNCATE` on every table of `partneros_demo` (5433), then scans the fixtures | Approve one run (synthetic data only; schedules, settings and review actions there are lost) | Lead | Before the demo is shown |
 | Testcontainers cannot reach Docker from Windows: dockerd in WSL listens only on its unix socket | Accepted fallback: local runs use a throwaway DB on the demo server (created and dropped per run). Optional: expose dockerd to Windows (daemon config change in WSL, your call) | Lead | None (CI on GitHub uses Testcontainers) |
 | Claude model comparison (ADR-0015: Haiku vs Opus). The organization Console account has the user role and cannot sign in with `ant auth login` | Deferred: ADR-0016 accepted with conditions; compare against Claude once Claude credentials exist | Lead | When credentials exist |
 | Throwaway database `partneros_uicheck` on the demo server (5433), made for the UI check | Approve `DROP DATABASE partneros_uicheck;` (synthetic fixtures only; nothing else uses it) | Lead | Any time |
@@ -130,7 +129,7 @@ Index: [docs/changes](docs/changes/README.md)
 ## Environment
 
 - .NET SDK 10.0.404 on Windows ✔. Docker Engine in WSL Ubuntu 24.04 ✔. `dotnet-ef` is a local tool (`dotnet tool restore`).
-- Postgres 17 + pgvector: demo at `127.0.0.1:5433` (week 1 and week 2 migrations applied), work at `127.0.0.1:5434` (untouched). Passwords are in `.env`, which is git-ignored.
+- Postgres 17 + pgvector: demo at `127.0.0.1:5433` (all migrations applied, seeded 2026-12-23), work at `127.0.0.1:5434` (untouched). Passwords are in `.env`, which is git-ignored.
 - Node 26.15.0 LTS via fnm (user install). `ant` CLI 2.20.0 in `%USERPROFILE%\.ant-cli` (on the user PATH).
 - Keep an Ubuntu terminal open (`wsl -d Ubuntu-24.04`). Otherwise WSL stops after about a minute and the databases stop with it.
 - Remote: `origin` = `git@yanghub:dev-hyang/partner-os.git` (public; personal SSH alias, never the `github.com` host). CI: https://github.com/dev-hyang/partner-os/actions
