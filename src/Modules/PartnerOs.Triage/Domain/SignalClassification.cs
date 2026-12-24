@@ -48,6 +48,9 @@ internal sealed class SignalClassification
 
     public string? Source { get; private set; }
 
+    /// <summary>When the source received the message, for the newest-first queue; null on rows from before CR-012.</summary>
+    public DateTimeOffset? ReceivedAt { get; private set; }
+
     public string? PromptVersion { get; private set; }
 
     public bool? IsRequest { get; private set; }
@@ -102,11 +105,12 @@ internal sealed class SignalClassification
         CostUsd = 0,
     };
 
-    /// <summary>Records which signal this is, once Triage has read it (ADR-0019: the queue filters by source).</summary>
-    public void Describe(string signalKey, string source)
+    /// <summary>Records which signal this is, once Triage has read it (ADR-0019: the queue filters by source and sorts by time).</summary>
+    public void Describe(string signalKey, string source, DateTimeOffset receivedAt)
     {
         SignalKey = signalKey.Length > 200 ? signalKey[..200] : signalKey;
         Source = source.Length > 20 ? source[..20] : source;
+        ReceivedAt = receivedAt;
     }
 
     public void FlagSecrets(int count) => SecretsShared = Math.Max(SecretsShared, count);

@@ -90,7 +90,7 @@ public sealed class BatchAcceptTests(PostgresFixture db)
         await using var scope = services.CreateAsyncScope();
         var triage = scope.ServiceProvider.GetRequiredService<TriageDbContext>();
         var row = SignalClassification.Queue(workspace, Guid.NewGuid(), Start);
-        row.Describe("email:b" + Guid.NewGuid().ToString("N")[..6], "email");
+        row.Describe("email:b" + Guid.NewGuid().ToString("N")[..6], "email", DateTimeOffset.UtcNow);
         row.Classify(new ClassifiedFields(true, "bug", "normal", "billing-service", "s", injection, null, confidence), new CallTotals("test-model", "v", 1, 1, 0), Start);
         var candidate = Candidate.Open(workspace, [row.SignalId], Start);
         candidate.Absorb("bug", "normal", Start);

@@ -1,7 +1,15 @@
 namespace PartnerOs.Triage.Api;
 
+/// <summary>The queue's order. Urgency is the default (PRD §5.3); newest first is offered while urgency is advisory (CR-012 §4).</summary>
+internal enum QueueSort
+{
+    Urgency,
+    Newest,
+}
+
 /// <summary>Filters of <c>GET /api/v1/candidates</c> (PRD §5.3). All optional; state defaults to open.</summary>
-internal sealed record QueueFilter(string? State, string? Type, string? Urgency, bool? NeedsHuman, string? Source, string? Cursor, int? Limit)
+internal sealed record QueueFilter(string? State, string? Type, string? Urgency, bool? NeedsHuman, string? Source, string? Cursor, int? Limit,
+    QueueSort Sort = QueueSort.Urgency)
 {
     public const int DefaultLimit = 50;
     public const int MaxLimit = 100;
@@ -23,6 +31,7 @@ internal sealed record QueueItem(
     string? Summary,
     double? Confidence,
     QueueFlags Flags,
+    DateTimeOffset LatestMessageAt,
     DateTimeOffset UpdatedAt,
     uint Version,
     ReviewView Review);

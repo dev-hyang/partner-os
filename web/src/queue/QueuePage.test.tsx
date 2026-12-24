@@ -21,7 +21,7 @@ describe('QueuePage', () => {
 
     const row = await screen.findByRole('article');
     expect(within(row).getByRole('link', { name: 'Card sync stalls for Contoso' })).toHaveAttribute('href', '/candidates/00000000-0000-0000-0000-00000000000a');
-    expect(within(row).getByText('high')).toBeInTheDocument();
+    expect(within(row).getByText('high (advisory)')).toBeInTheDocument();
     expect(within(row).getByText('needs a human')).toBeInTheDocument();
     expect(within(row).getByText('disagreement:type')).toBeInTheDocument();
     expect(within(row).getByText(/Sam Ortiz reports/)).toBeInTheDocument();
@@ -59,5 +59,16 @@ describe('QueuePage', () => {
 
     expect(await screen.findByText('Nothing here. Try another filter.')).toBeInTheDocument();
     expect(calls.at(-1)?.url).toBe('/api/v1/candidates?state=open&source=chat');
+  });
+
+  it('sorts by the newest message on request and names the order', async () => {
+    const calls = mockFetch(() => ({ status: 200, body: { items: [item()], nextCursor: null } }));
+    show();
+    expect(await screen.findByRole('list', { name: 'Candidates, most urgent first' })).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Sort by'), 'Newest message');
+
+    expect(await screen.findByRole('list', { name: 'Candidates, newest message first' })).toBeInTheDocument();
+    expect(calls.at(-1)?.url).toBe('/api/v1/candidates?state=open&sort=newest');
   });
 });

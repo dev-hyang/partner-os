@@ -15,6 +15,7 @@ function readFilter(params: URLSearchParams): QueueFilter {
     urgency: params.get('urgency') ?? '',
     needsHuman: needsHuman === 'true' || needsHuman === 'false' ? needsHuman : '',
     source: params.get('source') ?? '',
+    sort: params.get('sort') === 'newest' ? 'newest' : '',
   };
 }
 
@@ -36,12 +37,13 @@ export function QueuePage() {
       <RunBanner />
       {session.can('queue.act') && <p><Link to="/batch">Batch accept…</Link></p>}
       <QueueFilters filter={filter} onChange={change} />
+      <p className="muted">Urgency is advisory for now: the model often rates it too high. Use Correct on an item when it is wrong.</p>
       <p className="status" role="status" aria-live="polite">
         {loading ? 'Loading…' : `${items.length} shown${next ? ', more available' : ''}`}
       </p>
       {error && <p role="alert" className="error">{error}</p>}
       {!loading && !error && items.length === 0 && <p>Nothing here. Try another filter.</p>}
-      <ol className="queue" aria-label="Candidates, most urgent first">
+      <ol className="queue" aria-label={filter.sort === 'newest' ? 'Candidates, newest message first' : 'Candidates, most urgent first'}>
         {items.map((item) => <QueueRow key={item.id} item={item} />)}
       </ol>
       {next && <button type="button" onClick={loadMore} disabled={loading}>Load more</button>}

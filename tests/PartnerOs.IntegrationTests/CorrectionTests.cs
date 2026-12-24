@@ -85,7 +85,7 @@ public sealed class CorrectionTests(PostgresFixture db)
         foreach (var (key, duplicateOf) in signals)
         {
             var row = SignalClassification.Queue(workspace, ids[key], Start);
-            row.Describe(key, key.Split(':')[0]);
+            row.Describe(key, key.Split(':')[0], DateTimeOffset.UtcNow);
             var fields = new ClassifiedFields(true, "bug", "normal", "billing-service", "summary", "none", duplicateOf is null ? null : ids[duplicateOf], 0.8);
             row.Classify(fields, new CallTotals("test-model", "s1-classify-v5", 10, 5, 0), Start);
             triage.Classifications.Add(row);

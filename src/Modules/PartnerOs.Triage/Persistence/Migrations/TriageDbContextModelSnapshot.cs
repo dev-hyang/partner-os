@@ -441,6 +441,10 @@ namespace PartnerOs.Triage.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("reason");
 
+                    b.Property<DateTimeOffset?>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
                     b.Property<int>("SecretsShared")
                         .HasColumnType("integer")
                         .HasColumnName("secrets_shared");

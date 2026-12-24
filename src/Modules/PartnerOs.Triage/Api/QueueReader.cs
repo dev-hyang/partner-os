@@ -15,19 +15,44 @@ internal sealed class QueueReader(TriageDbContext db, ISignalReader reader, IRed
         var now = clock.UtcNow;
         var query = InState(db.Candidates.AsNoTracking().Where(c => c.WorkspaceId == workspaceId), state, now);
         query = Filtered(query, workspaceId, filter);
+        var newest = filter.Sort == QueueSort.Newest;
+        var rows = await (newest ? Newest(query, after) : MostUrgent(query, after)).Take(filter.Take + 1).ToListAsync(ct).ConfigureAwait(false);
+        var items = await ItemsAsync(workspaceId, rows.Take(filter.Take).ToList(), ct).ConfigureAwait(false);
+        if (rows.Count <= filter.Take)
+        {
+            return new QueuePage(items, null);
+        }
+
+        var last = rows[filter.Take - 1];
+        var next = newest ? new QueueCursor(null, items[^1].LatestMessageAt, last.Id) : new QueueCursor(last.UrgencyRank, last.UpdatedAt, last.Id);
+        return new QueuePage(items, next.Encode());
+    }
+
+    private static IQueryable<Candidate> MostUrgent(IQueryable<Candidate> query, QueueCursor? after)
+    {
         if (after is not null)
         {
             query = query.Where(c => c.UrgencyRank < after.Rank
-                || (c.UrgencyRank == after.Rank && (c.UpdatedAt < after.UpdatedAt || (c.UpdatedAt == after.UpdatedAt && c.Id.CompareTo(after.Id) < 0))));
+                || (c.UrgencyRank == after.Rank && (c.UpdatedAt < after.At || (c.UpdatedAt == after.At && c.Id.CompareTo(after.Id) < 0))));
         }
 
-        var rows = await query.OrderByDescending(c => c.UrgencyRank).ThenByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id)
-            .Take(filter.Take + 1).ToListAsync(ct).ConfigureAwait(false);
-        var page = rows.Take(filter.Take).ToList();
-        var items = await ItemsAsync(workspaceId, page, ct).ConfigureAwait(false);
-        var last = page.LastOrDefault();
-        var next = rows.Count > filter.Take && last is not null ? new QueueCursor(last.UrgencyRank, last.UpdatedAt, last.Id).Encode() : null;
-        return new QueuePage(items, next);
+        return query.OrderByDescending(c => c.UrgencyRank).ThenByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id);
+    }
+
+    /// <summary>By the latest member message, not by <c>UpdatedAt</c>: a first scan updates every Candidate at once.</summary>
+    private IQueryable<Candidate> Newest(IQueryable<Candidate> query, QueueCursor? after)
+    {
+        var timed = query.Select(c => new
+        {
+            Candidate = c,
+            At = db.Classifications.Where(k => c.SignalIds.Contains(k.SignalId)).Max(k => k.ReceivedAt) ?? c.CreatedAt,
+        });
+        if (after is not null)
+        {
+            timed = timed.Where(t => t.At < after.At || (t.At == after.At && t.Candidate.Id.CompareTo(after.Id) < 0));
+        }
+
+        return timed.OrderByDescending(t => t.At).ThenByDescending(t => t.Candidate.Id).Select(t => t.Candidate);
     }
 
     /// <summary>Queue rows for Candidates already loaded, in the given order.</summary>

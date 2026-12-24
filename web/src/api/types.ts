@@ -30,6 +30,8 @@ export interface QueueItem {
   summary: string | null;
   confidence: number | null;
   flags: QueueFlags;
+  /** When the newest member message was received: the "newest" order. */
+  latestMessageAt: string;
   updatedAt: string;
   /** Sent back with every action; a stale one gets 409 (ADR-0019 §3). */
   version: number;
@@ -118,4 +120,6 @@ export interface QueueFilter {
   urgency: string;
   needsHuman: '' | 'true' | 'false';
   source: string;
+  /** Empty is the default order, by urgency. */
+  sort: '' | 'newest';
 }

@@ -20,20 +20,32 @@ internal static class TriageEndpoints
     }
 
     private static async Task<IResult> ListAsync(
-        HttpContext http, QueueReader queue, string? state, string? type, string? urgency, bool? needsHuman, string? source, string? cursor, int? limit)
+        HttpContext http, QueueReader queue, string? state, string? type, string? urgency, bool? needsHuman, string? source, string? cursor, int? limit,
+        string? sort)
     {
         if (!TryState(state, out var parsed))
         {
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "state must be open, accepted, dismissed, snoozed or merged.");
         }
 
-        if (!QueueCursor.TryDecode(cursor, out var after))
+        if (!TrySort(sort, out var order))
+        {
+            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "sort must be urgency or newest.");
+        }
+
+        if (!QueueCursor.TryDecode(cursor, out var after) || after?.Fits(order) == false)
         {
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The cursor is not valid; start from the first page.");
         }
 
-        var filter = new QueueFilter(state, Blank(type), Blank(urgency), needsHuman, Blank(source), cursor, limit);
+        var filter = new QueueFilter(state, Blank(type), Blank(urgency), needsHuman, Blank(source), cursor, limit, order);
         return Results.Ok(await queue.ListAsync(CurrentUser.Workspace(http), filter, after, parsed, http.RequestAborted).ConfigureAwait(false));
+    }
+
+    private static bool TrySort(string? text, out QueueSort sort)
+    {
+        sort = text == "newest" ? QueueSort.Newest : QueueSort.Urgency;
+        return string.IsNullOrEmpty(text) || text is "urgency" or "newest";
     }
 
     private static bool TryState(string? text, out CandidateState state)

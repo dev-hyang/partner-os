@@ -51,6 +51,7 @@ export function item(overrides: Record<string, unknown> = {}) {
     summary: 'Sam Ortiz reports the card sync job stalls',
     confidence: 0.91,
     flags: { injection: false, disagreement: false, secrets: 0 },
+    latestMessageAt: '2026-12-16T09:00:00Z',
     updatedAt: '2026-12-16T10:00:00Z',
     version: 7,
     review: { snoozedUntil: null, dismissReason: null, mergedInto: null },

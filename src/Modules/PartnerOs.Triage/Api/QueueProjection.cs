@@ -38,6 +38,7 @@ internal static class QueueProjection
             names.Restore(summary),
             members.Where(m => m.Confidence is not null).Select(m => m.Confidence).Min(),
             flags,
+            members.Max(m => m.ReceivedAt) ?? candidate.CreatedAt,
             candidate.UpdatedAt,
             candidate.Version,
             new ReviewView(candidate.SnoozedUntil, candidate.DismissReason, candidate.MergedInto));

@@ -51,6 +51,46 @@ public sealed partial class QueueReadTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task Newest_first_pages_by_the_latest_message_not_by_the_last_update()
+    {
+        var workspace = Guid.NewGuid();
+        await using var services = await ScannedAsync(workspace);
+        await using var scope = services.CreateAsyncScope();
+        var queue = scope.ServiceProvider.GetRequiredService<QueueReader>();
+        var triage = scope.ServiceProvider.GetRequiredService<TriageDbContext>();
+        var received = await triage.Classifications.Where(c => c.WorkspaceId == workspace).ToDictionaryAsync(c => c.SignalId, c => c.ReceivedAt, Ct);
+        var open = await triage.Candidates.Where(c => c.WorkspaceId == workspace && c.State == CandidateState.Open).ToListAsync(Ct);
+
+        var seen = new List<QueueItem>();
+        QueueCursor? after = null;
+        do
+        {
+            var page = await queue.ListAsync(
+                workspace, new QueueFilter(null, null, null, null, null, null, 4, QueueSort.Newest), after, CandidateState.Open, Ct);
+            seen.AddRange(page.Items);
+            Assert.True(QueueCursor.TryDecode(page.NextCursor, out after));
+        }
+        while (after is not null);
+
+        Assert.Equal(open.Count, seen.Select(i => i.Id).Distinct().Count());
+        Assert.Equal(open.Count, seen.Count);
+        var times = seen.Select(i => i.LatestMessageAt).ToList();
+        Assert.Equal(times.OrderDescending(), times);
+        Assert.True(times.Distinct().Count() > 1);
+        Assert.All(open, c => Assert.Equal(c.SignalIds.Max(id => received[id]), seen.Single(i => i.Id == c.Id).LatestMessageAt));
+    }
+
+    [Fact]
+    public void A_cursor_continues_only_the_order_it_came_from()
+    {
+        Assert.True(QueueCursor.TryDecode(new QueueCursor(null, DateTimeOffset.UnixEpoch, Guid.NewGuid()).Encode(), out var newest));
+        Assert.True(QueueCursor.TryDecode(new QueueCursor(3, DateTimeOffset.UnixEpoch, Guid.NewGuid()).Encode(), out var urgent));
+
+        Assert.True(newest!.Fits(QueueSort.Newest) && !newest.Fits(QueueSort.Urgency));
+        Assert.True(urgent!.Fits(QueueSort.Urgency) && !urgent.Fits(QueueSort.Newest));
+    }
+
+    [Fact]
     public async Task Filters_narrow_by_needs_human_and_source()
     {
         var workspace = Guid.NewGuid();

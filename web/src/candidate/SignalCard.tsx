@@ -20,7 +20,7 @@ export function SignalCard({ signal, corrections = [] }: { signal: SignalView; c
       <dl className="facts">
         <dt>Status</dt><dd>{signal.status}{signal.reason && ` (${signal.reason})`}</dd>
         {signal.type && <><dt>Type</dt><dd>{signal.type}</dd></>}
-        {signal.urgency && <><dt>Urgency</dt><dd>{signal.urgency}</dd></>}
+        {signal.urgency && <><dt>Urgency (advisory)</dt><dd>{signal.urgency}</dd></>}
         {signal.service && <><dt>Service</dt><dd>{signal.service}</dd></>}
         {signal.confidence !== null && <><dt>Confidence</dt><dd>{signal.confidence.toFixed(2)}</dd></>}
         {signal.injection && signal.injection !== 'none' && <><dt>Injection (model)</dt><dd>{signal.injection}</dd></>}

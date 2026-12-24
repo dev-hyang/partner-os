@@ -6,9 +6,13 @@ const OPTIONS: Record<keyof QueueFilter, { label: string; values: string[] }> = 
   urgency: { label: 'Urgency', values: ['', 'critical', 'high', 'normal', 'low'] },
   needsHuman: { label: 'Needs a human', values: ['', 'true', 'false'] },
   source: { label: 'Source', values: ['', 'email', 'chat', 'tracker', 'mr'] },
+  sort: { label: 'Sort by', values: ['', 'newest'] },
 };
 
 function optionLabel(field: keyof QueueFilter, value: string): string {
+  if (field === 'sort') {
+    return value === 'newest' ? 'Newest message' : 'Urgency (advisory)';
+  }
   if (value === '') {
     return 'Any';
   }
@@ -20,7 +24,7 @@ function optionLabel(field: keyof QueueFilter, value: string): string {
 
 export function QueueFilters({ filter, onChange }: { filter: QueueFilter; onChange: (next: QueueFilter) => void }) {
   return (
-    <form className="filters" aria-label="Filter the queue" onSubmit={(e) => e.preventDefault()}>
+    <form className="filters" aria-label="Filter and sort the queue" onSubmit={(e) => e.preventDefault()}>
       {(Object.keys(OPTIONS) as (keyof QueueFilter)[]).map((field) => (
         <div key={field} className="field">
           <label htmlFor={`filter-${field}`}>{OPTIONS[field].label}</label>

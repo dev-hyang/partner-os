@@ -19,6 +19,7 @@ export function QueueRow({ item }: { item: QueueItem }) {
         <p className="meta">
           {item.signals} signal{item.signals === 1 ? '' : 's'} · {item.sources.join(', ') || 'unknown source'}
           {item.confidence !== null && <> · confidence {item.confidence.toFixed(2)}</>}
+          {' · '}newest message <time dateTime={item.latestMessageAt}>{when(item.latestMessageAt)}</time>
           {' · '}updated <time dateTime={item.updatedAt}>{when(item.updatedAt)}</time>
         </p>
       </article>
