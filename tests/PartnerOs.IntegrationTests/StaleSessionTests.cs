@@ -89,6 +89,7 @@ public sealed class StaleSessionTests(PostgresFixture db)
         {
             var target = new NpgsqlConnectionStringBuilder(connectionString);
             builder.UseSetting("PARTNEROS_ENV", "demo");
+            builder.UseSetting("PARTNEROS_AI_SETTINGS", "none");
             builder.UseSetting("Database:Host", target.Host);
             builder.UseSetting("Database:Port", target.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
             builder.UseSetting("Database:Database", target.Database);

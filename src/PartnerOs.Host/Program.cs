@@ -20,6 +20,7 @@ if (args.Length > 0 && args[0] == "hash-password")
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddLocalAiSettings();
 
 // Instance-specific settings (ADR-0011): appsettings.Demo.json is committed; work settings live outside the repo.
 var instance = Environment.GetEnvironmentVariable(EnvironmentGuard.VariableName);

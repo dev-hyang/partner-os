@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PartnerOs.Host.Startup;
 using PartnerOs.Intake.Contracts;
 using PartnerOs.Persistence;
 using PartnerOs.Persistence.Outbox;
@@ -11,11 +12,15 @@ using PartnerOs.Persistence.Outbox;
 namespace PartnerOs.Host.Tests;
 
 /// <summary>Hosts the real Program with in-memory config and fake databases (no Postgres needed).</summary>
-internal sealed class HostFactory(Dictionary<string, string?> settings, bool databasesUp = true, bool seedFound = false)
+internal sealed class HostFactory(Dictionary<string, string?> settings, bool databasesUp = true, bool seedFound = false,
+    string aiSettings = LocalAiSettings.None)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        // "none" by default: a developer's own ai.json must not change what the tests see.
+        builder.UseSetting(LocalAiSettings.VariableName, aiSettings);
+
         // The scheduler loop needs a database; these tests run without one.
         builder.ConfigureAppConfiguration(config => config
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Scheduling:Enabled"] = "false" })
